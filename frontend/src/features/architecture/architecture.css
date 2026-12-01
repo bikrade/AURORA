@@ -39,12 +39,20 @@
 .arch-slide-counter { font-variant-numeric: tabular-nums; font-weight: 650; margin: 0 6px; }
 .arch-slide-counter span { font-weight: 400; color: var(--secondary); }
 .arch-canvas-frame { min-width: 0; border: 1px solid var(--border); border-radius: 11px; background: var(--canvas); overflow: hidden; }
-.arch-viewport { width: 100%; min-height: 360px; max-height: min(77dvh, 870px); position: relative; overflow: hidden; cursor: grab; touch-action: pan-y; }
+.theme-light :is(.arch-canvas-frame, .arch-card-preview) { background: var(--surface); }
+.arch-viewport {
+  --diagram-unit: min(0.11dvh, 1.24px);
+  width: 100%; min-height: 360px;
+  max-height: min(77dvh, 870px, calc(var(--diagram-height) * var(--diagram-unit)));
+  aspect-ratio: var(--diagram-width) / var(--diagram-height);
+  position: relative; overflow: hidden; cursor: grab; touch-action: pan-y;
+}
 .arch-viewport[data-zoomed] { touch-action: none; }
 .arch-viewport:active { cursor: grabbing; }
 .arch-svg-transform, .arch-svg-content { width: 100%; height: 100%; }
 .arch-svg-transform { transform-origin: center; }
-.arch-svg-content > svg { display: block; width: 100%; height: 100%; }
+.arch-svg-content { display: grid; place-items: center; }
+.arch-svg-content > svg { display: block; width: min(100%, calc(var(--diagram-width) * var(--diagram-unit))); height: 100%; }
 .arch-gallery-card[data-tone="build"], .arch-service-icon[data-tone="build"] { --arch-accent: var(--secondary); }
 .arch-gallery-card[data-tone="reason"], .arch-service-icon[data-tone="reason"] { --arch-accent: var(--intelligence-text); }
 .arch-gallery-card[data-tone="data"], .arch-service-icon[data-tone="data"] { --arch-accent: var(--collaboration); }
@@ -52,9 +60,10 @@
 .arch-gallery-card[data-tone="secure"], .arch-service-icon[data-tone="secure"] { --arch-accent: var(--warning); }
 .arch-svg-content [data-arch-key] { cursor: pointer; }
 .arch-svg-content [data-arch-muted]:not(:hover, :focus-visible) { opacity: 0.52; }
+.theme-light .arch-svg-content :is(g, rect, text)[data-arch-muted]:not(:hover, :focus-visible) { opacity: 0.86; }
 .arch-svg-content [data-arch-key]:focus-visible { outline: none; }
 .arch-svg-content :is(rect, circle)[data-arch-shape]:is(:focus-visible, [data-arch-focus]),
-.arch-svg-content g[data-arch-key]:focus-visible > [data-arch-shape] { stroke: #93c5fd; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.arch-svg-content g[data-arch-key]:focus-visible > [data-arch-shape] { stroke: var(--primary-light); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .arch-svg-content text[role="button"]:is(:focus-visible, [data-arch-focus]) { text-decoration: underline; }
 .arch-view-caption { justify-content: space-between; padding: 8px 0; color: var(--secondary); font-size: 11px; }
 .arch-caption { display: flex; align-items: center; gap: 6px; }
@@ -100,7 +109,7 @@
 .architecture-presenting > .sidebar, .architecture-presenting .app-header, .architecture-presenting .source-ribbon, .architecture-presenting .app-footer,
 :fullscreen .app-shell:has(.arch-viewer) :is(.sidebar, .app-header, .source-ribbon, .app-footer), :fullscreen .arch-guest-header { display: none; }
 .architecture-presenting main, .arch-guest-presentation, :fullscreen main:has(.arch-viewer) { max-width: none; width: 100%; padding: 16px 21px; }
-.arch-ebc .arch-viewport, :fullscreen .arch-viewport { max-height: calc(100dvh - 160px); }
+.arch-ebc .arch-viewport, :fullscreen .arch-viewport { --diagram-unit: 0.132dvh; max-height: min(calc(100dvh - 160px), calc(var(--diagram-height) * var(--diagram-unit))); }
 .arch-progress { width: 100%; height: 4px; accent-color: var(--primary); display: block; margin-bottom: 7px; }
 @media (max-width: 1120px) {
   .arch-gallery-grid, .arch-service-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

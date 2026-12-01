@@ -41,19 +41,18 @@ describe('fixed SVG architecture registry', () => {
     }
   })
 
-  it('honors the exact portrait ecosystem grid and does not imply sequential runtime calls', () => {
+  it('keeps seven evenly spaced ecosystem layers and a separate security foundation', () => {
     const svg = parse('microsoft-ecosystem')
-    expect(svg.getAttribute('viewBox')).toBe('0 0 800 950')
     const layers = svgBindings(svg, 'microsoft-ecosystem').filter(({ step }) => step !== undefined)
     expect(layers).toHaveLength(8)
-    const rect = (element: Element) => ['x', 'y', 'width', 'height', 'rx'].map((attribute) => Number(element.getAttribute(attribute)))
+    const rect = (element: Element) => ['x', 'y', 'width', 'height'].map((attribute) => Number(element.getAttribute(attribute)))
     for (const [index, layer] of layers.slice(0, 7).entries()) {
-      const y = 72 + 112 * index
-      expect(rect(layer.target.previousElementSibling!)).toEqual([10, y, 780, 96, 9])
-      const nodes = [...svg.querySelectorAll('g[data-service-id] > rect')].filter((node) => Number(node.getAttribute('y')) === y + 32)
-      expect(nodes.map(rect)).toEqual([22, 214, 406, 598].map((x) => [x, y + 32, 180, 51, 5]))
+      const y = 72 + 98 * index
+      expect(rect(layer.target.previousElementSibling!)).toEqual([10, y, 860, 88])
+      const nodes = [...svg.querySelectorAll('g[data-service-id] > rect')].filter((node) => Number(node.getAttribute('y')) === y + 27)
+      expect(nodes.map(rect)).toEqual([22, 234, 446, 658].map((x) => [x, y + 27, 200, 52]))
     }
-    expect(layers[7].target.previousElementSibling?.getAttribute('y')).toBe('854')
+    expect(layers[7].target.previousElementSibling?.getAttribute('y')).toBe('759')
     expect(svgBindings(svg, 'microsoft-ecosystem').filter(({ node }) => !!node)).toHaveLength(36)
     expect(svg.querySelector('[marker-end]')).toBeNull()
   })

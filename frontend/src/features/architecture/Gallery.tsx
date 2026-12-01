@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Brain, Cpu, Database, GitBranch, Globe, Grid2X2, Layers3, Moon, Network, Presentation, ShieldCheck, Sun, Waypoints, Workflow, type LucideIcon } from 'lucide-react'
 import { Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -37,7 +37,7 @@ const galleryIcons: Record<string, LucideIcon> = {
   'autonomous-execution': Workflow, 'github-devsecops': GitBranch,
 }
 
-function GalleryCard({ diagram, index, origin, featured = false }: { diagram: Diagram; index: number; origin: GalleryOrigin; featured?: boolean }) {
+function GalleryCard({ diagram, index, origin, light, featured = false }: { diagram: Diagram; index: number; origin: GalleryOrigin; light: boolean; featured?: boolean }) {
   const Icon = galleryIcons[diagram.id] ?? Layers3
   return <Link className={`arch-gallery-card${featured ? ' arch-featured' : ''}`} data-tone={diagram.category}
     to={diagramPath(diagram)} state={origin} aria-label={`${diagramNumber(index)} — ${diagram.shortTitle}`}>
@@ -46,11 +46,11 @@ function GalleryCard({ diagram, index, origin, featured = false }: { diagram: Di
       <h2>{diagram.shortTitle}{!featured && <ArrowRight className="arch-card-arrow" size={15} aria-hidden="true" />}</h2><p>{diagram.gallerySubtitle}</p>
       {featured && <span className="arch-explore">Explore Microsoft Ecosystem <ArrowRight size={17} aria-hidden="true" /></span>}
     </div>
-    <SvgArchitectureThumbnail diagramId={diagram.id} />
+    <SvgArchitectureThumbnail diagramId={diagram.id} light={light} />
   </Link>
 }
 
-function Gallery() {
+function Gallery({ light }: { light: boolean }) {
   const [params] = useSearchParams()
   const current = params.get('tab') === 'current'
   const origin = useOrigin()
@@ -77,13 +77,13 @@ function Gallery() {
           <Link className="button button-secondary" to="/architecture?tab=current" state={origin}>View Current Implementation</Link>
         </div>
       </section>
-      <GalleryCard diagram={diagrams[0]} index={0} origin={origin} featured />
-      <div className="arch-gallery-grid">{diagrams.slice(1).map((diagram, i) => <GalleryCard diagram={diagram} index={i + 1} origin={origin} key={diagram.id} />)}</div>
+      <GalleryCard diagram={diagrams[0]} index={0} origin={origin} light={light} featured />
+      <div className="arch-gallery-grid">{diagrams.slice(1).map((diagram, i) => <GalleryCard diagram={diagram} index={i + 1} origin={origin} light={light} key={diagram.id} />)}</div>
     </>}
   </>
 }
 
-function DiagramRoute({ presentation = false }: { presentation?: boolean }) {
+function DiagramRoute({ light, presentation = false }: { light: boolean; presentation?: boolean }) {
   const { diagramId } = useParams()
   const index = diagramId ? diagrams.findIndex((diagram) => diagram.id === diagramId) : 0
   const diagram = diagrams[index]
@@ -103,40 +103,34 @@ function DiagramRoute({ presentation = false }: { presentation?: boolean }) {
   const context: GalleryContext = { industry, incident: outcome.data ?? undefined, level: outcome.data?.autonomy_level ?? simulationLevel, source: mode }
   if (!diagram) return <Card><EmptyState title="Architecture diagram not found"><Link to="/architecture" state={origin}>Return to Architecture Gallery</Link></EmptyState></Card>
   return <ArchitectureViewer key={diagram.id} diagram={diagram} index={index} context={context}
-    presentation={presentation} origin={origin} outcomeFailed={outcome.isError} />
+    light={light} presentation={presentation} origin={origin} outcomeFailed={outcome.isError} />
 }
 
-function ArchitectureRoutes() {
+function ArchitectureRoutes({ light }: { light: boolean }) {
   return <Routes>
-    <Route index element={<Gallery />} />
-    <Route path="presentation" element={<DiagramRoute presentation />} />
-    <Route path="presentation/:diagramId" element={<DiagramRoute presentation />} />
-    <Route path=":diagramId" element={<DiagramRoute />} />
+    <Route index element={<Gallery light={light} />} />
+    <Route path="presentation" element={<DiagramRoute light={light} presentation />} />
+    <Route path="presentation/:diagramId" element={<DiagramRoute light={light} presentation />} />
+    <Route path=":diagramId" element={<DiagramRoute light={light} />} />
     <Route path="*" element={<Card><EmptyState title="Architecture page not found"><Link to="/architecture">Return to Architecture Gallery</Link></EmptyState></Card>} />
   </Routes>
 }
 
-export default function ArchitectureFeature() {
+export default function ArchitectureFeature({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => void }) {
   const { mode } = useDataMode()
   const { pathname, search } = useLocation()
-  const [light, setLight] = useState(false)
   const theater = /^\/architecture\/presentation(?:\/|$)/.test(pathname)
   useEffect(() => { window.scrollTo(0, 0) }, [pathname, search])
-  useEffect(() => {
-    if (mode) return
-    document.documentElement.classList.toggle('theme-light', light)
-    return () => document.documentElement.classList.remove('theme-light')
-  }, [light, mode])
-  if (mode) return <ArchitectureRoutes />
+  if (mode) return <ArchitectureRoutes light={light} />
   return <main className={`arch-guest ${theater ? 'arch-guest-presentation' : ''}`}>
     {!theater && <header className="arch-guest-header">
       <Link className="button button-ghost" to="/"><ArrowLeft size={16} aria-hidden="true" /> Choose industry</Link>
       <span className="arch-ebc-brand"><img src="/branding/aurora.svg" width={28} height={28} alt="" /> AURORA</span>
-      <Button type="button" variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={() => setLight(!light)}>
+      <Button type="button" variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={onToggleTheme}>
         {light ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
       </Button>
     </header>}
-    <ArchitectureRoutes />
+    <ArchitectureRoutes light={light} />
     {!theater && <AppFooter note="Reference architecture. No services activated." />}
   </main>
 }

@@ -1,1 +1,196 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 950" preserveAspectRatio="xMidYMid meet" font-family="Inter,Segoe UI,Arial,sans-serif" role="img" aria-label="The Microsoft Agentic Enterprise"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7" fill="#7790b4"/></marker></defs><rect x="0" y="0" width="800" height="950" rx="0" fill="#080f1e"/><text x="400.0" y="29" text-anchor="middle" font-size="23" font-weight="600" fill="#f1f5f9">The Microsoft Agentic Enterprise</text><text x="400.0" y="49" text-anchor="middle" font-size="11.5" font-weight="400" fill="#a5b8d2">One connected ecosystem — from software development to autonomous business outcomes</text><rect x="10" y="72" width="780" height="96" rx="9" fill="#26354b"/><text x="400" y="93" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">BUILD — AGENTIC SOFTWARE ENGINEERING</text><g data-service-id="github-copilot"><rect x="22" y="104" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="123" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">GitHub Copilot</text><text x="112" y="140" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Agentic development</text></g><g data-service-id="github"><rect x="214" y="104" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="123" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">GitHub</text><text x="304" y="140" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Source code &amp; collaboration</text></g><g data-service-id="github-actions"><rect x="406" y="104" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="123" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">GitHub Actions</text><text x="496" y="140" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Continuous delivery</text></g><g data-service-id="github-advanced-security"><rect x="598" y="104" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="123" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">GitHub Advanced Security</text><text x="688" y="140" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Secure software supply chain</text></g><path d="M400 168 v16" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="10" y="184" width="780" height="96" rx="9" fill="#144a80"/><text x="400" y="205" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">EXPERIENCE — HUMAN &amp; AGENT COLLABORATION</text><g data-service-id="aurora"><rect x="22" y="216" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="235" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">AURORA</text><text x="112" y="252" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Enterprise command centre</text></g><g data-service-id="microsoft-teams"><rect x="214" y="216" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="235" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Microsoft Teams</text><text x="304" y="252" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Human collaboration</text></g><g data-service-id="microsoft-365-copilot"><rect x="406" y="216" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="235" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Microsoft 365 Copilot</text><text x="496" y="252" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">AI-powered productivity</text></g><g data-service-id="copilot-studio"><rect x="598" y="216" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="235" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Copilot Studio</text><text x="688" y="252" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Low-code agent experiences</text></g><path d="M400 280 v16" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="10" y="296" width="780" height="96" rx="9" fill="#11665e"/><text x="400" y="317" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">GOVERN — ENTERPRISE AGENT CONTROL PLANE</text><g data-service-id="microsoft-agent-365"><rect x="22" y="328" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="347" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Microsoft Agent 365</text><text x="112" y="364" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Unified agent governance</text></g><g data-service-id="microsoft-entra-agent-id"><rect x="214" y="328" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="347" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Microsoft Entra Agent ID</text><text x="304" y="364" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Trusted agent identities</text></g><g data-service-id="agent-registry"><rect x="406" y="328" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="347" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Agent Registry</text><text x="496" y="364" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Discovery &amp; inventory</text></g><g data-service-id="lifecycle-management"><rect x="598" y="328" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="347" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Lifecycle Management</text><text x="688" y="364" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Provision · Manage · Retire</text></g><path d="M400 392 v16" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="10" y="408" width="780" height="96" rx="9" fill="#493880"/><text x="400" y="429" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">INTELLIGENCE — MICROSOFT FOUNDRY</text><g data-service-id="foundry-agent-service"><rect x="22" y="440" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="459" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Foundry Agent Service</text><text x="112" y="476" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Managed agent runtime</text></g><g data-service-id="microsoft-agent-framework"><rect x="214" y="440" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="459" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Microsoft Agent Framework</text><text x="304" y="476" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Multi-agent orchestration</text></g><g data-service-id="foundry-models"><rect x="406" y="440" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="459" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Foundry Models</text><text x="496" y="476" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Multi-model intelligence</text></g><g data-service-id="harness-and-toolboxes"><rect x="598" y="440" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="459" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Harness &amp; Toolboxes</text><text x="688" y="476" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Skills · Memory · Tools</text></g><path d="M400 504 v16" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="10" y="520" width="780" height="96" rx="9" fill="#15568c"/><text x="400" y="541" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">CONNECT — GOVERNED MODEL, AGENT &amp; TOOL ACCESS</text><g data-service-id="azure-ai-gateway"><rect x="22" y="552" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="571" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Azure AI Gateway</text><text x="112" y="588" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Secure access &amp; traffic policies</text></g><g data-service-id="mcp"><rect x="214" y="552" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="571" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">MCP</text><text x="304" y="588" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Agent-to-tool connectivity</text></g><g data-service-id="a2a"><rect x="406" y="552" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="571" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">A2A</text><text x="496" y="588" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Agent-to-agent collaboration</text></g><g data-service-id="enterprise-apis"><rect x="598" y="552" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="571" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Enterprise APIs</text><text x="688" y="588" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Controlled business actions</text></g><path d="M400 616 v16" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="10" y="632" width="780" height="96" rx="9" fill="#13666d"/><text x="400" y="653" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">GROUND — MICROSOFT IQ &amp; ENTERPRISE CONTEXT</text><g data-service-id="fabric-iq"><rect x="22" y="664" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="683" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Fabric IQ</text><text x="112" y="700" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Business data &amp; semantics</text></g><g data-service-id="foundry-iq"><rect x="214" y="664" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="683" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Foundry IQ</text><text x="304" y="700" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Enterprise knowledge</text></g><g data-service-id="work-iq"><rect x="406" y="664" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="683" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Work IQ</text><text x="496" y="700" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Organizational context</text></g><g data-service-id="web-iq"><rect x="598" y="664" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="683" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Web IQ</text><text x="688" y="700" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">External intelligence</text></g><path d="M400 728 v16" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="10" y="744" width="780" height="96" rx="9" fill="#185589"/><text x="400" y="765" text-anchor="middle" font-size="12.5" font-weight="600" fill="#f1f5f9">EXECUTE — AZURE &amp; MICROSOFT FABRIC</text><g data-service-id="fabric-onelake"><rect x="22" y="776" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="112" y="795" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Fabric OneLake</text><text x="112" y="812" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Mirroring · Unified data lake</text></g><g data-service-id="azure-container-apps"><rect x="214" y="776" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="304" y="795" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Azure Container Apps</text><text x="304" y="812" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Cloud-native execution</text></g><g data-service-id="durable-task-/-service-bus"><rect x="406" y="776" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="496" y="795" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Durable Task / Service Bus</text><text x="496" y="812" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Reliable event-driven workflows</text></g><g data-service-id="azure-sql"><rect x="598" y="776" width="180" height="51" rx="5" fill="#ffffff" fill-opacity=".12"/><text x="688" y="795" text-anchor="middle" font-size="11.8" font-weight="600" fill="#f1f5f9">Azure SQL</text><text x="688" y="812" text-anchor="middle" font-size="9.5" font-weight="400" fill="#e2e8f0">Transactional system of record</text></g><rect x="10" y="854" width="780" height="88" rx="8" fill="#101b2e" stroke="#59728e" stroke-dasharray="5 4"/><text x="400" y="874" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">CROSS-CUTTING SECURITY, COMPLIANCE &amp; OBSERVABILITY</text><rect x="22" y="882" width="180" height="26" rx="3" fill="#22334b"/><text x="112" y="893" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Microsoft Entra</text><text x="112" y="904" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">Zero Trust &amp; access</text><rect x="214" y="882" width="180" height="26" rx="3" fill="#22334b"/><text x="304" y="893" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Microsoft Purview</text><text x="304" y="904" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">Data protection &amp; compliance</text><rect x="406" y="882" width="180" height="26" rx="3" fill="#22334b"/><text x="496" y="893" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Microsoft Defender</text><text x="496" y="904" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">Threat protection</text><rect x="598" y="882" width="180" height="26" rx="3" fill="#22334b"/><text x="688" y="893" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Microsoft Sentinel</text><text x="688" y="904" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">Security operations</text><rect x="22" y="911" width="180" height="26" rx="3" fill="#22334b"/><text x="112" y="922" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Azure Policy</text><text x="112" y="933" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">Infrastructure governance</text><rect x="214" y="911" width="180" height="26" rx="3" fill="#22334b"/><text x="304" y="922" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Private Networking</text><text x="304" y="933" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">Network isolation</text><rect x="406" y="911" width="180" height="26" rx="3" fill="#22334b"/><text x="496" y="922" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Azure Monitor</text><text x="496" y="933" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">End-to-end observability</text><rect x="598" y="911" width="180" height="26" rx="3" fill="#22334b"/><text x="688" y="922" text-anchor="middle" font-size="10" font-weight="600" fill="#f1f5f9">Security Copilot</text><text x="688" y="933" text-anchor="middle" font-size="8.5" font-weight="400" fill="#a5b8d2">AI-powered security</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 850" preserveAspectRatio="xMidYMid meet" font-family="Inter,Segoe UI,Arial,sans-serif" role="img" aria-label="The Microsoft Agentic Enterprise">
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 L7 3.5 L0 7" fill="#7790b4" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="880" height="850" rx="0" fill="#080f1e" />
+  <text x="440" y="31" text-anchor="middle" font-size="27" font-weight="600" fill="#f1f5f9">The Microsoft Agentic Enterprise</text>
+  <text x="440" y="53" text-anchor="middle" font-size="12" font-weight="400" fill="#a5b8d2">One connected ecosystem — from software development to autonomous business outcomes</text>
+  <rect x="10" y="72" width="860" height="88" rx="9" fill="#26354b" stroke="#59728e" stroke-width="1.1" />
+  <text x="440" y="91" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">BUILD — AGENTIC SOFTWARE ENGINEERING</text>
+  <g data-service-id="github-copilot">
+    <rect x="22" y="99" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="120" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">GitHub Copilot</text>
+    <text x="122" y="138" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Agentic development</text>
+  </g>
+  <g data-service-id="github">
+    <rect x="234" y="99" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="120" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">GitHub</text>
+    <text x="334" y="138" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Source code &amp; collaboration</text>
+  </g>
+  <g data-service-id="github-actions">
+    <rect x="446" y="99" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="120" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">GitHub Actions</text>
+    <text x="546" y="138" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Continuous delivery</text>
+  </g>
+  <g data-service-id="github-advanced-security">
+    <rect x="658" y="99" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="120" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">GitHub Advanced Security</text>
+    <text x="758" y="138" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Secure software supply chain</text>
+  </g>
+  <path d="M440 160 v10" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4" />
+  <rect x="10" y="170" width="860" height="88" rx="9" fill="#144a80" stroke="#3b82f6" stroke-width="1.1" />
+  <text x="440" y="189" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">EXPERIENCE — HUMAN &amp; AGENT COLLABORATION</text>
+  <g data-service-id="aurora">
+    <rect x="22" y="197" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="218" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">AURORA</text>
+    <text x="122" y="236" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Enterprise command centre</text>
+  </g>
+  <g data-service-id="microsoft-teams">
+    <rect x="234" y="197" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="218" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Microsoft Teams</text>
+    <text x="334" y="236" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Human collaboration</text>
+  </g>
+  <g data-service-id="microsoft-365-copilot">
+    <rect x="446" y="197" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="218" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Microsoft 365 Copilot</text>
+    <text x="546" y="236" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">AI-powered productivity</text>
+  </g>
+  <g data-service-id="copilot-studio">
+    <rect x="658" y="197" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="218" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Copilot Studio</text>
+    <text x="758" y="236" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Low-code agent experiences</text>
+  </g>
+  <path d="M440 258 v10" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4" />
+  <rect x="10" y="268" width="860" height="88" rx="9" fill="#11665e" stroke="#34d399" stroke-width="1.1" />
+  <text x="440" y="287" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">GOVERN — ENTERPRISE AGENT CONTROL PLANE</text>
+  <g data-service-id="microsoft-agent-365">
+    <rect x="22" y="295" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="316" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Microsoft Agent 365</text>
+    <text x="122" y="334" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Unified agent governance</text>
+  </g>
+  <g data-service-id="microsoft-entra-agent-id">
+    <rect x="234" y="295" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="316" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Microsoft Entra Agent ID</text>
+    <text x="334" y="334" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Trusted agent identities</text>
+  </g>
+  <g data-service-id="agent-registry">
+    <rect x="446" y="295" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="316" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Agent Registry</text>
+    <text x="546" y="334" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Discovery &amp; inventory</text>
+  </g>
+  <g data-service-id="lifecycle-management">
+    <rect x="658" y="295" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="316" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Lifecycle Management</text>
+    <text x="758" y="334" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Provision · Manage · Retire</text>
+  </g>
+  <path d="M440 356 v10" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4" />
+  <rect x="10" y="366" width="860" height="88" rx="9" fill="#493880" stroke="#a78bfa" stroke-width="1.1" />
+  <text x="440" y="385" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">INTELLIGENCE — MICROSOFT FOUNDRY</text>
+  <g data-service-id="foundry-agent-service">
+    <rect x="22" y="393" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="414" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Foundry Agent Service</text>
+    <text x="122" y="432" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Managed agent runtime</text>
+  </g>
+  <g data-service-id="microsoft-agent-framework">
+    <rect x="234" y="393" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="414" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Microsoft Agent Framework</text>
+    <text x="334" y="432" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Multi-agent orchestration</text>
+  </g>
+  <g data-service-id="foundry-models">
+    <rect x="446" y="393" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="414" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Foundry Models</text>
+    <text x="546" y="432" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Multi-model intelligence</text>
+  </g>
+  <g data-service-id="harness-and-toolboxes">
+    <rect x="658" y="393" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="414" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Harness &amp; Toolboxes</text>
+    <text x="758" y="432" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Skills · Memory · Tools</text>
+  </g>
+  <path d="M440 454 v10" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4" />
+  <rect x="10" y="464" width="860" height="88" rx="9" fill="#15568c" stroke="#3b82f6" stroke-width="1.1" />
+  <text x="440" y="483" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">CONNECT — GOVERNED MODEL, AGENT &amp; TOOL ACCESS</text>
+  <g data-service-id="azure-ai-gateway">
+    <rect x="22" y="491" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="512" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Azure AI Gateway</text>
+    <text x="122" y="530" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Secure access &amp; traffic policies</text>
+  </g>
+  <g data-service-id="mcp">
+    <rect x="234" y="491" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="512" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">MCP</text>
+    <text x="334" y="530" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Agent-to-tool connectivity</text>
+  </g>
+  <g data-service-id="a2a">
+    <rect x="446" y="491" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="512" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">A2A</text>
+    <text x="546" y="530" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Agent-to-agent collaboration</text>
+  </g>
+  <g data-service-id="enterprise-apis">
+    <rect x="658" y="491" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="512" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Enterprise APIs</text>
+    <text x="758" y="530" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Controlled business actions</text>
+  </g>
+  <path d="M440 552 v10" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4" />
+  <rect x="10" y="562" width="860" height="88" rx="9" fill="#13666d" stroke="#14b8a6" stroke-width="1.1" />
+  <text x="440" y="581" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">GROUND — MICROSOFT IQ &amp; ENTERPRISE CONTEXT</text>
+  <g data-service-id="fabric-iq">
+    <rect x="22" y="589" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="610" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Fabric IQ</text>
+    <text x="122" y="628" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Business data &amp; semantics</text>
+  </g>
+  <g data-service-id="foundry-iq">
+    <rect x="234" y="589" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="610" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Foundry IQ</text>
+    <text x="334" y="628" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Enterprise knowledge</text>
+  </g>
+  <g data-service-id="work-iq">
+    <rect x="446" y="589" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="610" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Work IQ</text>
+    <text x="546" y="628" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Organizational context</text>
+  </g>
+  <g data-service-id="web-iq">
+    <rect x="658" y="589" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="610" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Web IQ</text>
+    <text x="758" y="628" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">External intelligence</text>
+  </g>
+  <path d="M440 650 v10" fill="none" stroke="#7790b4" stroke-width="1.5" stroke-dasharray="4 4" />
+  <rect x="10" y="660" width="860" height="88" rx="9" fill="#185589" stroke="#3b82f6" stroke-width="1.1" />
+  <text x="440" y="679" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">EXECUTE — AZURE &amp; MICROSOFT FABRIC</text>
+  <g data-service-id="fabric-onelake">
+    <rect x="22" y="687" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="122" y="708" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Fabric OneLake</text>
+    <text x="122" y="726" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Mirroring · Unified data lake</text>
+  </g>
+  <g data-service-id="azure-container-apps">
+    <rect x="234" y="687" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="334" y="708" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Azure Container Apps</text>
+    <text x="334" y="726" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Cloud-native execution</text>
+  </g>
+  <g data-service-id="durable-task-/-service-bus">
+    <rect x="446" y="687" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="546" y="708" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Durable Task / Service Bus</text>
+    <text x="546" y="726" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Reliable event-driven workflows</text>
+  </g>
+  <g data-service-id="azure-sql">
+    <rect x="658" y="687" width="200" height="52" rx="5" fill="#ffffff" fill-opacity=".12" stroke="#536780" stroke-width="1" />
+    <text x="758" y="708" text-anchor="middle" font-size="14" font-weight="600" fill="#f1f5f9">Azure SQL</text>
+    <text x="758" y="726" text-anchor="middle" font-size="11" font-weight="400" fill="#e2e8f0">Transactional system of record</text>
+  </g>
+  <rect x="10" y="759" width="860" height="83" rx="8" fill="#101b2e" stroke="#59728e" stroke-dasharray="5 4" />
+  <text x="440" y="777" text-anchor="middle" font-size="13" font-weight="600" fill="#f1f5f9">CROSS-CUTTING SECURITY, COMPLIANCE &amp; OBSERVABILITY</text>
+  <rect x="22" y="784" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="122" y="795" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Microsoft Entra</text>
+  <text x="122" y="805" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">Zero Trust &amp; access</text>
+  <rect x="234" y="784" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="334" y="795" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Microsoft Purview</text>
+  <text x="334" y="805" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">Data protection &amp; compliance</text>
+  <rect x="446" y="784" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="546" y="795" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Microsoft Defender</text>
+  <text x="546" y="805" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">Threat protection</text>
+  <rect x="658" y="784" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="758" y="795" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Microsoft Sentinel</text>
+  <text x="758" y="805" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">Security operations</text>
+  <rect x="22" y="812" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="122" y="823" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Azure Policy</text>
+  <text x="122" y="833" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">Infrastructure governance</text>
+  <rect x="234" y="812" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="334" y="823" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Private Networking</text>
+  <text x="334" y="833" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">Network isolation</text>
+  <rect x="446" y="812" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="546" y="823" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Azure Monitor</text>
+  <text x="546" y="833" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">End-to-end observability</text>
+  <rect x="658" y="812" width="200" height="25" rx="3" fill="#22334b" stroke="#536780" stroke-width="1" />
+  <text x="758" y="823" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f1f5f9">Security Copilot</text>
+  <text x="758" y="833" text-anchor="middle" font-size="9.5" font-weight="400" fill="#a5b8d2">AI-powered security</text>
+</svg>

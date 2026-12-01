@@ -4,7 +4,8 @@
    observation or recommendation story; use L3 to show the human approval
    gate, or an eligible L4 scenario to show bounded action. Finish the run
    before opening **Behind the intelligence → Explore Architecture**.
-2. Open **Start EBC Presentation**, then **Full screen**. On a conference-room
+2. Select the site's light or dark theme, then open **Start EBC Presentation**
+   and **Full screen**. The artwork follows the site theme. On a conference-room
    display, use zoom for detail and **Fit** to see the entire source composition.
    Example outcomes inside the SVG are illustrative even when a demo run exists;
    the recorded outcome appears separately below.
@@ -32,5 +33,5 @@ Use **Previous / Next** or ← / →; **Home / End** go to the first/last slide.
 **F** toggles browser full screen, **+ / −** zoom, and **0** refits the view.
 Use **Escape** to exit the drawer, then the browser's full-screen view or
 presentation. Use **Presenter notes** for the three talking points and
-transition on each slide. **Export diagram** saves the original artwork
-without the application chrome.
+transition on each slide. **Export diagram** saves the artwork in the active
+theme without the application chrome.

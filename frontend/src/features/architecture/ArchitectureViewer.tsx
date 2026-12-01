@@ -13,8 +13,8 @@ import { ServiceDetailsDrawer } from './components/ServiceDetailsDrawer'
 import { getSvgAsset } from './svg-assets'
 import type { Diagram, Node } from './types'
 
-export function ArchitectureViewer({ diagram, index, presentation, context, origin, outcomeFailed }: {
-  diagram: Diagram; index: number; presentation: boolean; context: GalleryContext; origin: GalleryOrigin; outcomeFailed: boolean
+export function ArchitectureViewer({ diagram, index, light, presentation, context, origin, outcomeFailed }: {
+  diagram: Diagram; index: number; light: boolean; presentation: boolean; context: GalleryContext; origin: GalleryOrigin; outcomeFailed: boolean
 }) {
   const [nodes, setNodes] = useState<Node[]>([])
   const [selected, setSelected] = useState<Node>()
@@ -72,7 +72,7 @@ export function ArchitectureViewer({ diagram, index, presentation, context, orig
     const svg = artwork.current?.getSvg()
     if (!svg) { setNotice('The diagram has not loaded. Open it again before exporting.'); return }
     setNotice('')
-    try { await exportDiagram(getSvgAsset(diagram.id).markup.__html, svg, diagram.id, format) }
+    try { await exportDiagram(getSvgAsset(diagram.id, light).markup.__html, svg, diagram.id, format) }
     catch { setNotice(`Could not export the ${format.toUpperCase()} image. Try SVG export or use a browser screenshot.`) }
   }
   const exitFullscreen = () => {
@@ -117,7 +117,7 @@ export function ArchitectureViewer({ diagram, index, presentation, context, orig
     {diagram.id === 'agent-365' && <p className="arch-reference-note">Example agent inventory. No live registration, identity or telemetry is implied.</p>}
     {diagram.id === 'microsoft-iq' && <p className="arch-reference-note">Web IQ is an optional external grounding integration, separate from enterprise IQ.</p>}
     <div className="arch-canvas-frame">
-      <SvgArchitectureViewer ref={artwork} title={diagram.title} diagramId={diagram.id}
+      <SvgArchitectureViewer ref={artwork} title={diagram.title} diagramId={diagram.id} light={light}
         highlight={highlights} selected={selected?.id} onSelect={openNode} onIndex={setNodes} activeStep={walkthrough}
         onSelectStep={selectStep} />
     </div>

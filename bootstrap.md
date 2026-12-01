@@ -99,7 +99,8 @@ execution-time concurrency control. Local adapters must be labeled local.
 ## Architecture Gallery and EBC presentation
 
 The browser-only [Architecture Gallery](docs/architecture-gallery.md) presents
-the ten supplied Microsoft reference SVGs without changing their composition.
+ten authored Microsoft reference SVGs with dark and light artwork. Theme
+switching changes paint, not the composition.
 The industry picker, app navigation and completed outcomes all lead to the
 gallery. EBC presentation retains the current industry, mode, autonomy level
 and originating incident. The viewer is read-only and makes no service calls

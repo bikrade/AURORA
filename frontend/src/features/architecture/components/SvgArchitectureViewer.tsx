@@ -3,7 +3,7 @@ import {
   type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref,
 } from 'react'
 import { getSvgAsset } from '../svg-assets'
-import { highlightExecutionConnectors, svgBindings, type SvgBinding } from '../svg-bindings'
+import { highlightSvgConnectors, svgBindings, type SvgBinding } from '../svg-bindings'
 import type { Node } from '../types'
 
 type Point = { x: number; y: number }
@@ -30,9 +30,9 @@ function gesture(points: Map<number, Point>) {
     : { ...a, distance: 0 }
 }
 
-export function SvgArchitectureViewer({ ref, diagramId, title, selected, highlight, activeStep,
+export function SvgArchitectureViewer({ ref, diagramId, title, light, selected, highlight, activeStep,
   onSelect, onSelectStep, onIndex }: {
-  ref: Ref<SvgViewportHandle>; diagramId: string; title: string;
+  ref: Ref<SvgViewportHandle>; diagramId: string; title: string; light: boolean;
   selected?: string; highlight?: ReadonlySet<string>; activeStep: number;
   onSelect: (node: Node, trigger: Element) => void; onSelectStep: (step: number) => void; onIndex: (nodes: Node[]) => void
 }) {
@@ -42,7 +42,7 @@ export function SvgArchitectureViewer({ ref, diagramId, title, selected, highlig
   const pointers = useRef(new Map<number, Point>())
   const dragged = useRef(false)
   const [view, setView] = useState(initialView)
-  const { markup } = getSvgAsset(diagramId)
+  const { markup } = getSvgAsset(diagramId, light)
   const getSvg = useCallback(() => {
     const svg = host.current?.firstElementChild
     return svg instanceof SVGSVGElement ? svg : null
@@ -56,7 +56,8 @@ export function SvgArchitectureViewer({ ref, diagramId, title, selected, highlig
     svg.setAttribute('role', 'group')
     svg.setAttribute('aria-label', title)
     svg.setAttribute('data-architecture-scene', '')
-    viewport.current.style.aspectRatio = `${width} / ${height}`
+    viewport.current.style.setProperty('--diagram-width', String(width))
+    viewport.current.style.setProperty('--diagram-height', String(height))
     const controls = svgBindings(svg, diagramId)
     bindings.current = new Map(controls.map((binding) => [binding.key, binding]))
     for (const binding of controls) {
@@ -83,7 +84,7 @@ export function SvgArchitectureViewer({ ref, diagramId, title, selected, highlig
         for (const element of painted) element.toggleAttribute('data-arch-muted', activeStep >= 0 && step !== activeStep)
       }
     }
-    if (diagramId === 'autonomous-execution') highlightExecutionConnectors(svg, highlight)
+    highlightSvgConnectors(svg, diagramId, highlight)
   }, [activeStep, diagramId, getSvg, highlight, markup, selected])
 
   const changeView = useCallback((factor: number, anchor?: Point, offset: Point = initialView) => {

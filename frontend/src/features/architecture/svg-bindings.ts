@@ -153,11 +153,11 @@ const executionConnectors: Readonly<Record<string, readonly [string, string]>> =
   'M236 379 H268': ['execute', 'mirror'], 'M492 379 H524': ['mirror', 'verify'], 'M636 426 V451 H124 V426': ['verify', 'execute'],
 }
 
-export function highlightExecutionConnectors(svg: SVGSVGElement, active?: ReadonlySet<string>) {
-  for (const path of svg.querySelectorAll(':scope > path')) {
-    const route = path.getAttribute('d')
-    if (!route || !Object.hasOwn(executionConnectors, route)) continue
-    const [from, to] = executionConnectors[route]
-    path.toggleAttribute('data-arch-muted', !!active && (!active.has(from) || !active.has(to)))
+export function highlightSvgConnectors(svg: SVGSVGElement, diagram: string, active?: ReadonlySet<string>) {
+  for (const path of svg.querySelectorAll('path[data-source][data-target], :scope > path')) {
+    const route = path.getAttribute('d') ?? ''
+    const [from, to] = diagram === 'autonomous-execution' && Object.hasOwn(executionConnectors, route) ? executionConnectors[route]
+      : [path.getAttribute('data-source'), path.getAttribute('data-target')]
+    if (from && to) path.toggleAttribute('data-arch-muted', !!active && (!active.has(from) || !active.has(to)))
   }
 }

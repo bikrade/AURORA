@@ -79,7 +79,7 @@ See the [briefing guide](docs/ebc-presentation-guide.md) and
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified locally:** 22 backend tests, 34 frontend unit tests and 33 browser
+**Verified locally:** 22 backend tests, 34 frontend unit tests and 36 browser
 tests; production build, lint and type checks pass. Remote validation is tracked
 in [GitHub Actions](https://github.com/bikrade/AURORA/actions). No Azure deployment
 is claimed. See [progress](docs/progress.md) and the

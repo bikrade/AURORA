@@ -23,11 +23,12 @@ simulation, local Connected Retail backend, and undeployed capabilities.
 
 ## Author or replace a diagram
 
-1. Copy the approved file byte-for-byte into the numbered
+1. Keep the approved composition in the numbered
    [SVG asset directory](../frontend/src/features/architecture/assets/diagrams/).
    The build uses these copies for both thumbnails and the SVG viewer.
-   The source owns coordinates, typography, markers, fills, and paths.
-   Preserve the viewBox and `xMidYMid meet`; the original 01 is `0 0 800 950`.
+   The source owns coordinates, typography, markers, and paths. Preserve the
+   viewBox and `xMidYMid meet` across themes. The viewer fits compact
+   diagrams at a common scale and scales larger ones down to fit.
 2. Keep authored `data-service-id` and `data-node-id` hooks where present.
    Map asset IDs to the [service registry](../frontend/src/features/architecture/services.ts)
    in [the SVG bindings](../frontend/src/features/architecture/svg-bindings.ts).
@@ -35,12 +36,18 @@ simulation, local Connected Retail backend, and undeployed capabilities.
    groups or move boxes. Selectable headings use the existing order and text.
 3. Update [diagram metadata](../frontend/src/features/architecture/diagrams.ts)
    for navigation, walkthrough node IDs, and presenter notes. Interaction
-   applies only focus, highlight, and accessibility attributes. It does not
-   replace texts, paths or shapes. Context notes, industry roles, statuses and
-   recorded outcomes appear outside the artwork.
+   applies only focus, highlight, and accessibility attributes. For authored
+   routes such as those in 02, set `data-source` and `data-target` to their
+   endpoints so walkthroughs can highlight them without moving them. Context
+   notes, industry roles, statuses and recorded outcomes appear outside the
+   artwork.
 4. Keep checked-in assets free of scripts, external references and
-   `foreignObject`. The viewer does not import SVG from user URLs. The app
-   chrome honors dark/light themes; the supplied palette stays unchanged.
+   `foreignObject`. The viewer does not import SVG from user URLs. Use the
+   existing six-digit paint values, or add an accessible counterpart to the
+   shared [SVG palette](../frontend/src/features/architecture/svg-palette.ts).
+   Light mode changes only SVG paint and does not change the viewBox or layout.
+   The ecosystem map uses strong ink on light tiles and outlined platform bands;
+   inactive walkthrough labels must remain readable.
 5. To add a diagram, add the numbered asset and metadata with the same slug,
    attach service bindings, assign a gallery icon and verify slide order.
    React Flow remains on the operational workforce view.
@@ -84,17 +91,18 @@ Use **Availability not verified** rather than inferring GA or deployment.
 ## Present, export and validate
 
 Open **Start EBC Presentation** for slide 01; use **Full screen**, zoom and
-pan to inspect the portrait ecosystem artwork on a wide display. Use the
+pan to inspect the layered ecosystem artwork on a wide display. Use the
 [briefing guide](ebc-presentation-guide.md) for speaker notes and shortcuts.
-**Export diagram** saves the unmodified source SVG or its 2× PNG rendering.
+**Export diagram** saves SVG or 2× PNG using the current website theme.
 Exports exclude the app chrome, walkthrough highlights and recorded evidence.
 
 From `frontend`, run `npm run lint`, `npm test` and `npm run test:offline`.
 The browser tests capture dark and light at 1920×1080, 1440×900 and 1280×800.
 They compare the 1440×900 canvases with the checked-in
 [visual baselines](../frontend/tests-offline/visual-baselines/) and check
-that rendered source attributes and text match the approved files. Tests
-also cover uniform scaling, keyboard behavior, and mobile/tablet access.
+that rendered source attributes and text match the authored artwork with
+the selected paint. Tests also cover connector anchors and clearance,
+consistent fit scale, keyboard behavior, and mobile/tablet access.
 Review expected, actual and diff images before approving a baseline change.
 After an intentional change, use `npm run test:offline -- architecture-gallery.spec.ts
 --grep 1440 --update-snapshots=changed` to update affected baselines. Do not

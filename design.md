@@ -138,18 +138,20 @@ Architecture Gallery presentation diagrams use fixed SVG compositions as their v
 Keep the ecosystem map featured, followed by numbered cards with one-line
 descriptions, semantic icons and miniature SVG previews. Use named layers and
 even tiles with explicit text baselines, orthogonal routes or radial spokes.
-Preserve `viewBox`, aspect ratio, typography and authored colors in both
-themes and on export. On presentation screens, fit and pan/zoom the whole SVG
-without changing portrait or landscape artwork.
+Keep connector tips on the intended box edges and route them through clear
+lanes rather than through unrelated tiles. Fit compact diagrams with a shared
+scale limit so text and boxes do not grow just because a diagram is shorter.
+Preserve the authored viewBox and aspect ratio on screen and on export.
 
 Use graphite for engineering, blue for Azure runtime, violet for Foundry,
 teal for Fabric, emerald for governance, amber for approval and red for denial.
-The supplied dark artwork stays dark in either theme. The surrounding
-application chrome and service details follow the selected theme. Solid
-arrows are target runtime paths; dashed lines indicate non-mandatory
-relationships. Use official, permitted assets in the service drawer and
-neutral icons otherwise. Display status and industry outcomes alongside the
-artwork; do not paint deployment badges over the original labels.
+The dark artwork has a corresponding white-canvas palette. The viewer,
+thumbnails, and exports use the selected site theme without changing
+geometry or reflowing labels. Solid arrows are target runtime paths; dashed
+lines show governance, and dotted lines show optional or conditional
+relationships. Use official, permitted assets in the service drawer and neutral
+icons otherwise. Display status and industry outcomes alongside the artwork;
+do not paint deployment badges over the original labels.
 
 Use focusable diagram controls and an equivalent services list for narrow
 screens. Service selection opens a focus-trapped drawer with implementation

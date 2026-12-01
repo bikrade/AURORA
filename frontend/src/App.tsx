@@ -20,7 +20,8 @@ import { simulationIndustries, type SimulationIndustryId } from './services/simu
 import './index.css'
 
 const ArchitectureFeature = lazy(() => import('./features/architecture/Gallery'))
-const architecture = <Suspense fallback={<Loading />}><ArchitectureFeature /></Suspense>
+const architecture = (light: boolean, onToggleTheme: () => void) =>
+  <Suspense fallback={<Loading />}><ArchitectureFeature light={light} onToggleTheme={onToggleTheme} /></Suspense>
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } })
 const navigation = [
@@ -30,14 +31,12 @@ const navigation = [
   { section: 'Demonstration', items: [{ path: '/simulator', name: 'Scenario Simulator', icon: Play }] },
 ]
 
-function Shell() {
+function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => void }) {
   const { api, mode, choose, industry } = useDataMode()
   const simulated = mode === 'simulation'
-  const [light, setLight] = useState(false)
   const [presentation, setPresentation] = useState(false)
   const [menu, setMenu] = useState(false)
   const location = useLocation()
-  useEffect(() => { document.documentElement.classList.toggle('theme-light', light); return () => document.documentElement.classList.remove('theme-light') }, [light])
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 15000 })
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview, refetchInterval: 10000 })
   const isGallery = /^\/architecture(?:\/|$)/.test(location.pathname)
@@ -55,7 +54,7 @@ function Shell() {
     <div className="main-shell">
       <header className="app-header"><div className="header-breadcrumb"><Button variant="ghost" className="mobile-menu" aria-label="Open navigation" onClick={() => setMenu(true)}><Menu size={20} /></Button><span>AURORA</span><ChevronRight size={13} /><strong>{current}</strong></div>
         <div className="header-actions"><Badge tone={simulated ? 'warning' : health.data ? 'success' : 'error'}>{simulated ? 'Simulation · stubs' : health.data ? 'Backend connected' : health.isPending ? 'Connecting' : 'API unavailable'}</Badge>
-          <Button variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={() => setLight(!light)}>{light ? <Moon size={18} /> : <Sun size={18} />}</Button>
+          <Button variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={onToggleTheme}>{light ? <Moon size={18} /> : <Sun size={18} />}</Button>
           <Button variant="ghost" aria-label={presentation ? 'Exit presentation mode' : 'Enter presentation mode'} onClick={() => setPresentation(!presentation)}>{presentation ? <PanelLeftClose size={18} /> : <Expand size={18} />}</Button>
           <Link className="notification-link" to="/approvals" aria-label={`${overview.data?.pending_approvals ?? 0} pending approvals`}><Bell size={18} />{!!overview.data?.pending_approvals && <span />}</Link>
           <div className="user-avatar" title={simulated ? 'Simulated demo operator' : 'Local developer · Administrator'}>{simulated ? 'DE' : 'LD'}</div>
@@ -70,7 +69,7 @@ function Shell() {
         <Route path="/incidents" element={<IncidentsPage />} /><Route path="/incidents/:id" element={<IncidentPage />} />
         <Route path="/approvals" element={<ApprovalsPage />} /><Route path="/enterprise" element={<EnterprisePage />} />
         <Route path="/simulator" element={<SimulatorPage />} /><Route path="/observability" element={<ObservabilityPage />} />
-        <Route path="/architecture/*" element={architecture} />
+        <Route path="/architecture/*" element={architecture(light, onToggleTheme)} />
         <Route path="*" element={<Card><EmptyState title="Page not found"><Link to="/">Return to Executive Overview</Link></EmptyState></Card>} />
       </Routes><AppFooter note={simulated ? 'Simulation only. No actual model calls.' : 'Connected services. Transparent decisions.'} /></main>
     </div>
@@ -78,6 +77,7 @@ function Shell() {
 }
 
 export default function App() {
+  const [light, setLight] = useState(false)
   const [mode, setMode] = useState<DataMode | null>(null)
   const [industryId, setIndustryId] = useState(() => simulationIndustryFromPath(window.location.pathname))
   const [connectionError, setConnectionError] = useState<string | null>(null)
@@ -88,6 +88,11 @@ export default function App() {
     ? simulationBasePath(simulationIndustryFromPath(window.location.pathname)) : ''
   const industry = mode === 'connected' ? simulationIndustries.retail : simulationIndustries[industryId]
   const api = useMemo(() => createApi(mode === 'simulation' ? { mode, industry: industryId } : { mode: 'connected' }), [mode, industryId])
+  const toggleTheme = () => setLight((previous) => !previous)
+  useEffect(() => {
+    document.documentElement.classList.toggle('theme-light', light)
+    return () => document.documentElement.classList.remove('theme-light')
+  }, [light])
   const selectIndustry = (id: SimulationIndustryId) => {
     setIndustryId(id)
     setDemoResetFeedback(null)
@@ -138,7 +143,7 @@ export default function App() {
     simulationLevel, setSimulationLevel, resetDemo, demoResetFeedback,
   }}><MotionConfig reducedMotion="user">
     <BrowserRouter key={`${mode}-${base}-${demoEpoch}`} basename={base || '/'}>
-      {mode ? <Shell /> : <Routes><Route path="/architecture/*" element={architecture} /><Route path="*" element={<ModePicker />} /></Routes>}
+      {mode ? <Shell light={light} onToggleTheme={toggleTheme} /> : <Routes><Route path="/architecture/*" element={architecture(light, toggleTheme)} /><Route path="*" element={<ModePicker />} /></Routes>}
     </BrowserRouter>
   </MotionConfig></DataModeContext.Provider></QueryClientProvider>
 }

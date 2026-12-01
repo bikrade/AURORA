@@ -31,9 +31,9 @@ export const diagrams: readonly Diagram[] = [
     talkingPoints: ['Events start durable work, which coordinates specialist agents.', 'Read tools are not write authority. The transaction gateway revalidates permitted writes.', 'Only independently deployed agents get independent identities. Management is parallel to runtime.'],
     transition: 'Zoom in on what the harness adds around a model.',
     steps: [
-      step('Signal to supervisor', 'Business events activate a recoverable workflow; Durable Task is a target addition.', 'bus', 'worker', 'durable', 'agent-0'),
-      step('Authorized context', 'Agents read through typed tools and configured sources.', ...roles, 'readTools', 'onelake', 'foundryIQ'),
-      step('Govern the write', 'A proposal only becomes an Azure SQL transaction when authorized.', 'agent-0', 'aiGateway', 'policy', 'approve', 'transaction', 'sql'),
+      step('Signal to supervisor', 'Business events activate a recoverable workflow; Durable Task is a target addition.', 'bus', 'worker', 'durable', 'foundryAgent', 'agent-0'),
+      step('Authorized context', 'Agents read through typed tools and configured sources.', ...roles, 'foundryAgent', 'aiGateway', 'readTools', 'onelake', 'foundryIQ'),
+      step('Govern the write', 'A proposal only becomes an Azure SQL transaction when authorized.', 'agent-0', 'foundryAgent', 'aiGateway', 'policy', 'approve', 'transaction', 'sql'),
       step('Parallel governance', 'Published agents are governed without inserting Agent 365 in every request.', 'agent365', 'foundryAgent'),
     ],
   },

@@ -4,8 +4,8 @@
 
 Local enterprise, command centre and independent dual-mode demo implemented.
 The [Architecture Gallery](architecture-gallery.md) and
-[EBC presentation](ebc-presentation-guide.md) use the ten supplied SVG
-compositions without changing the source artwork or palette.
+[EBC presentation](ebc-presentation-guide.md) use ten authored SVGs that
+follow the site's light and dark themes.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
@@ -26,8 +26,10 @@ milestones. No hosted agent or deployed URL is claimed.
   Current Implementation view, and works without any backend for guest and
   Simulation viewers. The SVG viewer supports whole-canvas zoom/pan, keyboard
   navigation, full screen, guided highlights, service details, and SVG/PNG export.
-  Industry evidence sits alongside the unmodified reference. The UI follows
-  dark/light theme without changing the supplied diagram colors.
+  Industry evidence sits alongside the reference. Viewers, thumbnails and
+  exports share the selected theme. The ecosystem map uses larger text and
+  stronger light-theme outlines, and Solution Architecture uses anchored
+  routes for runtime, governance and conditional approval.
 - Startup industry picker for Retail, Banking, Manufacturing, Healthcare, Telco
   and Engineering; separate Retail Connected Data launch. Industry-specific URLs
   restore the correct picker selection on refresh. The updated headline and
@@ -68,15 +70,17 @@ milestones. No hosted agent or deployed URL is claimed.
 
 Architecture Gallery on 2026-12-01:
 
-- The ten installed SVG assets match the supplied originals byte for byte.
-  Chromium checks that the inline artwork preserves the original geometry,
-  text and styling attributes and scales uniformly. Playwright captured all
-  ten in both themes at 1920×1080, 1440×900 and 1280×800. The 20 reviewed
-  1440×900 canvases are checked-in screenshot baselines.
+- Chromium checks the authored SVG geometry, uniform scaling and palette in
+  both themes. Playwright captured all ten at 1920×1080, 1440×900 and 1280×800.
+  The 20 reviewed 1440×900 canvases are checked-in screenshot baselines.
+- The larger ecosystem map meets 4.5:1 label contrast and 3:1 service tile
+  outline contrast in light mode, including walkthrough states. Solution
+  Architecture connectors land on the named shapes without crossing other
+  service boxes.
 - The gallery tests cover picker/sidebar/incident navigation, keyboard
   controls, pan, zoom, full screen, menu and SVG activation, drawer focus
   restoration, real asset exports, status disclosure and 390px/820px layouts.
-  **26 offline browser tests passed**, including 12 gallery tests and the
+  **29 offline browser tests passed**, including 15 gallery tests and the
   existing simulations. The production build, ESLint, **34 frontend unit
   tests**, **7 connected browser tests** and **22 backend tests** passed
   locally. No cloud services were provisioned.
