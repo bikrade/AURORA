@@ -66,6 +66,10 @@ and production authentication are not implemented yet.
 
 ## Architecture Gallery and EBC presentation
 
+Choose **Start six-act EBC briefing** from the industry picker for the business
+story, from scenario selection to data, governance, architecture and verified
+evidence. The briefing is separate from the sequential diagram presentation.
+
 Open **Discover the Microsoft Ecosystem** from the industry picker,
 or **Architecture Gallery** from a workspace. Ten interactive, fixed SVG
 diagrams work without credentials in both dark and light themes. Use **Start
@@ -82,7 +86,7 @@ See the [briefing guide](docs/ebc-presentation-guide.md) and
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified locally:** 25 backend tests, 34 frontend unit tests and 39 browser
+**Verified locally:** 25 backend tests, 34 frontend unit tests and 40 browser
 tests; production build, lint, type checks and Static Demo Bicep compilation
 passed. Remote validation is tracked
 in [GitHub Actions](https://github.com/bikrade/AURORA/actions). No Azure deployment

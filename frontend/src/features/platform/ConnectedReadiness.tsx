@@ -7,6 +7,7 @@ import { timestamp } from '../../lib/format'
 import { isRehearsalPath } from '../../services/data-source'
 import { capabilityLabels, localRequirements, readinessLabels, type DeploymentReadiness } from '../../services/readiness'
 import { simulationIndustries } from '../../services/simulation-industries'
+import { briefingPath } from '../briefing/context'
 
 const isLocalRequirement = ({ id }: DeploymentReadiness['checks'][number]) =>
   localRequirements.some((requirement) => requirement === id)
@@ -19,7 +20,7 @@ function Checks({ checks }: { checks: DeploymentReadiness['checks'] }) {
 }
 
 function ReadinessContent() {
-  const { api, choose, industry, mode } = useDataMode()
+  const { api, choose, industry, mode, briefing } = useDataMode()
   const location = useLocation()
   const state: unknown = location.state
   const returnTo = state && typeof state === 'object' && 'returnTo' in state
@@ -35,7 +36,10 @@ function ReadinessContent() {
   const results = query.isError ? undefined : query.data
   const scenario = results?.available_scenarios[0]
   return <>
-    {mode === null && <Link className="back-link" to={returnTo}><ArrowLeft size={15} aria-hidden="true" />Back to industry selection</Link>}
+    {mode === null && <nav className="incident-back-links" aria-label="Readiness navigation">
+      <Link className="back-link" to={returnTo}><ArrowLeft size={15} aria-hidden="true" />Back to industry selection</Link>
+      {briefing && <Link className="back-link" to={briefingPath(briefing.act)}>Return to EBC briefing</Link>}
+    </nav>}
     <PageHeader eyebrow="AURORA 2.0 · Microsoft ecosystem" title="Connected Readiness"
       description="See what can run now and what still needs setup before a cloud demonstration."
       action={mode !== 'simulation' && <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw size={16} aria-hidden="true" />Retry checks</Button>} />

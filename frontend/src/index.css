@@ -383,6 +383,7 @@ select { background: var(--surface); color: var(--text); border: 1px solid var(-
 .mode-picker { width: min(1180px, 100%); margin: 0 auto; padding: 42px 32px 32px; }
 .mode-brand { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }.mode-brand span { font-size: 26px; letter-spacing: 4px; font-weight: 650; }.mode-brand .button { margin-inline-start: auto; }
 .mode-picker h1 { font-size: 38px; margin: 12px 0 16px; letter-spacing: -1.3px; }
+.mode-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .mode-intro { color: var(--secondary); max-width: 660px; font-size: 14px; line-height: 1.8; }
 .industry-picker { border: 0; min-width: 0; margin: 24px 0 0; padding: 0; }
 .industry-picker legend { color: var(--text); font-size: 15px; font-weight: 600; margin-bottom: 12px; }

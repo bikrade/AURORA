@@ -1,6 +1,7 @@
-import { ArrowRight, Cloud, CodeXml, Factory, HeartPulse, Landmark, Moon, RadioTower, ShoppingBag, Sun, WifiOff, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Cloud, CodeXml, Factory, HeartPulse, Landmark, Moon, Presentation, RadioTower, ShoppingBag, Sun, WifiOff, type LucideIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useDataMode } from '../hooks/useDataMode'
+import { briefingPath } from '../features/briefing/context'
 import { simulationIndustries, simulationIndustryIds, type SimulationIndustryId } from '../services/simulation-industries'
 import { simulationScenarioIds } from '../services/simulation-scenarios'
 import { AppFooter, Badge, Button } from './ui'
@@ -12,7 +13,7 @@ const industryIcons: Record<SimulationIndustryId, LucideIcon> = {
 }
 
 export function ModePicker({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => void }) {
-  const { choose, industry, industryId, selectIndustry } = useDataMode()
+  const { choose, industry, industryId, selectIndustry, briefing } = useDataMode()
   const location = useLocation()
   return <div className="app-shell mode-picker-shell"><main className="mode-picker">
     <div className="mode-brand"><img src="/branding/aurora.svg" width="56" height="56" alt="" /><span translate="no">AURORA 2.0</span>
@@ -20,7 +21,10 @@ export function ModePicker({ light, onToggleTheme }: { light: boolean; onToggleT
     </div>
     <p className="eyebrow">The Microsoft Agentic Enterprise Experience</p>
     <h1>Your agents. Your data. Your choice.</h1>
-    <p className="mode-intro">Choose the industry you want to show. Each demo has three scenarios and four levels of agent autonomy.</p>
+    <div className="mode-lead">
+      <p className="mode-intro">Choose the industry you want to show. Each demo has three scenarios and four levels of agent autonomy.</p>
+      <Link className="button button-secondary" to={briefingPath(briefing?.act)}><Presentation size={16} aria-hidden="true" />{briefing ? 'Resume EBC briefing' : 'Start six-act EBC briefing'}</Link>
+    </div>
     <fieldset className="industry-picker">
       <legend>Choose an industry</legend>
       <div className="industry-grid">{simulationIndustryIds.map((id) => {

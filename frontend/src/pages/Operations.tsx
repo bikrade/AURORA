@@ -29,7 +29,7 @@ export function WorkforcePage() {
 }
 
 export function SimulatorPage() {
-  const { api, industry, industryId, mode, simulationLevel } = useDataMode()
+  const { api, industry, industryId, mode, simulationLevel, briefing, setBriefing } = useDataMode()
   const simulated = mode === 'simulation'
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -41,7 +41,10 @@ export function SimulatorPage() {
     onSuccess: () => client.invalidateQueries(),
   })
   const runScenario = (run?: { scenario: SimulationScenarioId; level: SimulationAutonomyLevel }) =>
-    start.mutate(run, { onSuccess: (incident) => navigate(`/incidents/${incident.id}`) })
+    start.mutate(run, { onSuccess: (incident) => {
+      if (briefing) setBriefing({ act: '2', incidentId: incident.id })
+      navigate(`/incidents/${incident.id}`)
+    } })
   const disabled = start.isPending || controlOperation.isPending || (simulated && (controls.isPending || !!controls.error))
   return <><PageHeader eyebrow={simulated ? `AURORA ${industry.name}` : 'Demonstration control'} title="Scenario Simulator" description={simulated
     ? 'Set the autonomy level, then run a browser-only scenario to see what the agents do and where they stop.'

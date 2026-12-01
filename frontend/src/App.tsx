@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { Activity, ArrowUpRight, Bell, Bot, ChevronRight, CircleHelp, Cloud, Database, Expand, FileCheck2, Gauge, GitBranch, Menu, Moon, PanelLeftClose, Play, Siren, Sun, X } from 'lucide-react'
+import { Activity, ArrowUpRight, Bell, Bot, ChevronRight, CircleHelp, Cloud, Database, Expand, FileCheck2, Gauge, GitBranch, Menu, Moon, PanelLeftClose, Play, Presentation, Siren, Sun, X } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
 import { createApi } from './services/api'
 import { OverviewPage } from './pages/Overview'
@@ -17,6 +17,7 @@ import { isRehearsalPath, isWorkspacePath, simulationBasePath, simulationIndustr
 import { resetSimulation, SimulationError } from './services/simulation'
 import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './services/simulation-autonomy'
 import { simulationIndustries, type SimulationIndustryId } from './services/simulation-industries'
+import { briefingPath, type BriefingProgress } from './features/briefing/context'
 import './index.css'
 
 const ArchitectureFeature = lazy(() => import('./features/architecture/Gallery'))
@@ -24,6 +25,9 @@ const architecture = (light: boolean, onToggleTheme: () => void) =>
   <Suspense fallback={<Loading />}><ArchitectureFeature light={light} onToggleTheme={onToggleTheme} /></Suspense>
 const ConnectedReadiness = lazy(() => import('./features/platform/ConnectedReadiness'))
 const readiness = <Suspense fallback={<Loading />}><ConnectedReadiness /></Suspense>
+const Briefing = lazy(() => import('./features/briefing/Briefing'))
+const briefingView = (light: boolean, onToggleTheme: () => void) =>
+  <Suspense fallback={<Loading />}><Briefing light={light} onToggleTheme={onToggleTheme} /></Suspense>
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } })
 const navigation = [
@@ -31,11 +35,11 @@ const navigation = [
   { section: 'Enterprise Intelligence', items: [{ path: '/enterprise', name: 'Enterprise Data', icon: Database }] },
   { section: 'Agent Governance', items: [{ path: '/observability', name: 'Agent Observability', icon: Activity }] },
   { section: 'Microsoft Ecosystem', items: [{ path: '/architecture', name: 'Architecture Gallery', icon: GitBranch }, { path: '/readiness', name: 'Connected Readiness', icon: Cloud }] },
-  { section: 'Demonstration', items: [{ path: '/simulator', name: 'Scenario Simulator', icon: Play }] },
+  { section: 'Demonstration', items: [{ path: '/simulator', name: 'Scenario Simulator', icon: Play }, { path: '/briefing', name: 'EBC Briefing', icon: Presentation }] },
 ]
 
 function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => void }) {
-  const { api, mode, choose, industry } = useDataMode()
+  const { api, mode, choose, industry, briefing } = useDataMode()
   const simulated = mode === 'simulation'
   const [presentation, setPresentation] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -66,7 +70,10 @@ function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => 
       <main id="main-content"><div className={`source-ribbon ${simulated ? 'source-simulation' : ''}`}>
         <span>{simulated ? `SIMULATION · ${industry.name.toUpperCase()}` : 'CONNECTED DATA'}</span>
         <p role="status">{simulated ? 'All business data, agent activity and outcomes are simulated. No Azure or backend calls.' : `${health.data?.data ?? 'Backend'} data · ${health.data?.environment ?? 'Checking environment'} · AI availability is separate from API connectivity.`}</p>
-        <div className="source-actions">{simulated && <ResetDemoButton />}<Button variant="ghost" onClick={() => choose(null)}>{simulated ? 'Change Industry' : 'Change Source'}</Button></div>
+        <div className="source-actions">
+          {briefing && location.pathname !== '/briefing' && <Link className="button button-ghost" to={briefingPath(briefing.act)}>Resume EBC briefing</Link>}
+          {simulated && <ResetDemoButton />}<Button variant="ghost" onClick={() => choose(null)}>{simulated ? 'Change Industry' : 'Change Source'}</Button>
+        </div>
       </div><DemoResetFeedback /><ConnectionFailover /><Routes>
         <Route path="/" element={<OverviewPage />} /><Route path="/agents" element={<WorkforcePage />} />
         <Route path="/incidents" element={<IncidentsPage />} /><Route path="/incidents/:id" element={<IncidentPage />} />
@@ -74,6 +81,7 @@ function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => 
         <Route path="/simulator" element={<SimulatorPage />} /><Route path="/observability" element={<ObservabilityPage />} />
         <Route path="/architecture/*" element={architecture(light, onToggleTheme)} />
         <Route path="/readiness" element={readiness} />
+        <Route path="/briefing" element={briefingView(light, onToggleTheme)} />
         <Route path="*" element={<Card><EmptyState title="Page not found"><Link to="/">Return to Executive Overview</Link></EmptyState></Card>} />
       </Routes><AppFooter note={simulated ? 'Simulation only. No actual model calls.' : 'Local backend rehearsal. No live model calls.'} /></main>
     </div>
@@ -88,6 +96,10 @@ export default function App() {
   const [simulationLevel, setSimulationLevel] = useState<SimulationAutonomyLevel>(defaultSimulationAutonomyLevel)
   const [demoEpoch, setDemoEpoch] = useState(0)
   const [demoResetFeedback, setDemoResetFeedback] = useState<{ success: boolean; message: string } | null>(null)
+  const [briefing, setBriefing] = useState<BriefingProgress | null>(null)
+  const clearBriefingIncident = useCallback(() => {
+    setBriefing((progress) => progress?.incidentId ? { act: progress.act } : progress)
+  }, [])
   const base = mode === 'simulation' ? simulationBasePath(industryId) : mode === null
     ? simulationBasePath(simulationIndustryFromPath(window.location.pathname)) : ''
   const industry = mode === 'connected' ? simulationIndustries.retail : simulationIndustries[industryId]
@@ -103,6 +115,7 @@ export default function App() {
   }
   const choose = (next: DataMode | null, destination?: ModeDestination) => {
     client.clear()
+    clearBriefingIncident()
     const nextBase = next === 'simulation' || destination?.kind === 'readiness' ? simulationBasePath(industryId) : ''
     if (next === null && destination?.kind === 'readiness') {
       window.history.replaceState(null, '', `${nextBase}/readiness`)
@@ -124,6 +137,7 @@ export default function App() {
       return
     }
     client.clear()
+    clearBriefingIncident()
     window.history.replaceState(null, '', `${simulationBasePath(industryId)}/`)
     setSimulationLevel(defaultSimulationAutonomyLevel)
     setDemoEpoch((epoch) => epoch + 1)
@@ -139,19 +153,26 @@ export default function App() {
     const onHistory = () => {
       if (isWorkspacePath(window.location.pathname, base)) return
       client.clear()
+      clearBriefingIncident()
       setMode(null)
       setIndustryId(simulationIndustryFromPath(window.location.pathname))
       setDemoResetFeedback(null)
     }
     window.addEventListener('popstate', onHistory)
     return () => window.removeEventListener('popstate', onHistory)
-  }, [base, mode])
+  }, [base, clearBriefingIncident])
   return <QueryClientProvider client={client}><DataModeContext.Provider value={{
     api, industry, industryId, selectIndustry, mode, choose, connectionError, clearConnectionError: () => setConnectionError(null),
     simulationLevel, setSimulationLevel, resetDemo, demoResetFeedback,
+    briefing, setBriefing,
   }}><MotionConfig reducedMotion="user">
     <BrowserRouter key={`${mode}-${base}-${demoEpoch}`} basename={base || '/'}>
-      {mode ? <Shell light={light} onToggleTheme={toggleTheme} /> : <Routes><Route path="/architecture/*" element={architecture(light, toggleTheme)} /><Route path="/readiness" element={readiness} /><Route path="*" element={<ModePicker light={light} onToggleTheme={toggleTheme} />} /></Routes>}
+      {mode ? <Shell light={light} onToggleTheme={toggleTheme} /> : <Routes>
+        <Route path="/architecture/*" element={architecture(light, toggleTheme)} />
+        <Route path="/readiness" element={readiness} />
+        <Route path="/briefing" element={briefingView(light, toggleTheme)} />
+        <Route path="*" element={<ModePicker light={light} onToggleTheme={toggleTheme} />} />
+      </Routes>}
     </BrowserRouter>
   </MotionConfig></DataModeContext.Provider></QueryClientProvider>
 }

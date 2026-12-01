@@ -19,6 +19,10 @@ Architecture Gallery.
 - Both modes: business view, Microsoft Technology Lens and technical evidence
   on the same incident URL. The Lens distinguishes participation from the
   Microsoft reference architecture.
+- The [six-act EBC briefing](ebc-presentation-guide.md#the-six-act-executive-briefing)
+  ties the scenario, operational data, approval, Microsoft architecture and
+  verification steps to one presenter journey. Act VI distinguishes the local
+  rehearsal from unverified cloud evidence.
 - Azure: an offline-compiled Static Demo template and protected workflow
   definitions. A workflow or template in Git is not a deployment. There is
   no verified Connected Core or tenant integration.
@@ -47,7 +51,7 @@ Azure SQL or broker semantics.
 | Phase | Status and next acceptance gate |
 |---|---|
 | 0. Baseline | Baseline verified; use this plan, [progress](progress.md), [profile gates](deployment-profiles.md) and [ADR-010](decisions/ADR-010-connected-platform-boundaries.md). |
-| 1. Experience | Landing, grouped navigation, platform panel, readiness and incident views implemented. Finish the executive/technical presenter paths and three additional fixed diagrams without replacing the ten original canvases. |
+| 1. Experience | Landing, grouped navigation, platform panel, readiness, incident views and the six-act executive briefing implemented. Add any remaining technical deep-dive paths and three fixed diagrams without replacing the ten original canvases. |
 | 2. Contracts and governance | One shared v1 scenario catalog and typed readiness response. Next: server-owned L1–L4, policy-version binding and migration, Entra tenant/app-role validation and Azure SQL driver/transaction tests. Keep local rehearsal behavior. |
 | 3. Delivery | Static Demo templates, preflight and manual workflows only. Pending approved scope, resource group, Enabled subscription, protected OIDC, private-repo reviewer support and deployment verification. Add Connected modules once the runtime contracts and regional prerequisites are known. |
 | 4. Foundry | Verify supported model, four workload versions and official hosting adapters. Validate a bounded, structured, recorded Retail run with actual model/tool evidence. |

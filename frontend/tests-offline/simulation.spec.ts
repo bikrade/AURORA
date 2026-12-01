@@ -455,6 +455,81 @@ test('the Technology Lens preserves a completed offline run and labels evidence 
   expect(blockedRequests).toEqual([])
 })
 
+test('the six-act EBC briefing links the same offline outcome to data, governance and architecture', async ({ page, baseURL }, testInfo) => {
+  const blockedRequests = await blockLiveRequests(page, baseURL)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Start six-act EBC briefing' }).click()
+  await expect(page.getByRole('heading', { name: 'The ultimate EBC demonstration' })).toBeVisible()
+  const acts = page.getByRole('navigation', { name: 'Six-act briefing' })
+  await expect(acts.getByRole('link')).toHaveText([
+    /Imagine the autonomous enterprise/,
+    /Watch intelligence at work/,
+    /Discover the enterprise data advantage/,
+    /Understand governed autonomy/,
+    /Explore the Microsoft platform/,
+    /See the real technology in action/,
+  ])
+  await expect(acts.locator('[aria-current=step]')).toContainText('Imagine the autonomous enterprise')
+  await page.screenshot({ path: testInfo.outputPath('six-act-briefing-dark-1440.png'), fullPage: true, animations: 'disabled' })
+  await page.getByRole('link', { name: 'Choose an industry', exact: true }).click()
+  await page.getByRole('radio', { name: 'AURORA Banking' }).check()
+  await page.getByRole('button', { name: 'Launch Simulation' }).click()
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+  await page.getByRole('link', { name: 'Choose a business scenario' }).click()
+  await page.getByRole('radio', { name: 'L1 · Observe' }).check()
+  await page.getByRole('button', { name: 'Run Simulation: Payment Cutoff at Risk' }).click()
+  await expect(page.getByRole('link', { name: 'Show this outcome in the EBC briefing' })).toBeVisible({ timeout: 10000 })
+  const incidentUrl = new URL(page.url()).pathname
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+  await expect(page).toHaveURL(/\/demo\/banking\/briefing\?act=2$/)
+  await expect(page.getByRole('link', { name: 'Return to this incident' })).toHaveAttribute('href', incidentUrl)
+  await page.getByRole('link', { name: 'Open Technology Lens' }).click()
+  await expect(page).toHaveURL(`${incidentUrl}?view=technology`)
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+
+  await page.getByRole('link', { name: 'Next act' }).click()
+  await page.getByRole('link', { name: 'Open Enterprise Data' }).click()
+  await expect(page).toHaveURL(/\/demo\/banking\/enterprise$/)
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+  await page.getByRole('link', { name: 'Explore Fabric & OneLake' }).click()
+  await expect(page).toHaveURL(/\/demo\/banking\/architecture\/fabric-onelake$/)
+  await page.getByRole('link', { name: 'Return to EBC briefing' }).click()
+  await expect(acts.locator('[aria-current=step]')).toContainText('Discover the enterprise data advantage')
+  await page.getByRole('link', { name: 'Next act' }).click()
+  await page.getByRole('link', { name: 'Open Approval Centre' }).click()
+  await expect(page).toHaveURL(/\/demo\/banking\/approvals$/)
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+  await page.getByRole('link', { name: 'Next act' }).click()
+  await page.getByRole('link', { name: 'Open architecture presentation' }).click()
+  await page.getByRole('link', { name: 'Next diagram' }).click()
+  await page.getByRole('link', { name: 'Return to EBC briefing' }).click()
+  await expect(acts.locator('[aria-current=step]')).toContainText('Explore the Microsoft platform')
+
+  await page.getByRole('link', { name: 'Next act' }).click()
+  await expect(page.getByText('Live cloud evidence is not available')).toBeVisible()
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await expect(acts.getByRole('link').first()).toHaveCSS('color', 'rgb(15, 23, 42)')
+  await expect(acts.locator('[aria-current=step]')).toHaveCSS('background-color', 'rgb(240, 244, 250)')
+  await page.screenshot({ path: testInfo.outputPath('six-act-briefing-light-1920.png'), fullPage: true, animations: 'disabled' })
+  await page.getByRole('link', { name: 'Check connected readiness', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Simulation stays offline' })).toBeVisible()
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+  await page.getByRole('link', { name: 'Inspect recorded incident evidence' }).click()
+  await expect(page).toHaveURL(`${incidentUrl}?view=evidence`)
+  await expect(page.getByRole('heading', { name: 'Run identifiers and checkpoints' })).toBeVisible()
+  await page.goBack()
+  await expect(acts.locator('[aria-current=step]')).toContainText('See the real technology in action')
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.screenshot({ path: testInfo.outputPath('six-act-briefing-light-390.png'), fullPage: true, animations: 'disabled' })
+  await page.getByRole('button', { name: 'Change Industry' }).click()
+  await page.getByRole('link', { name: 'Resume EBC briefing' }).click()
+  await expect(acts.locator('[aria-current=step]')).toContainText('See the real technology in action')
+  await expect(page.getByRole('link', { name: 'Inspect recorded incident evidence' })).toHaveCount(0)
+  expect(blockedRequests).toEqual([])
+})
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) {
   test(`offline pages render without viewport overflow at ${viewport.width}`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)

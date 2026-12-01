@@ -12,6 +12,7 @@ import { defaultSimulationScenario } from '../services/simulation-scenarios'
 import { autonomousPurchaseLimitCents, simulationAutonomyLabel, simulationAutonomyLevels } from '../services/simulation-autonomy'
 import { formatDuration } from '../services/simulation-story'
 import { isArchitectureOutcome } from '../features/architecture/context'
+import { briefingPath } from '../features/briefing/context'
 
 const marketList = new Intl.ListFormat('en-US')
 const IncidentInsights = lazy(() => import('../features/platform/IncidentInsights'))
@@ -36,7 +37,7 @@ export function IncidentsPage() {
 }
 
 export function IncidentPage() {
-  const { api, industry, mode, setSimulationLevel } = useDataMode()
+  const { api, industry, mode, setSimulationLevel, setBriefing } = useDataMode()
   const simulated = mode === 'simulation'
   const { impact, buffer, locations } = industry.terms
   const capacity = buffer === 'capacity'
@@ -134,6 +135,7 @@ export function IncidentPage() {
       <div className="platform-actions">
         <Link className="button button-default" to="?view=technology">Explore the Microsoft technology behind this outcome <ArrowRight size={16} aria-hidden="true" /></Link>
         <Link className="button button-secondary" to="/architecture" state={{ incidentId: incident.id }}>Explore Architecture <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="button button-secondary" to={briefingPath('2')} onClick={() => setBriefing({ act: '2', incidentId: incident.id })}>Show this outcome in the EBC briefing</Link>
       </div>
     </section>}
     </>}

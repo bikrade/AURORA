@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { BriefingProgress } from '../features/briefing/context'
 import type { createApi } from '../services/api'
 import type { DataMode } from '../services/data-source'
 import type { SimulationAutonomyLevel } from '../services/simulation-autonomy'
@@ -20,6 +21,8 @@ interface ModeContext {
   setSimulationLevel: (level: SimulationAutonomyLevel) => void
   resetDemo: () => void
   demoResetFeedback: { success: boolean; message: string } | null
+  briefing: BriefingProgress | null
+  setBriefing: (progress: BriefingProgress) => void
 }
 
 export const DataModeContext = createContext<ModeContext | null>(null)

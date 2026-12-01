@@ -50,7 +50,7 @@ Subtle borders/shadows. CSS grid/flex, not runtime measurement.
 Persistent left sidebar with COMMAND CENTRE (Executive Overview, Agent Workforce,
 Business Incidents, Approval Centre), ENTERPRISE INTELLIGENCE (Enterprise Data),
 AGENT GOVERNANCE (Agent Observability), MICROSOFT ECOSYSTEM (Architecture Gallery,
-Connected Readiness) and DEMONSTRATION (Scenario Simulator).
+Connected Readiness) and DEMONSTRATION (Scenario Simulator, EBC Briefing).
 Only implemented pages are navigation links; roadmap is clearly separate.
 On mobile use an accessible menu with focus handling, never an overflowing rail.
 
@@ -150,6 +150,13 @@ artificial reasoning delay.
 Presentation mode: collapsible navigation, larger readable content, reduced
 technical clutter, visible policy/approval/execution stages and easy exit.
 No automatic scroll without opt-in.
+
+The EBC briefing shows six named acts in a vertical progress rail with a
+focused content panel, presenter cues and explicit links to working screens.
+On mobile, stack the rail and content without horizontal overflow. Preserve the
+active incident when resuming the briefing. Clear the incident reference on a
+source change or demo reset. Act VI links to actual recorded/readiness evidence
+and states what is not verified; visiting the briefing never starts a scenario.
 
 Future Knowledge & Context and Enterprise Data tabs will separate authoritative
 records, analytical replicas and illustrative ontology; timestamps require

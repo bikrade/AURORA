@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Expand, Focus, Info, Minus, Pause, Play, Plus, RotateCcw, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button } from '../../components/ui'
+import { briefingPath } from '../briefing/context'
 import { ArchitecturePresentation } from './components/ArchitecturePresentation'
 import { SvgArchitectureViewer, type SvgViewportHandle } from './components/SvgArchitectureViewer'
 import { AgentInventory, ExecutionEvidence } from './BriefingEvidence'
@@ -78,6 +79,8 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
   const exitFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => setNotice('Use Escape to leave browser full screen.'))
   }
+  const returnPath = origin.briefingAct ? briefingPath(origin.briefingAct) : '/architecture'
+  const returnState = origin.briefingAct ? undefined : origin
   const nav = <nav className="arch-view-navigation" aria-label="Diagram navigation">
     {previous ? <Link className="button button-secondary" to={diagramPath(previous, presentation)} state={origin} aria-label="Previous diagram"><ArrowLeft size={16} aria-hidden="true" /> Previous</Link>
       : <Button type="button" disabled variant="secondary" aria-label="Previous diagram"><ArrowLeft size={16} aria-hidden="true" /> Previous</Button>}
@@ -95,9 +98,9 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
         </div>
         <h1 className="arch-screen-heading">{diagram.title}</h1>
       </div>
-      <Link className="button button-ghost" onClick={exitFullscreen} to="/architecture" state={origin}>
-        {presentation ? <X size={17} aria-hidden="true" /> : <ArrowLeft size={17} aria-hidden="true" />}
-        {presentation ? 'Exit EBC presentation' : 'Return to gallery'}
+      <Link className="button button-ghost" onClick={exitFullscreen} to={returnPath} state={returnState}>
+        {presentation && !origin.briefingAct ? <X size={17} aria-hidden="true" /> : <ArrowLeft size={17} aria-hidden="true" />}
+        {origin.briefingAct ? 'Return to EBC briefing' : presentation ? 'Exit EBC presentation' : 'Return to gallery'}
       </Link>
     </header>
     <div className="arch-toolbar">
@@ -112,7 +115,7 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
     </div>
     {presentation && <ArchitecturePresentation index={index} total={diagrams.length} dialogOpen={!!selected}
       onMove={(target) => { const next = diagrams[target]; if (next && next.id !== diagram.id) navigate(diagramPath(next, true), { state: origin }) }}
-      onFullscreen={() => void toggleFullscreen()} onExit={() => navigate('/architecture', { state: origin })} onZoom={zoom} />}
+      onFullscreen={() => void toggleFullscreen()} onExit={() => navigate(returnPath, { state: returnState })} onZoom={zoom} />}
     {execution && <p className="arch-reference-note">The outcomes printed in the reference SVG are illustrative, not recorded results.</p>}
     {diagram.id === 'agent-365' && <p className="arch-reference-note">Example agent inventory. No live registration, identity or telemetry is implied.</p>}
     {diagram.id === 'microsoft-iq' && <p className="arch-reference-note">Web IQ is an optional external grounding integration, separate from enterprise IQ.</p>}

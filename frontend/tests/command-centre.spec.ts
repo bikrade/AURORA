@@ -41,6 +41,12 @@ test('human-driven policy rehearsal resolves with one purchase and one receipt',
   await expect(page.getByText('Recorded local evidence', { exact: true })).toBeVisible()
   await expect(page.getByText('The local policy engine recorded a decision', { exact: false })).toBeVisible()
   await expect(page.getByText('No model, hosted agent, Fabric retrieval or cloud trace', { exact: false })).toBeVisible()
+  await page.getByRole('link', { name: 'Business View', exact: true }).click()
+  await page.getByRole('link', { name: 'Show this outcome in the EBC briefing' }).click()
+  await expect(page.getByRole('heading', { name: 'Watch intelligence at work' })).toBeVisible()
+  await expect(page.getByText('The rehearsal does not call live agents.', { exact: false })).toBeVisible()
+  await page.getByRole('link', { name: 'Return to this incident' }).click()
+  await expect(page.getByRole('heading', { name: 'Recovery summary' })).toBeVisible()
 })
 
 test('explorer search, pagination, themes and presentation mode', async ({ page }) => {

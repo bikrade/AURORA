@@ -6,6 +6,7 @@ import { AppFooter, Badge, Button, Card, EmptyState, PageHeader } from '../../co
 import { useDataMode } from '../../hooks/useDataMode'
 import { ArchitecturePage as CurrentImplementation } from '../../pages/Operations'
 import { isSimulationIndustryId, simulationIndustries } from '../../services/simulation-industries'
+import { briefingPath, readBriefingAct } from '../briefing/context'
 import { ArchitectureViewer } from './ArchitectureViewer'
 import { SvgArchitectureThumbnail } from './components/SvgArchitectureThumbnail'
 import { isArchitectureOutcome, type GalleryContext, type GalleryOrigin } from './context'
@@ -15,12 +16,16 @@ import './architecture.css'
 
 function useOrigin(): GalleryOrigin {
   const { state } = useLocation()
+  const { mode, briefing } = useDataMode()
   if (!state || typeof state !== 'object') return {}
-  const incidentId = 'incidentId' in state ? state.incidentId : undefined
+  const briefingAct = 'briefingAct' in state ? readBriefingAct(state.briefingAct) : undefined
+  const incidentId = briefingAct ? (mode && briefing?.act === briefingAct ? briefing.incidentId : undefined)
+    : 'incidentId' in state ? state.incidentId : undefined
   const industryPreview = 'industryPreview' in state ? state.industryPreview : undefined
   return {
     incidentId: typeof incidentId === 'string' && /^[a-z0-9-]{1,80}$/i.test(incidentId) ? incidentId : undefined,
     industryPreview: isSimulationIndustryId(industryPreview) ? industryPreview : undefined,
+    briefingAct,
   }
 }
 
@@ -55,12 +60,14 @@ function Gallery({ light }: { light: boolean }) {
   const current = params.get('tab') === 'current'
   const origin = useOrigin()
   const industry = useIndustry(origin)
-  const { mode } = useDataMode()
+  const { mode, briefing } = useDataMode()
   return <>
     <nav className="arch-tabs" aria-label="Architecture views">
       <Link to="/architecture" state={origin} aria-current={current ? undefined : 'page'}><Grid2X2 size={16} aria-hidden="true" /> Architecture Gallery</Link>
       <Link to="/architecture?tab=current" state={origin} aria-current={current ? 'page' : undefined}><BookOpen size={16} aria-hidden="true" /> Current Implementation</Link>
-      {origin.incidentId && <Link className="arch-origin-link" to={`/incidents/${origin.incidentId}`}><ArrowLeft size={15} aria-hidden="true" /> Return to incident</Link>}
+      {origin.briefingAct
+        ? <Link className="arch-origin-link" to={briefingPath(origin.briefingAct)}><ArrowLeft size={15} aria-hidden="true" /> Return to EBC briefing</Link>
+        : origin.incidentId && <Link className="arch-origin-link" to={`/incidents/${origin.incidentId}`}><ArrowLeft size={15} aria-hidden="true" /> Return to incident</Link>}
     </nav>
     {current ? <>
       <p className="arch-current-scope">Browser simulation available · Connected Retail backend is local · No verified Azure deployment.</p>
@@ -75,6 +82,7 @@ function Gallery({ light }: { light: boolean }) {
         <div className="arch-hero-actions">
           <Link className="button button-default" to="/architecture/presentation" state={origin}><Presentation size={17} aria-hidden="true" /> Start EBC Presentation</Link>
           <Link className="button button-secondary" to="/architecture?tab=current" state={origin}>View Current Implementation</Link>
+          {!origin.briefingAct && <Link className="button button-secondary" to={briefingPath(briefing?.act)}>Six-act EBC briefing</Link>}
         </div>
       </section>
       <GalleryCard diagram={diagrams[0]} index={0} origin={origin} light={light} featured />

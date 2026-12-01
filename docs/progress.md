@@ -2,15 +2,27 @@
 
 ## Current milestone
 
-The [first AURORA 2.0 milestone](aurora-2.0-modernization.md) builds on the
-verified 1.x handover. The landing page, Connected Readiness and three incident
-views now ship alongside the local enterprise, command centre and independent
-dual-mode demo.
+The [AURORA 2.0 modernization](aurora-2.0-modernization.md) builds on the
+verified 1.x handover. The landing page, Connected Readiness, three incident
+views and six-act briefing now ship alongside the independent dual-mode demo.
 The [Architecture Gallery](architecture-gallery.md) and
 [EBC presentation](ebc-presentation-guide.md) use ten authored SVGs that
 follow the site's light and dark themes.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
+
+## Six-act EBC briefing
+
+- The [presenter journey](ebc-presentation-guide.md#the-six-act-executive-briefing)
+  opens from the picker, sidebar, gallery or an incident outcome. It keeps the
+  current act and incident during detours to operational evidence, Approval
+  Centre, the Technology Lens and architecture presentation. Act VI surfaces
+  local readiness and recorded evidence without claiming live cloud services.
+- Verified ESLint, TypeScript/Vite, 34 Vitest tests and 40 Playwright tests,
+  including the complete six-act sequence with live API requests blocked and
+  a return to the same resolved local Retail incident. Captured and inspected
+  the briefing at 1440px dark, 1920px light and 390px light. The ten authored
+  SVG diagrams and their checked-in snapshots are unchanged.
 
 ## AURORA 2.0 milestone
 

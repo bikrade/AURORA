@@ -4,9 +4,10 @@ import { simulationAutonomyLabel, type SimulationAutonomyLevel } from '../../ser
 import type { SimulationIndustry } from '../../services/simulation-scenarios'
 import { simulationAgentRoster } from '../../services/simulation-story'
 import { label, money } from '../../lib/format'
+import type { BriefingAct } from '../briefing/context'
 import type { ServiceId } from './services'
 
-export type GalleryOrigin = { incidentId?: string; industryPreview?: string }
+export type GalleryOrigin = { incidentId?: string; industryPreview?: string; briefingAct?: BriefingAct }
 export type GalleryContext = { industry?: SimulationIndustry; level: SimulationAutonomyLevel; incident?: IncidentDetail; source: DataMode | null }
 
 const terminal = new Set(['OBSERVED', 'RECOMMENDED', 'RESOLVED', 'LIMIT_BLOCKED', 'REJECTED'])

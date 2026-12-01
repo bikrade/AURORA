@@ -1,5 +1,29 @@
 # EBC presentation guide
 
+## The six-act executive briefing
+
+Open **Start six-act EBC briefing** on the industry picker, or **EBC Briefing**
+in the sidebar. Choose **Next act**, **Previous act**, or any act in the
+sequence. Expand **Presenter cue** for suggested narration. Use **Resume EBC
+briefing** after a demo detour and **Return to EBC briefing** from an architecture
+diagram. Existing incidents also offer **Show this outcome in the EBC briefing**.
+
+| Act | Show this to the audience |
+|---|---|
+| I — Imagine the autonomous enterprise | Choose an industry, scenario and autonomy level. For the complete governance story, pick Retail **Supplier Disruption**, L3. |
+| II — Watch intelligence at work | Run the scenario and show the specialist handoffs, findings and decision in Business View. Open the Technology Lens to explain the target native harness. Leave an L3 decision pending if you want to review it in Act IV. |
+| III — Discover the enterprise data advantage | Open Enterprise Data to inspect records used in the demo; then show the Fabric & OneLake and Microsoft IQ diagrams. Live Mirroring and IQ retrieval are not verified. |
+| IV — Understand governed autonomy | Review the pending approval in Approval Centre and return to the incident for the outcome or recovery. Use Agent 365 and AI Gateway diagrams to explain the reference controls without claiming tenant registration. |
+| V — Explore the Microsoft platform | Open the separate architecture presentation. Use the ecosystem, Zero Trust and GitHub & DevSecOps views that match the audience's questions. |
+| VI — See the real technology in action | Open recorded incident evidence or Connected Readiness. Today only the human-led local Retail rehearsal can be verified; Azure resources, Foundry traces, Fabric replication and agent registrations are not shown as live. |
+
+The current act and incident stay with the workspace as you navigate. Switching
+sources or resetting the demo clears the briefing's incident reference, not the
+act. Simulation makes no API calls; leaving it to run a readiness check is an
+explicit choice.
+
+## Architecture presentation controls
+
 1. Launch the customer's industry in Simulation. Use L1 or L2 to tell the
    observation or recommendation story; use L3 to show the human approval
    gate, or an eligible L4 scenario to show bounded action. Finish the run and
