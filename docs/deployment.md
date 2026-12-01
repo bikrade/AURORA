@@ -200,6 +200,10 @@ workflow are supplied before that approval.
 dependency audit, container checks, backend Ruff/format/mypy/pytest and connected
 browser tests. It uploads the portable frontend build. Action versions are pinned
 to verified official commit SHAs. Workflow syntax passed actionlint locally.
+The portable container check waits for `/healthz`, including transient
+connection resets at startup, and reports container logs if it cannot start.
+It then checks the incident and Architecture Gallery deep links and confirms
+the default API still fails with an actionable 503.
 Keep the npm lockfile registry-neutral so local mirrors are not required on
 GitHub runners. After changing frontend dependencies, use
 `npm install --package-lock-only --omit-lockfile-registry-resolved` in `frontend/`.
