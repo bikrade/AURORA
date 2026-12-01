@@ -85,11 +85,16 @@ animate only during real task activity; simulation may animate labeled scripted
 role steps. Node selection opens accessible details with permitted tools,
 instructions summary, executions and evidence. Never expose hidden reasoning.
 
-Incidents: three-region desktop layout: context/risk left, real timestamped
-timeline centre, supplier economics/proposal/approval right. On mobile stack in
-that order. Distinguish system, agent, policy and human entries. Supplier table:
-name/country, cost, lead time, reliability, estimated lost revenue, total cost;
-subtle recommendation with a deterministic explanation and evidence links.
+Incidents: context/risk left, timestamped timeline centre, and decision/outcome
+right. Stack on mobile with a direct **View outcome** link. In Simulation, show
+which scripted role is working or has reported. Use distinct named icons and
+semantic colours for the four roles, and put one key takeaway in each role's
+callout. Keep supporting text in expandable evidence; distinguish policy,
+system and human entries. Reveal the observed risk, recommendation, approval
+pause, order or recovery when the corresponding state is reached. Emphasise the
+figure that explains the outcome, use a short reduced-motion-aware reveal, and
+never rely on colour alone. Supplier table: name/country, cost, lead time,
+reliability, estimated lost revenue and total cost.
 
 Approval Centre: exact supplier, product, quantity, value, policy, evidence,
 required role, expiry, incident and justification. Approve/Reject use Radix
@@ -110,6 +115,7 @@ supplier-disruption rehearsal in Connected Data. Use the same autonomy selector
 as the overview; every simulated case can run at every level. Make the outcome
 visibly distinct: observations only, advisory recommendation, waiting for human
 approval, or automatic purchase within limits. Make over-limit stops explicit.
+Provide **Back to Home** on the simulator and simulation incident pages.
 Show receipt controls only after an order is placed. Keep a confirmed **Reset
 Demo** action on the mode picker and every Simulation page. Simulation uses short,
 labeled script steps. Connected rehearsal is human/deterministic, with no

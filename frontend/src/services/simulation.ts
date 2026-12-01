@@ -1,6 +1,7 @@
 import type { AgentExecution, Approval, IncidentDetail, Overview, Page, Proposal, SupplierOption } from './api'
 import { money, number } from '../lib/format'
 import { autonomousPurchaseLimitCents, isSimulationAutonomyLevel, simulationAutonomyLabel, type SimulationAutonomyLevel } from './simulation-autonomy'
+import { simulationAgentRoles, simulationAgentTakeaways, type SimulationAgentNote } from './simulation-story'
 import {
   analyzeSimulationScenario, defaultSimulationScenario, isSimulationScenarioId, replenishmentUnits,
   simulationMarkets, simulationScenarios, simulationSuppliers, type SimulationScenario, type SimulationScenarioId,
@@ -12,12 +13,6 @@ const STEP_MS = 850
 const BUDGET_CENTS = 20000000
 const EXECUTIVE_LIMIT_CENTS = 2500000
 const categories = ['Electronics', 'Home & Living', 'Personal Care', 'Grocery', 'Lifestyle']
-const roles = [
-  { id: 'chief-operating', name: 'Chief Operating' },
-  { id: 'supply-chain', name: 'Supply Chain' },
-  { id: 'procurement', name: 'Procurement' },
-  { id: 'finance', name: 'Finance' },
-]
 const terminalStates = ['FAILED', 'REJECTED', 'CANCELLED', 'RESOLVED', 'OBSERVED', 'RECOMMENDED', 'LIMIT_BLOCKED']
 
 interface SimulationState {
@@ -73,8 +68,8 @@ export function resetSimulation(): void {
   }
 }
 
-function addLog(incident: IncidentDetail, actor: string, kind: string, message: string, date = new Date().toISOString()) {
-  incident.timeline.push({ id: crypto.randomUUID(), actor, kind, message, created_at: date })
+function addLog(incident: IncidentDetail, actor: string, kind: string, message: string, date = new Date().toISOString(), agent?: SimulationAgentNote) {
+  incident.timeline.push({ id: crypto.randomUUID(), actor, kind, message, created_at: date, ...(agent && { agent }) })
 }
 
 function scenarioFor(incident: IncidentDetail): SimulationScenario {
@@ -116,7 +111,9 @@ function createProposal(state: SimulationState, incident: IncidentDetail, quote:
   }
   incident.proposal = proposal
   transition(incident, denial ? 'REJECTED' : proposal.status)
-  addLog(incident, origin === 'simulation' ? 'Simulated Chief Operating Agent' : 'Demo operator', origin === 'simulation' ? 'agent' : 'human', `SIMULATED: proposed ${quote.quantity} units from ${quote.supplier} for USD ${quote.total_cents / 100}.`)
+  addLog(incident, origin === 'simulation' ? 'Simulated Chief Operating Agent' : 'Demo operator', origin === 'simulation' ? 'agent' : 'human',
+    `SIMULATED: proposed ${quote.quantity} units from ${quote.supplier} for USD ${quote.total_cents / 100}.`, undefined, origin === 'simulation'
+      ? { id: 'chief-operating', takeaway: `${number(quote.quantity)} units proposed from ${quote.supplier}` } : undefined)
   const policy = requiredRole === 'Executive Approver' ? 'EXECUTIVE_25000'
     : quote.total_cents > autonomousPurchaseLimitCents ? 'MANAGER_5000' : 'L3_REQUIRED_REVIEW'
   addLog(incident, 'Simulated policy engine', 'policy', denial ? `DENIED: ${denial} No order was placed.`
@@ -167,7 +164,8 @@ function finishRun(state: SimulationState, incident: IncidentDetail): void {
   const level = incident.autonomy_level
   if (level === 'L1') {
     transition(incident, 'OBSERVED')
-    addLog(incident, 'Simulated Chief Operating Agent', 'agent', 'SIMULATED: Observation complete. No recommendation, approval or purchase was created.')
+    addLog(incident, 'Simulated Chief Operating Agent', 'agent', 'SIMULATED: Observation complete. No recommendation, approval or purchase was created.',
+      undefined, { id: 'chief-operating', takeaway: 'Stock risk flagged without taking action' })
     return
   }
   const quote = incident.analysis.options.find((item) => item.quote_id === incident.analysis.recommended_quote_id)
@@ -178,7 +176,8 @@ function finishRun(state: SimulationState, incident: IncidentDetail): void {
   }
   if (level === 'L2') {
     transition(incident, 'RECOMMENDED')
-    addLog(incident, 'Simulated Chief Operating Agent', 'agent', `SIMULATED: Recommend ${number(quote.quantity)} units from ${quote.supplier} for ${money(quote.total_cents)}. Advice only; no approval requested and no order placed.`)
+    addLog(incident, 'Simulated Chief Operating Agent', 'agent', `SIMULATED: Recommend ${number(quote.quantity)} units from ${quote.supplier} for ${money(quote.total_cents)}. Advice only; no approval requested and no order placed.`,
+      undefined, { id: 'chief-operating', takeaway: `${quote.supplier} recommended; no order placed` })
     return
   }
   if (level === 'L4' && requiredApproval(incident, quote.total_cents)) {
@@ -216,10 +215,11 @@ function advance(state: SimulationState): void {
   for (const run of state.runs) {
     const incident = state.incidents.find((item) => item.id === run.incident_id)
     if (!incident || terminalStates.includes(incident.status)) continue
-    const due = Math.min(roles.length + 1, Math.floor((Date.now() - run.started_at) / STEP_MS))
+    const due = Math.min(simulationAgentRoles.length + 1, Math.floor((Date.now() - run.started_at) / STEP_MS))
     if (run.completed_steps >= due) continue
     const scenario = scenarioFor(incident)
     const findings = roleFindings(incident, scenario)
+    const takeaways = simulationAgentTakeaways(incident, scenario)
     const observe = incident.autonomy_level === 'L1'
     while (run.completed_steps < due) {
       const step = run.completed_steps++
@@ -227,13 +227,14 @@ function advance(state: SimulationState): void {
       if ((run.tool_failure ?? state.controls.tool_failure) && step === 1) {
         transition(incident, 'FAILED')
         if (incident.workflow) incident.workflow.error = 'Injected simulated inventory tool failure. Retry the scenario after disabling failure injection.'
-        addLog(incident, 'Simulated Supply Chain Agent', 'system', 'SIMULATED TOOL FAILURE: inventory adapter unavailable. Workflow stopped without creating a transaction.', time)
+        addLog(incident, 'Simulated Supply Chain Agent', 'system', 'SIMULATED TOOL FAILURE: inventory adapter unavailable. Workflow stopped without creating a transaction.',
+          time, { id: 'supply-chain', takeaway: 'Inventory check stopped' })
         break
       }
-      const role = roles[step]
+      const role = simulationAgentRoles[step]
       if (role) {
         transition(incident, observe || step < 2 ? 'ASSESSING' : 'PLANNING')
-        addLog(incident, `Simulated ${role.name} Agent`, 'agent', `SIMULATED: ${findings[step]}`, time)
+        addLog(incident, `Simulated ${role.name} Agent`, 'agent', `SIMULATED: ${findings[step]}`, time, { id: role.id, takeaway: takeaways[role.id] })
         state.executions.unshift({
           id: crypto.randomUUID(), incident_id: incident.id, agent_id: role.id, status: 'COMPLETED',
           model: 'simulation-stub (no model call)', created_at: time,
@@ -302,7 +303,7 @@ function enterprise(state: SimulationState, resource: string, params: URLSearchP
     }
   }
   if (resource === 'quotes') rows.push(...Object.values(simulationScenarios).flatMap((scenario) => analyzeSimulationScenario(scenario).options.map((option) => ({ id: option.quote_id, product_id: scenario.product.id, ...option }))))
-  else if (resource === 'audit') rows.push(...state.incidents.flatMap((incident) => incident.timeline))
+  else if (resource === 'audit') rows.push(...state.incidents.flatMap((incident) => incident.timeline.map(({ id, actor, kind, message, created_at }) => ({ id, actor, kind, message, created_at }))))
   else if (resource === 'outbox') rows.push(...state.incidents.map((incident) => ({ id: incident.event_id, event_type: scenarioFor(incident).event_type, source: 'simulation stub', incident_id: incident.id })))
   else for (let id = 1; id <= total; id++) rows.push(generate(id))
   if (resource === 'purchase-orders') rows.push(...state.incidents.filter((item) => item.order).map((item) => ({ ...item.order })))

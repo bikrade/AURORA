@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, Bot, ClipboardCheck, CloudOff, Play, ShieldCheck, TrendingUp, Truck } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Activity, ArrowLeft, ArrowRight, Bot, ClipboardCheck, CloudOff, Play, ShieldCheck, TrendingUp, Truck } from 'lucide-react'
 import { api } from '../services/api'
 import { timestamp } from '../lib/format'
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
@@ -42,7 +42,8 @@ export function SimulatorPage() {
   const disabled = start.isPending || controlOperation.isPending || (simulated && (controls.isPending || !!controls.error))
   return <><PageHeader eyebrow="Demonstration control" title="Scenario Simulator" description={simulated
     ? 'Set the autonomy level, then run a browser-only scenario to see what the agents do and where they stop.'
-    : 'Turn an operational signal into a visible, governed response.'} />
+    : 'Turn an operational signal into a visible, governed response.'}
+    action={simulated && <Link className="button button-secondary" to="/"><ArrowLeft size={16} aria-hidden="true" />Back to Home</Link>} />
     {simulated ? <>
       <AutonomySelector disabled={start.isPending} />
       <div className="overview-section-heading scenario-selection"><h2>Run a scenario</h2><p>Runs with <strong>{simulationAutonomyLabel(simulationLevel)}</strong>. Each uses scripted roles and simulated data only.</p></div>

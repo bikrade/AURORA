@@ -2,6 +2,7 @@ import { getDataMode, reportConnectionFailure } from './data-source'
 import { simulationRequest } from './simulation'
 import { defaultSimulationScenario, type SimulationScenarioId } from './simulation-scenarios'
 import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './simulation-autonomy'
+import type { SimulationAgentNote } from './simulation-story'
 
 export interface Health {
   status: string
@@ -68,6 +69,15 @@ export interface SupplierOption {
   eligible: boolean
 }
 
+export type IncidentTimelineEvent = {
+  id: string
+  actor: string
+  kind: string
+  message: string
+  created_at: string
+  agent?: SimulationAgentNote
+}
+
 export interface IncidentDetail extends Incident {
   analysis: {
     product: { id: number; name: string; sku: string }
@@ -80,7 +90,7 @@ export interface IncidentDetail extends Incident {
   proposal: Proposal | null
   order: { id: string; status: string; total_cents: number } | null
   workflow: { state: string; version: number; error: string } | null
-  timeline: { id: string; actor: string; kind: string; message: string; created_at: string }[]
+  timeline: IncidentTimelineEvent[]
 }
 
 export interface Approval {

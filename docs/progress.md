@@ -31,6 +31,11 @@ milestones. No hosted agent or deployed URL is claimed.
 - Executive Overview and Scenario Simulator share the autonomy selector. Recent
   runs show their stored levels. Dashboard definitions, approval links and
   projected impact remain separate from the historical business baseline.
+- Simulation incidents show colour-coded agent handoffs and one key takeaway
+  per agent step with expandable evidence. Outcome cards explain observed stock
+  risk, the recommendation and its cost advantage, approval status, automatic
+  purchase, spending stops and changes to stock cover after receipt. The
+  simulator and simulation incidents link back to Executive Overview.
 - Confirmed Reset Demo returns active Simulation to Executive Overview, restores
   original stock and budget, clears browser-only history and fault injection,
   and selects L3 for a fresh run. It does not change connected data.
@@ -49,21 +54,25 @@ Local validation on 2026-12-01:
   older saved workflows and inventory/budget restoration.
 - Production browser-only suite: **11 Playwright tests passed**, covering all
   four autonomy behaviors with API/external requests blocked, both L3 approval
-  roles, L4 spending limits, persisted run data, explicit 503/404 failover,
+  roles, L4 spending limits, outcome figures, keyboard disclosure of evidence,
+  reduced motion, home navigation, persisted run data, explicit 503/404 failover,
   and confirmed reset after an injected failure.
 - Connected browser suite: **7 Playwright tests passed** with an isolated seeded
   backend, purchase/receipt flow, explorer, themes, presentation and errors.
 - Both suites capture eight main pages at 1440x900, 1920x1080, 1280x800 and
   390x844 and assert no horizontal viewport overflow. Additional screenshots
-  capture simulation startup, observe/recommend outcomes, pending approval,
-  the light-mode overview with the four levels, and recovery.
+  capture simulation startup, an active handoff, the mobile observation
+  outcome, the light-theme recommendation at 1280px, pending approval,
+  an autonomous order and recovery. The recommendation test verifies the
+  outcome is right of the timeline at 1280px.
 - `actionlint` passed both GitHub workflow definitions.
 - Runtime frontend audit: **0 vulnerabilities**. Full dev audit has an unresolved
   Windows-only cross-spawn advisory propagated through eight package entries;
   patched-version registry requests returned 404. See [security](security.md).
 
 Browser screenshots were inspected for desktop/mobile hierarchy and source
-distinctions. This does not claim full WCAG/keyboard acceptance or approved
+distinctions. The new tinted text surfaces were checked for at least 4.5:1
+contrast in both themes. This does not claim full WCAG/keyboard acceptance or approved
 visual regression baselines. Build warnings remain for the large bundled
 chart/network dependency chunk and a dependency's `use no memo` directive.
 
