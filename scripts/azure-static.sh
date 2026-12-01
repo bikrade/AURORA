@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+cd "$(dirname "$0")/.."
+
+operation=${1:-}
+case "$operation" in
+  compile)
+    az bicep build --file infra/main.bicep --stdout >/dev/null
+    az bicep build --file infra/modules/static-frontend.bicep --stdout >/dev/null
+    exit 0
+    ;;
+  preflight | provision | deploy) ;;
+  *) die "Usage: $0 compile|preflight|provision|deploy" ;;
+esac
+
+if [[ "$operation" != preflight ]]; then
+  [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REF:-}" == refs/heads/main ]] \
+    || die "Azure writes must run from the protected GitHub dev workflow on main."
+  [[ -n "${AURORA_STATIC_APPROVAL:-}" && "${AURORA_STATIC_APPROVAL}" == "${APPROVAL_REFERENCE:-}" ]] \
+    || die "Set the approved Static Demo reference in the protected dev environment and supply it when dispatching."
+  [[ "${AURORA_DEPLOYMENT_PROFILE:-}" == static-demo ]] \
+    || die "Only the Static Demo profile is implemented. No Connected workload can be provisioned by this script."
+fi
+: "${AZURE_ENV_NAME:?Set the approved environment name}"
+[[ "$AZURE_ENV_NAME" == aurora-dev ]] || die "Only the isolated aurora-dev environment is supported."
+
+: "${AZURE_SUBSCRIPTION_ID:?Set the approved Azure subscription}"
+: "${AZURE_TENANT_ID:?Set the approved Azure tenant}"
+: "${AZURE_RESOURCE_GROUP:?Set the existing, dedicated AURORA resource group}"
+: "${AZURE_LOCATION:?Set the approved Azure region}"
+: "${AURORA_OWNER:?Set the accountable resource owner}"
+[[ "$AZURE_LOCATION" =~ ^[a-z0-9]+$ ]] || die "Invalid Azure location."
+
+context=$(az account show --subscription "$AZURE_SUBSCRIPTION_ID" --output json)
+jq -e --arg subscription "$AZURE_SUBSCRIPTION_ID" --arg tenant "$AZURE_TENANT_ID" \
+  '.id == $subscription and .tenantId == $tenant and .state == "Enabled"' <<<"$context" >/dev/null \
+  || die "Azure subscription or tenant does not match the approved scope."
+group=$(az group show --subscription "$AZURE_SUBSCRIPTION_ID" --name "$AZURE_RESOURCE_GROUP" --output json)
+jq -e --arg location "$AZURE_LOCATION" \
+  '.location == $location and .tags.Project == "AURORA" and .tags.ManagedBy == "GitHubActions"' \
+  <<<"$group" >/dev/null || die "The group must be dedicated to AURORA, tagged for GitHub Actions and in the approved region."
+for provider in Microsoft.App Microsoft.ContainerRegistry Microsoft.ManagedIdentity; do
+  state=$(az provider show --subscription "$AZURE_SUBSCRIPTION_ID" --namespace "$provider" --query registrationState --output tsv)
+  [[ "$state" == Registered ]] || die "$provider is not registered. Ask the subscription administrator to review it."
+done
+
+scope=(--subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors)
+foundation=("${scope[@]}" --template-file infra/main.bicep --parameters "location=$AZURE_LOCATION" "owner=$AURORA_OWNER")
+
+check_plan() {
+  az deployment group validate "$@" --output none
+  local plan
+  plan=$(az deployment group what-if "$@" --no-pretty-print --result-format ResourceIdOnly --output json)
+  jq -e '(.changes | type == "array") and (.changes | all(.changeType != "Delete" and .changeType != "Unsupported"))' \
+    <<<"$plan" >/dev/null || die "The deployment preview contains unsupported or destructive changes."
+  jq '.changes | group_by(.changeType) | map({change: .[0].changeType, count: length})' <<<"$plan"
+}
+
+smoke_static_url() {
+  local url=$1 path api_status
+  curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 3 --max-time 10 "$url/healthz" \
+    | jq -e '.status == "ok" and .component == "frontend"' >/dev/null
+  for path in / /readiness /architecture/microsoft-ecosystem; do
+    curl --fail --silent --show-error --max-time 10 "$url$path" | grep '<div id="root">' >/dev/null
+  done
+  api_status=$(curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' "$url/api/readiness")
+  [[ "$api_status" == 503 ]] || die "Static hosting must refuse backend calls."
+}
+
+if [[ "$operation" == preflight || "$operation" == provision ]]; then
+  check_plan "${foundation[@]}"
+  if [[ "$operation" == provision ]]; then
+    az deployment group create "${foundation[@]}" --name aurora-static-foundation --mode Incremental --output none
+    printf 'Static foundation was created or updated. Verify the pull identity role before deploying the app.\n'
+  else
+    printf 'Read-only ARM preview completed for the Static Demo foundation. No resources created.\n'
+  fi
+  exit 0
+fi
+
+[[ "${AURORA_PUBLIC_STATIC_INGRESS:-}" == approved ]] || die "Public HTTPS ingress for synthetic demo content requires explicit approval."
+[[ "${GITHUB_SHA:-}" =~ ^[[:xdigit:]]{40}$ && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] \
+  || die "The checked-out source does not match the requested release commit."
+outputs=$(az deployment group show "${scope[@]}" --name aurora-static-foundation --query properties.outputs --output json)
+registry=$(jq -er '.registryName.value | select(test("^acraurora[a-z0-9]+$"))' <<<"$outputs")
+registry_id=$(jq -er '.registryId.value | select(length > 0)' <<<"$outputs")
+registry_host=$(jq -er '.registryLoginServer.value | select(test("^[a-z0-9-]+\\.azurecr\\.io$"))' <<<"$outputs")
+environment=$(jq -er '.containerEnvironmentId.value | select(length > 0)' <<<"$outputs")
+identity=$(jq -er '.pullIdentityId.value | select(length > 0)' <<<"$outputs")
+principal=$(jq -er '.pullPrincipalId.value | select(length > 0)' <<<"$outputs")
+pull_grants=$(az role assignment list --subscription "$AZURE_SUBSCRIPTION_ID" --scope "$registry_id" \
+  --fill-principal-name false --fill-role-definition-name false --output json)
+jq -e --arg scope "$registry_id" --arg principal "$principal" \
+  'any(.[]; .principalId == $principal and (.scope | ascii_downcase) == ($scope | ascii_downcase)
+    and (.roleDefinitionId | endswith("/7f951dda-4ed3-4680-a7ca-43fe172d538d")))' <<<"$pull_grants" >/dev/null \
+  || die "An administrator must grant the dedicated Container Apps pull identity AcrPull on this registry."
+image="$registry_host/aurora-demo:$GITHUB_SHA"
+
+docker build --build-arg VITE_API_BASE_URL=/api --tag "$image" frontend
+container=$(docker run --detach --publish 127.0.0.1::8080 "$image")
+trap 'docker rm --force "$container" >/dev/null' EXIT
+local_host=$(docker port "$container" 8080/tcp)
+[[ "$local_host" =~ ^127\.0\.0\.1:[0-9]+$ ]] || die "The release smoke container did not bind to loopback."
+smoke_static_url "http://$local_host"
+docker rm --force "$container" >/dev/null
+trap - EXIT
+
+az acr login --subscription "$AZURE_SUBSCRIPTION_ID" --name "$registry" --only-show-errors
+docker push "$image"
+digest=$(az acr repository show --subscription "$AZURE_SUBSCRIPTION_ID" --name "$registry" \
+  --image "aurora-demo:$GITHUB_SHA" --query digest --output tsv)
+[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || die "ACR did not return a valid image digest."
+
+frontend=("${scope[@]}" --template-file infra/modules/static-frontend.bicep --parameters
+  "location=$AZURE_LOCATION" "owner=$AURORA_OWNER" "environmentId=$environment" "pullIdentityId=$identity"
+  "registryLoginServer=$registry_host" "digest=$digest" "commit=$GITHUB_SHA")
+check_plan "${frontend[@]}"
+fqdn=$(az deployment group create "${frontend[@]}" --name aurora-static-frontend --mode Incremental \
+  --query properties.outputs.fqdn.value --output tsv)
+[[ "$fqdn" =~ ^[a-z0-9.-]+\.azurecontainerapps\.io$ ]] || die "The deployment did not return an expected HTTPS host."
+url="https://$fqdn"
+smoke_static_url "$url"
+jq -n --arg url "$url" --arg commit "$GITHUB_SHA" --arg digest "$digest" --arg environment "$AZURE_ENV_NAME" \
+  --arg checked "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+  '{schema_version:1,profile:"static-demo",environment:$environment,commit:$commit,image_digest:$digest,url:$url,checked_at:$checked,verified:"static-host-smoke"}' \
+  > aurora-static-deployment.json

@@ -19,23 +19,26 @@ simulation and a portable frontend build are implemented and tested locally.
 A standalone frontend container is prepared; local Docker runtime validation
 is blocked by the missing daemon. No Azure provisioning is authorized by this.
 
-For a simulation-only Azure deployment, the proposed minimum is frontend
-Container Apps hosting plus an approved image delivery path and ingress access
-controls. It requires no API, SQL, Foundry, Service Bus or worker. Exact service
-inventory/SKUs, existing-resource suitability, region and price remain unapproved.
+The [Static Demo profile](../docs/deployment-profiles.md) has Bicep and
+workflow definitions for a Consumption frontend, Basic registry and pull
+identity. It requires no API, SQL, Foundry, Service Bus or worker.
+The [public-rate estimate](../docs/cost-estimate.md) is not an approval or a
+test of subscription availability. Ingress and environment approvals remain.
 
 The separate connected autonomous target remains:
-React/TypeScript command centre, FastAPI service, durable SQL-backed worker,
-four distinct Microsoft Agent Framework roles in one Foundry hosted application,
-Azure SQL, Service Bus Standard, Container Apps, ACR and telemetry.
+React/TypeScript command centre, Entra-authenticated FastAPI service, a
+Durable Task worker with SQL-owned business state, four independently
+published Foundry workloads sharing Agent Framework code, Azure SQL,
+Service Bus Standard, Container Apps, ACR and telemetry.
 
 ## Release gates
 
 1. Local deterministic business and governance tests, frontend build and browser tests.
 2. Explicit private repository creation approval; push and observe GitHub CI.
-3. Read-only Azure preflight and verified regional cost estimate.
-4. Separate approval of subscription, resource inventory, region and cost.
-5. OIDC bootstrap authorization and protected `dev` environment.
-6. GitHub Actions provisioning, deployment and real cloud smoke tests.
+3. Separate approval of subscription, resource inventory, region, ingress
+   and costs; OIDC bootstrap authorization and protected `dev` environment.
+4. Read-only Azure preflight in the approved environment; no ARM validation
+   was run locally against an unapproved or missing group.
+5. Approved GitHub Actions provisioning, deployment and real smoke tests.
 
 No Azure deployment has been executed.

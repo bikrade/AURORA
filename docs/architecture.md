@@ -3,9 +3,10 @@
 ## Target
 
 React on Container Apps calls an authenticated FastAPI service. A separate
-event worker consumes Service Bus and coordinates durable SQL workflow state.
-One Foundry hosted application contains four distinct Agent Framework roles;
-application-owned checkpoints survive model process restarts and human pauses.
+event worker consumes Service Bus and uses Durable Task Scheduler for durable
+orchestration. Four independently publishable Foundry workloads share Agent
+Framework and typed tool code. Business checkpoints and human approvals
+persist in SQL independently of model sessions.
 Typed tools use the same domain services as REST. Deterministic policy and a
 transaction gateway protect budget and inventory independently of the models.
 
@@ -16,15 +17,20 @@ flowchart LR
   API --> SQL[(Azure SQL)]
   SQL --> Outbox[Transactional outbox]
   Outbox --> Bus[Service Bus topics]
-  Bus --> Worker[Durable coordinator]
-  Worker --> Agents[Foundry: supervisor + specialists]
+  Bus --> Worker[Durable Task worker]
+  Worker --> Agents[Four independently published Foundry workloads]
   Agents --> Tools[Typed business tools]
   Tools --> SQL
   Worker --> Policy[Deterministic policy]
   Policy --> Approval[Bound human approval]
   Approval --> Gateway[Transaction gateway]
   Gateway --> SQL
+  SQL -. approved replication .-> Fabric[Fabric and OneLake]
+  Agents -. authorized analytical reads .-> Fabric
 ```
+
+See the [2.0 plane boundaries, evidence gates and backlog](aurora-2.0-modernization.md)
+and [ADR-010](decisions/ADR-010-connected-platform-boundaries.md).
 
 ## Local implementation boundary
 
@@ -43,7 +49,9 @@ switches elsewhere. Simulation bypasses fetch. Switching clears cached queries
 and remounts the workspace. `/demo/<industry>/...` bookmarks preselect the right
 workspace; Retail retains its original routes and browser storage key.
 
-The [industry registry](../frontend/src/services/simulation-industries.ts)
+The [shared scenario catalog](scenario-catalog.md) fixes identity, labels and
+time units independently of execution mode. The
+[industry registry](../frontend/src/services/simulation-industries.ts)
 builds typed profiles with a high-impact disruption, a surge or service target,
 and a bounded low-value response. A profile owns the sites, assets, observed
 usage, candidate quotes or runbooks, time unit, and specialist names and tools.

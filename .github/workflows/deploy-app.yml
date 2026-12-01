@@ -1,0 +1,52 @@
+name: Deploy approved Static Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_reference:
+        description: Approved Static Demo change reference
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-dev-static
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+      AURORA_STATIC_APPROVAL: ${{ vars.AURORA_STATIC_APPROVAL }}
+      AURORA_PUBLIC_STATIC_INGRESS: ${{ vars.AURORA_PUBLIC_STATIC_INGRESS }}
+      AURORA_DEPLOYMENT_PROFILE: ${{ vars.AURORA_DEPLOYMENT_PROFILE }}
+      AURORA_OWNER: ${{ vars.AURORA_OWNER }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_ENV_NAME: ${{ vars.AZURE_ENV_NAME }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: ./scripts/azure-static.sh deploy
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: aurora-static-deployment-${{ github.sha }}
+          path: aurora-static-deployment.json
+          if-no-files-found: error

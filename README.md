@@ -1,9 +1,9 @@
-# AURORA
+# AURORA 2.0
 
-**Autonomous Enterprise - Sense. Think. Collaborate. Act.**
+**The Microsoft Agentic Enterprise Experience — Sense. Think. Collaborate. Act.**
 
 A portfolio of industry demos that share one agent workflow. Choose an industry
-for **Simulation**, or launch **Connected Data** for the Retail backend.
+for **Simulation**, or select **Check Readiness & Connect** for the local Retail backend.
 
 ## Run the demo now
 
@@ -57,7 +57,8 @@ separates estimated scenario impact from the selected industry's baseline.
 See [architecture](docs/architecture.md#independent-browser-simulation) for the
 shared engine and how to add a profile.
 
-**Connected Data** uses the configured Retail API and its records, not browser stubs.
+**Connected Experience** checks the configured API before offering the local
+Retail rehearsal. It uses backend records, not browser stubs.
 Unavailable services offer **Switch to Simulation** without silently mixing data
 or replaying a purchase. The local backend includes synthetic seed data; actual
 data requires a populated, schema-compatible database. Genuine Foundry inference
@@ -65,11 +66,13 @@ and production authentication are not implemented yet.
 
 ## Architecture Gallery and EBC presentation
 
-Open **Explore the Microsoft Technology Architecture** from the industry picker,
+Open **Discover the Microsoft Ecosystem** from the industry picker,
 or **Architecture Gallery** from a workspace. Ten interactive, fixed SVG
 diagrams work without credentials in both dark and light themes. Use **Start
 EBC Presentation** for a full-screen briefing. **Current Implementation**
-separates today's demo from the target Microsoft architecture.
+separates today's demo from the target Microsoft architecture. From an
+incident, open **Microsoft Technology Lens** to see related services or
+**Technical Evidence** for recorded events and checkpoints.
 See the [briefing guide](docs/ebc-presentation-guide.md) and
 [gallery maintenance guide](docs/architecture-gallery.md).
 
@@ -79,8 +82,9 @@ See the [briefing guide](docs/ebc-presentation-guide.md) and
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified locally:** 22 backend tests, 34 frontend unit tests and 36 browser
-tests; production build, lint and type checks pass. Remote validation is tracked
+**Verified locally:** 25 backend tests, 34 frontend unit tests and 39 browser
+tests; production build, lint, type checks and Static Demo Bicep compilation
+passed. Remote validation is tracked
 in [GitHub Actions](https://github.com/bikrade/AURORA/actions). No Azure deployment
 is claimed. See [progress](docs/progress.md) and the
 [development dependency advisory](docs/security.md#development-dependency-advisory).
@@ -88,3 +92,5 @@ is claimed. See [progress](docs/progress.md) and the
 Project context: [bootstrap](bootstrap.md), [design](design.md),
 [architecture](docs/architecture.md), [security](docs/security.md) and
 [dual-mode decision](docs/decisions/ADR-009-dual-mode-demo.md).
+See the [2.0 backlog](docs/aurora-2.0-modernization.md) and the proposed
+[deployment profiles](docs/deployment-profiles.md) for what is not yet connected.

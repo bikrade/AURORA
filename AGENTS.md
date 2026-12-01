@@ -1,6 +1,7 @@
 # Coding agent onboarding
 
 - Read `bootstrap.md`, `docs/progress.md` and relevant `docs/decisions/` first.
+- Check `docs/aurora-2.0-modernization.md` for current phase boundaries and gates.
 - Read `design.md` before UI changes and `docs/deployment.md` before cloud work.
 - Inspect existing implementations and preserve working functionality.
 - Keep financial arithmetic and authorization deterministic and server-side.

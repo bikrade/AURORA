@@ -3,6 +3,8 @@
 Read `bootstrap.md` for requirements/architecture, `design.md` for UI standards,
 `docs/progress.md` for current status, `docs/deployment.md` for CI/CD and cloud
 gates, and relevant `docs/decisions/` before substantial changes.
+Use `docs/aurora-2.0-modernization.md` for the phased backlog. Only checked
+readiness and runtime evidence can establish a connected capability.
 
 Use existing domain services for REST and agent tools. Keep money, policies,
 approval binding, budget reservation and idempotency deterministic.

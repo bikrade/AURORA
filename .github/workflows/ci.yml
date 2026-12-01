@@ -2,7 +2,7 @@ name: Validate AURORA
 
 on:
   push:
-    branches: [main, "feat/**", "fix/**"]
+    branches: [main, "feat/**", "feature/**", "fix/**"]
   pull_request:
   workflow_dispatch:
 
@@ -14,6 +14,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  infrastructure-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n scripts/azure-static.sh
+          ./scripts/azure-static.sh compile
+          if GITHUB_ACTIONS=false ./scripts/azure-static.sh provision; then
+            echo 'Provisioning accepted a non-workflow invocation.' >&2
+            exit 1
+          fi
   portable-demo:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -52,6 +66,7 @@ jobs:
           fi
           curl --fail "$base_url/incidents/demo" | grep '<div id="root">'
           curl --fail "$base_url/architecture/microsoft-ecosystem" | grep '<div id="root">'
+          curl --fail "$base_url/readiness" | grep '<div id="root">'
           status=$(curl --silent --output /tmp/aurora-api-response.json --write-out '%{http_code}' "$base_url/api/health")
           test "$status" = "503"
           grep 'No backend is configured' /tmp/aurora-api-response.json
@@ -85,6 +100,13 @@ jobs:
           .venv/bin/ruff format --check backend migrations
           .venv/bin/mypy backend/src
           .venv/bin/pytest -q
+      - name: Verify migrations on a disposable database
+        env:
+          AURORA_DATABASE_URL: sqlite:///${{ runner.temp }}/aurora-ci.db
+        run: |
+          .venv/bin/alembic upgrade head
+          .venv/bin/alembic check
+          .venv/bin/alembic downgrade base
       - run: npm ci
         working-directory: frontend
       - run: npx playwright install --with-deps chromium

@@ -1,4 +1,4 @@
-name: Azure read-only identity and inventory
+name: Azure read-only Static Demo preflight
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   inventory:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: dev
@@ -20,6 +21,8 @@ jobs:
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AZURE_ENV_NAME: ${{ vars.AZURE_ENV_NAME }}
+      AURORA_OWNER: ${{ vars.AURORA_OWNER }}
     steps:
       - name: Require explicit non-secret environment configuration
         shell: bash
@@ -30,22 +33,14 @@ jobs:
           : "${AZURE_SUBSCRIPTION_ID:?Set the approved subscription ID}"
           : "${AZURE_RESOURCE_GROUP:?Set the intended resource group}"
           : "${AZURE_LOCATION:?Set the intended Azure region}"
+          : "${AURORA_OWNER:?Set the accountable resource owner}"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Inspect context and inventory without provisioning
-        shell: bash
-        run: |
-          set -euo pipefail
-          az account show --query '{subscription:id,tenant:tenantId,name:name}' --output json
-          az account list-locations --query "[?name=='$AZURE_LOCATION'].{name:name,displayName:displayName}" --output json
-          exists=$(az group exists --name "$AZURE_RESOURCE_GROUP" --output tsv)
-          if [ "$exists" = "true" ]; then
-            az resource list --resource-group "$AZURE_RESOURCE_GROUP" --query '[].{name:name,type:type,location:location}' --output json
-          else
-            printf 'Resource group does not exist. No resources will be created.\n'
-          fi
-          az cognitiveservices account list --query "[?location=='$AZURE_LOCATION'].{name:name,kind:kind,group:resourceGroup,location:location}" --output json
-          printf 'Identity/inventory only. Model availability, quota, pricing, IaC validation and deployment approval remain separate gates.\n'
+      - name: Validate and preview the dedicated Static Demo group
+        run: ./scripts/azure-static.sh preflight

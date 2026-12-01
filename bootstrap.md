@@ -1,4 +1,4 @@
-# AURORA - Autonomous Enterprise
+# AURORA 2.0 — The Microsoft Agentic Enterprise Experience
 
 ## Mission and audience
 
@@ -8,7 +8,10 @@ fictional industry operations, not a chatbot. The user has approved a
 fully scripted browser simulation alongside connected operation. Local seed and
 simulation data are synthetic; connected operation uses the configured backend.
 Business impact is explicitly estimated or simulated, never customer ROI.
-See [implementation status](docs/progress.md).
+The 2.0 target shows how Microsoft development, intelligence, data, execution
+and governance services work together without transferring business authority
+to a model. See [implementation status](docs/progress.md) and the phased
+[modernization plan](docs/aurora-2.0-modernization.md).
 
 ## Demo independence and source choice
 
@@ -38,6 +41,9 @@ Connected mode never substitutes stubs silently. Report unavailable services and
 offer an explicit switch to simulation. Clear source-specific caches and never
 copy/replay an uncertain connected transaction into the simulated enterprise.
 The same frontend must run from VS Code and a standalone Azure-compatible host.
+The [Connected Readiness Centre](docs/connected-readiness.md) distinguishes
+local human-led Retail, future Azure execution on synthetic data and future
+authorized enterprise data. A ready local API is not proof of AI or cloud access.
 See [ADR-009](docs/decisions/ADR-009-dual-mode-demo.md).
 
 ## Durable scope
@@ -69,10 +75,17 @@ scenario stubs in simulation. Goods receipt, not order creation, adds stock.
 - SQLite for local tests, Azure SQL with Entra-only authentication for cloud.
 - Azure Service Bus Standard; topics `business-events`, `workflow-events`,
   `enterprise-actions`. SQL transactional outbox and durable consumer deduplication.
-- Container Apps frontend/API/worker, ACR, one Foundry hosted multi-role
-  application, Log Analytics, Application Insights, managed identities.
-- Storage/Key Vault only when needed. No AKS, VM, Cosmos DB, API Management or
-  AI Search without a documented new requirement.
+- Container Apps frontend/API/worker, ACR, four independently publishable
+  Foundry workloads sharing Agent Framework code, managed identities and
+  Application Insights. Use native Harness capabilities with an explicit
+  allowlist and no shell, arbitrary network or standing write approval.
+- Azure Durable Task Scheduler owns orchestration checkpoints; SQL owns
+  approval, audit and transaction state. Agent sessions own working context only.
+- Azure SQL remains authoritative when Fabric Mirroring, OneLake, Fabric IQ
+  or analytical adapters are enabled. Foundry IQ grounds authorized knowledge
+  retrieval; Agent 365 and Entra Agent ID govern eligible published workloads.
+- Enable APIM, AI Search, storage, Key Vault and private networking only when
+  required for the selected, separately approved profile.
 - Modular Bicep, azd where supported, Docker, GitHub Actions OIDC. GitHub is the
   source of truth and deployment control plane.
 
@@ -185,7 +198,7 @@ Generate OpenAPI and typed frontend clients. Every KPI has a documented formula.
 `docs/decisions/`: numbered ADRs. `.github/workflows/`: CI/preflight/deploy/smoke/
 teardown. Create directories with functionality rather than empty placeholders.
 
-`main` is deployable; use `feat/*` or `fix/*`, coherent conventional commits and
+Keep `main` reviewable; use `feature/*`, `feat/*` or `fix/*`, coherent conventional commits and
 PRs for substantial changes. Never force-push or bypass protection. A new private
 remote requires owner approval. Do not assume a VS Code session authenticates
 GitHub runners.
@@ -215,9 +228,10 @@ See [deployment](docs/deployment.md) for executable commands and current gates.
 
 ## Milestones and acceptance
 
-0 foundation; 1 local enterprise; 2 frontend; 3 Foundry/CI foundation;
-4 multi-agent durable workflows; 5 governance/execution; 6 customer UX;
-7 Azure deployment; 8 repeatable demo readiness. Update progress after tasks,
+Preserve the 1.x baseline and progress through the
+[2.0 implementation phases](docs/aurora-2.0-modernization.md#implementation-backlog),
+with separate Static Demo, Connected Core and Enterprise Ecosystem
+[deployment profiles](docs/deployment-profiles.md). Update progress after tasks,
 run relevant checks, commit coherent validated work and observe remote CI when
 an authorized remote exists. Do not mark planned or partially built work complete.
 

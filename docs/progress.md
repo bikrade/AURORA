@@ -2,12 +2,47 @@
 
 ## Current milestone
 
-Local enterprise, command centre and independent dual-mode demo implemented.
+The [first AURORA 2.0 milestone](aurora-2.0-modernization.md) builds on the
+verified 1.x handover. The landing page, Connected Readiness and three incident
+views now ship alongside the local enterprise, command centre and independent
+dual-mode demo.
 The [Architecture Gallery](architecture-gallery.md) and
 [EBC presentation](ebc-presentation-guide.md) use ten authored SVGs that
 follow the site's light and dark themes.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
+
+## AURORA 2.0 milestone
+
+- Branded, responsive landing page lists all 18 existing cases and separates
+  infrastructure-free Simulation from the local Connected Retail rehearsal.
+- [Versioned shared scenario catalog](scenario-catalog.md) supplies stable
+  keys, names, event types and time units to TypeScript and Python. Browser
+  records, business fixture values and autonomy semantics are unchanged.
+- [Connected Readiness](connected-readiness.md) verifies authorized access to
+  the local API and Retail baseline. There is no API call before an explicit
+  check, and none while Simulation remains active. Failures offer retry and
+  explicit failover. No Azure service is reported as ready.
+- Business View, Microsoft Technology Lens and Technical Evidence preserve the
+  same run. The Lens presents actual local/simulated participation separately
+  from Microsoft reference technology, with links to the existing Gallery.
+- [Static Demo delivery](deployment-profiles.md) templates, offline CI checks
+  and protected manual workflow definitions are prepared. No ARM validate,
+  what-if, OIDC bootstrap, deployment or tenant setup was run.
+- Local result: **98 passing tests** (25 pytest, 34 Vitest, 31 offline Playwright,
+  8 connected Playwright). Ruff, mypy, ESLint, TypeScript/Vite build, actionlint
+  and Bicep compilation passed. Playwright retained all ten SVG canvases and
+  20 approved snapshots. Captured and inspected the landing, readiness and
+  Lens on desktop/light and dark; browser tests check 390px overflow. The main
+  Vite chunk moved from 1,124.94 to 1,032.25 kB (gzip 346.32 to 315.47 kB),
+  with readiness and insights loaded separately. Existing large-chunk and
+  dependency-directive warnings remain.
+- First cloud gate: approved group/region/ingress and cost, **Enabled**
+  subscription, protected `dev` and scoped OIDC. The selected subscription
+  was `Warned`, the target resource group was absent and GitHub listed no
+  deployment environments. Local `azd` and the Docker daemon are not available.
+  See [cost](cost-estimate.md) and the independent follow-on work in the
+  [backlog](aurora-2.0-modernization.md#implementation-backlog).
 
 ## Implemented
 
@@ -64,7 +99,7 @@ milestones. No hosted agent or deployed URL is claimed.
 - Private [AURORA source repository](https://github.com/bikrade/AURORA).
   Pinned-action CI with static build artifact/container checks; see
   [Actions](https://github.com/bikrade/AURORA/actions) for the current result.
-  The manual read-only Azure inventory workflow remains gated.
+  The manual read-only Azure preflight remains gated.
 
 ## Executed validation
 

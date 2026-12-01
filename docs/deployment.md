@@ -112,7 +112,8 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Select **Connect to Backend** at launch. Development and preview proxy `/api`
+Select **Check Readiness & Connect**, then **Launch local Retail rehearsal** when
+the [required checks](connected-readiness.md) pass. Development and preview proxy `/api`
 to loopback port 8000. Local seed data remains labeled synthetic, not actual
 customer data.
 
@@ -179,9 +180,8 @@ The non-root nginx frontend container supplies SPA fallback, port 8080 and
 `/api` responds 503 with an actionable explanation, so choosing Connected Data
 on a standalone host offers simulation rather than fake success.
 
-Azure can host this same standalone frontend container on Container Apps.
-The simulation-only inventory is frontend hosting plus an approved image
-delivery path; Foundry, SQL, Service Bus, a worker and backend API are unnecessary
+The Static Demo profile targets this standalone frontend container on Container
+Apps and a dedicated registry. Foundry, SQL, Service Bus, a worker and backend API are unnecessary
 for it. Retain the startup choice. Configure ingress access controls before
 sharing; do not attach the loopback development identity to cloud ingress.
 
@@ -190,13 +190,15 @@ created for AURORA. The local Docker daemon is unavailable. GitHub CI includes
 a container build and checks for frontend health, SPA deep links and the default
 API failure. See [Actions](https://github.com/bikrade/AURORA/actions) for its
 result. The production static frontend has passed local browser tests.
-Cloud hosting still requires explicit inventory/region/cost approval and the
-usual deployment validation. No infrastructure templates or pretend deployment
-workflow are supplied before that approval.
+The [Static Demo templates](../infra/main.bicep) compile offline. Cloud hosting
+still requires the [profile gates](deployment-profiles.md) and an approved
+[regional cost plan](cost-estimate.md). Connected Core and Enterprise deployment
+are not implemented.
 
 ## Prepared CI and read-only preflight
 
-`ci.yml` runs frontend lint/unit tests, production browser-only tests, runtime
+`ci.yml` runs offline Bicep compilation and guard checks, frontend lint/unit tests,
+production browser-only tests, runtime
 dependency audit, container checks, backend Ruff/format/mypy/pytest and connected
 browser tests. It uploads the portable frontend build. Action versions are pinned
 to verified official commit SHAs. Workflow syntax passed actionlint locally.
@@ -208,13 +210,19 @@ Keep the npm lockfile registry-neutral so local mirrors are not required on
 GitHub runners. After changing frontend dependencies, use
 `npm install --package-lock-only --omit-lockfile-registry-resolved` in `frontend/`.
 
-`azure-preflight.yml` is manual, protected by the `dev` environment and uses
-OIDC. It requires all five non-secret Azure variables it consumes before login,
-then reads the selected subscription/region and intended resource-group/AI
-inventory. It cannot provision. This is an identity/inventory check, **not**
-proof of model quota, pricing, infrastructure correctness or deployment readiness.
-Those checks remain separate release gates. Source publication does not run the
-Azure preflight.
+[`azure-preflight.yml`](../.github/workflows/azure-preflight.yml) is a manual
+OIDC job gated to `main` and the `dev` environment. It checks subscription,
+tenant, group location/ownership and provider registration, then runs ARM
+validate and what-if for the Static foundation only. It never writes Azure
+resources. Missing group, permissions or unsupported changes fail the check.
+Source publication does not run Azure preflight.
+
+Local compile without a cloud session or writes:
+
+```bash
+bash -n scripts/azure-static.sh
+./scripts/azure-static.sh compile
+```
 
 ## GitHub-first release gates
 
@@ -222,21 +230,29 @@ Azure preflight.
 2. Observe CI on `main`; use pull requests for follow-up changes. Configure
    the protected `dev` environment only when preparing the Azure release.
 3. Authorize dedicated Entra OIDC bootstrap; no permanent client secret.
-4. Configure non-secret environment variables AZURE_CLIENT_ID, AZURE_TENANT_ID,
-   AZURE_SUBSCRIPTION_ID, AZURE_ENV_NAME, AZURE_LOCATION, AZURE_RESOURCE_GROUP.
-5. Run read-only `azure-preflight.yml`; validate region/model/quota/cost and
-   existing resources. OIDC federation subject is `repo:OWNER/REPO:environment:dev`.
-6. Approve exact initial inventory, subscription, Southeast Asia region, monthly
-   estimate and separate privileged role-assignment bootstrap.
-7. Finalize Bicep and official hosted-agent manifest; compile/lint/what-if.
-8. Enable protected GitHub deployment only when cloud auth and all gates pass.
+4. Approve subscription, region, inventory, estimate and bootstrap roles.
+   Configure non-secret `dev` variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+   `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME=aurora-dev`, `AZURE_LOCATION`,
+   `AZURE_RESOURCE_GROUP`, `AURORA_OWNER`, and
+   `AURORA_DEPLOYMENT_PROFILE=static-demo`. Do not bypass reviewer restrictions
+   if the private repository plan does not support them.
+5. Run read-only preflight. Compare its preview with the recorded approval.
+6. Only after approval, set `AURORA_STATIC_APPROVAL` in the protected
+   environment. Dispatch [Provision Azure](../.github/workflows/provision-azure.yml)
+   from `main` with that specific change reference. Review the scoped pull and
+   push role assignments on the new registry separately.
+7. Approve public HTTPS for synthetic data explicitly before setting
+   `AURORA_PUBLIC_STATIC_INGRESS=approved`. Dispatch
+   [Deploy App](../.github/workflows/deploy-app.yml) from `main` with the same
+   approval reference. It checks the source commit, smokes the local
+   container on the runner, pushes it and deploys an ACR digest after ARM
+   validation and preview. Verify the HTTPS health and deep links, API 503 and
+   the sanitized deployment artifact. The release manifest is generated only
+   after smoke checks; it does not claim cloud agent capabilities.
 
-Proposed inventory: Foundry account/project/model/hosted app; ACR; Container Apps
-environment + frontend/API/worker; SQL server/database; Service Bus Standard +
-3 topics/subscriptions; Log Analytics/Application Insights; managed identities.
-Storage/Key Vault only when needed. Reuse none until ownership/suitability is
-verified. USD 150 budget alert is not a spend cap. Regional prices are unverified;
-do not present an invented estimate as authorization evidence.
+The workflows are manual and serialized. No automatic release on merge,
+cross-tenant configuration or deletes are enabled. Preserve the last known
+healthy digest for rollback; review the target and approvals before redeploying.
 
 ## Future deployment commands (GitHub runner only, not yet enabled)
 

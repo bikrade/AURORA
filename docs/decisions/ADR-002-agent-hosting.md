@@ -1,5 +1,6 @@
 # ADR-002: Multi-agent hosting
-Status: Proposed; regional capability not verified.
+Status: Superseded as a hosting target by [ADR-010](ADR-010-connected-platform-boundaries.md);
+kept for historical context.
 
 Context: Four distinct roles need predictable cost and shared domain code.
 Decision: One Foundry hosted multi-role application, separate prompts/schemas/
