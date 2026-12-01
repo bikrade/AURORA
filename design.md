@@ -1,7 +1,7 @@
 # AURORA design system
 
-Authoritative frontend specification. Product: AURORA. Subtitle: Autonomous
-Enterprise Intelligence. Tagline: Sense. Think. Collaborate. Act.
+Authoritative frontend specification. Product: AURORA 2.0. Subtitle:
+The Microsoft Agentic Enterprise Experience. Tagline: Sense. Think. Collaborate. Act.
 
 ## Direction
 
@@ -48,9 +48,9 @@ Subtle borders/shadows. CSS grid/flex, not runtime measurement.
 ## Layout and navigation
 
 Persistent left sidebar with COMMAND CENTRE (Executive Overview, Agent Workforce,
-Business Incidents, Approval Centre), ENTERPRISE (Enterprise Data, Sales &
-Inventory, Suppliers & Procurement), INTELLIGENCE (Agent Observability,
-Evaluations, Architecture Gallery), DEMONSTRATION (Scenario Simulator, Demo Settings).
+Business Incidents, Approval Centre), ENTERPRISE INTELLIGENCE (Enterprise Data),
+AGENT GOVERNANCE (Agent Observability), MICROSOFT ECOSYSTEM (Architecture Gallery,
+Connected Readiness) and DEMONSTRATION (Scenario Simulator).
 Only implemented pages are navigation links; roadmap is clearly separate.
 On mobile use an accessible menu with focus handling, never an overflowing rail.
 
@@ -59,14 +59,24 @@ identity and refresh information. Notification links must point to real pending
 decisions, not a fabricated count. Local mode must always say local and identify
 the development identity; disconnected Foundry must not show a healthy AI badge.
 
-At every launch, present a keyboard-accessible industry card grid for Simulation
-and a separate Retail Connected Data action before making API requests. The
+At every launch, present a keyboard-accessible, three-column industry card
+grid at desktop widths. Industry cards name the three existing scenarios and
+distinguish Simulation from any Connected availability. Collapse to two
+columns on tablet and one on phone. The Simulation and Connected Experience
+actions sit side-by-side when space permits. Don't request API data until
+the presenter chooses to check readiness. The
 simulation ribbon names the active industry and exposes Change Industry.
 Simulation has a persistent source ribbon, mode badge and explanatory labels:
 all business data, role/tool executions and outcomes are browser stubs. Connected
 mode identifies backend provenance (including synthetic seed data), independently
 of AI availability. Failure offers an explicit switch, never silent substitution
 or replay. See [ADR-009](docs/decisions/ADR-009-dual-mode-demo.md).
+
+Connected Readiness: show checked status and timestamp for local API,
+authorization and operational data before offering launch. Place unsupported
+cloud capabilities in a clearly labeled technical disclosure. Offer retry,
+explicit Simulation and a safe return to the selected workspace. Viewing
+readiness inside Simulation makes no network checks without leaving that mode.
 
 ## Page contracts
 
@@ -75,8 +85,10 @@ boundaries and examples before presenting numbers. Carry the selection into
 Scenario Simulator and display the stored level on each resulting run.
 Put unresolved incidents, pending purchase approvals and estimated sales protected
 first; explain why the estimate is zero before execution, and link to decisions
-that need review. Show role responsibilities and recent incidents. Group total
-sales, gross margin, monthly sales and market totals under a separate business
+that need review. Show role responsibilities and recent incidents.
+Use **Run Business Scenario** as the primary action and a compact Microsoft
+platform panel to separate reference architecture from reachable local services.
+Group total sales, gross margin, monthly sales and market totals under a separate business
 baseline in Retail. Define gross margin in dollars per $100 sold and make monthly
 values available as a table. In other industry profiles, show the selected
 assets, sites, starting stock or capacity and expected use. Distinguish the
@@ -100,6 +112,14 @@ pause, order or recovery when the corresponding state is reached. Emphasise the
 figure that explains the outcome, use a short reduced-motion-aware reveal, and
 never rely on colour alone. Supplier table: name/country, cost, lead time,
 reliability, estimated lost revenue and total cost.
+
+Incident views share the same record and bookmarkable `view` navigation.
+**Business View** is the default and retains the three-region layout.
+**Microsoft Technology Lens** begins with actual run participation, then shows
+expandable reference capabilities, documentation and context-preserving links
+to the Gallery. **Technical Evidence** reveals recorded IDs, milestones and
+audit/role evidence; absent inference and telemetry are stated explicitly.
+Return to the incident without resetting execution state, mode or level.
 
 Approval Centre: exact supplier, product, quantity, value, policy, evidence,
 required role, expiry, incident and justification. Approve/Reject use Radix
@@ -130,6 +150,13 @@ artificial reasoning delay.
 Presentation mode: collapsible navigation, larger readable content, reduced
 technical clutter, visible policy/approval/execution stages and easy exit.
 No automatic scroll without opt-in.
+
+Future Knowledge & Context and Enterprise Data tabs will separate authoritative
+records, analytical replicas and illustrative ontology; timestamps require
+observed evidence. Agent Control Centre and AI Assurance will distinguish actual
+identities, registry entries and results from illustrative governance. Don't
+link to unavailable pages. Reference maps use authored, fixed SVGs; only the
+operational agent network or ontology may use graph layout.
 
 ### Architecture Gallery
 

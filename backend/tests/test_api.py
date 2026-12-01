@@ -1,6 +1,11 @@
+from aurora.api import app
+from aurora.catalog import scenario_catalog
 from aurora.config import settings
+from aurora.models import BusinessEvent, Quote
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
 
 
 def test_health_identifies_configured_data_provenance(
@@ -9,6 +14,56 @@ def test_health_identifies_configured_data_provenance(
     assert client.get("/api/health").json()["data"] == "synthetic"
     monkeypatch.setattr(settings(), "data_source", "enterprise")
     assert client.get("/api/health").json()["data"] == "enterprise"
+
+
+def test_readiness_distinguishes_confirmed_local_data_from_cloud_configuration(
+    client: TestClient, monkeypatch: MonkeyPatch, db: Session
+) -> None:
+    monkeypatch.setattr(settings(), "foundry_project_endpoint", "https://example.invalid")
+    response = client.get("/api/readiness")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    evidence = response.json()
+    assert (evidence["schema_version"], evidence["deployment_status"]) == (1, "local-only")
+    assert evidence["data_source"] == "synthetic"
+    assert evidence["available_scenarios"] == [
+        {"industry_id": "retail", "scenario_id": "supplier-disruption"}
+    ]
+    checks = {check["id"]: check["status"] for check in evidence["checks"]}
+    assert checks["local-data"] == "ready"
+    assert checks["foundry-model"] == checks["agent-365"] == "not-configured"
+    assert "example.invalid" not in response.text
+
+    db.execute(delete(Quote))
+    db.commit()
+    degraded = client.get("/api/readiness").json()
+    assert not degraded["available_scenarios"]
+    assert (
+        next(check for check in degraded["checks"] if check["id"] == "local-data")["status"]
+        == "degraded"
+    )
+
+
+def test_readiness_is_not_exposed_to_remote_clients() -> None:
+    with TestClient(app, client=("198.51.100.10", 49152)) as remote_client:
+        response = remote_client.get("/api/readiness", headers={"X-Role": "Administrator"})
+    assert response.status_code == 403
+    assert "checks" not in response.json()
+
+
+def test_local_event_uses_the_shared_scenario_catalog(client: TestClient, db: Session) -> None:
+    event_id = "catalog-rehearsal"
+    response = client.post("/api/scenarios/supplier-disruption", json={"event_id": event_id})
+    assert response.status_code == 200
+    expected = scenario_catalog.industries["retail"].scenarios["supplier-disruption"]
+    event = db.get(BusinessEvent, event_id)
+    assert event is not None
+    assert event.event_type == expected.event_type
+    assert expected.time_unit == "day"
+    assert all(
+        list(industry.scenarios) == list(scenario_catalog.industries["retail"].scenarios)
+        for industry in scenario_catalog.industries.values()
+    )
 
 
 def test_enterprise_pagination_search_and_overview(client: TestClient) -> None:

@@ -5,9 +5,11 @@ import type { SimulationAutonomyLevel } from '../services/simulation-autonomy'
 import type { SimulationIndustryId } from '../services/simulation-industries'
 import type { SimulationIndustry } from '../services/simulation-scenarios'
 
+export type ModeDestination = { kind: 'readiness' } | { kind: 'resume'; path: string }
+
 interface ModeContext {
   mode: DataMode | null
-  choose: (mode: DataMode | null) => void
+  choose: (mode: DataMode | null, destination?: ModeDestination) => void
   industry: SimulationIndustry
   industryId: SimulationIndustryId
   selectIndustry: (industry: SimulationIndustryId) => void

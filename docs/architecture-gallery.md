@@ -1,12 +1,14 @@
 # Architecture Gallery
 
 The gallery is an interactive Microsoft **reference architecture**, not an
-inventory of deployed services. From the industry picker, choose **Explore the
-Microsoft Technology Architecture** without opening a workspace. In a workspace,
+inventory of deployed services. From the industry picker, choose **Discover the
+Microsoft Ecosystem** without opening a workspace. In a workspace,
 use **Architecture Gallery** or **Behind the intelligence → Explore Architecture**
 from a completed incident. **Return to incident** preserves the original
 workspace and evidence. **Current Implementation** shows the actual browser
 simulation, local Connected Retail backend, and undeployed capabilities.
+The incident's **Microsoft Technology Lens** links directly to the applicable
+diagram and returns to the same incident through **Return to incident**.
 
 | No. | Diagram | What it explains |
 |---|---|---|

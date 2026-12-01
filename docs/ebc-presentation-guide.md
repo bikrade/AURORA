@@ -2,8 +2,11 @@
 
 1. Launch the customer's industry in Simulation. Use L1 or L2 to tell the
    observation or recommendation story; use L3 to show the human approval
-   gate, or an eligible L4 scenario to show bounded action. Finish the run
-   before opening **Behind the intelligence → Explore Architecture**.
+   gate, or an eligible L4 scenario to show bounded action. Finish the run and
+   choose **Explore the Microsoft technology behind this outcome**. Start
+   with what participated in the run; then open a reference stage and its
+   related diagram. **Technical Evidence** shows recorded identifiers and
+   checkpoints, not model reasoning.
 2. Select the site's light or dark theme, then open **Start EBC Presentation**
    and **Full screen**. The artwork follows the site theme. On a conference-room
    display, use zoom for detail and **Fit** to see the entire source composition.

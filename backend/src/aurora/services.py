@@ -9,8 +9,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from aurora import models as m
+from aurora.catalog import local_rehearsal_scenario
 from aurora.schemas import MarketData, PolicyResult, SupplierOption
 from aurora.security import Principal, require
+
+LOCAL_REHEARSAL_PRODUCT_ID = 1
 
 
 def get[T: m.Base](session: Session, model: type[T], key: str | int) -> T:
@@ -60,10 +63,10 @@ def activate(session: Session, event_id: str, principal: Principal) -> m.Inciden
     existing = session.scalar(select(m.Incident).where(m.Incident.event_id == event_id))
     if existing:
         return existing
-    get(session, m.Product, 1)
+    get(session, m.Product, LOCAL_REHEARSAL_PRODUCT_ID)
     event = m.BusinessEvent(
         id=event_id,
-        event_type="SupplierDisruptionDetected",
+        event_type=local_rehearsal_scenario.event_type,
         correlation_id=event_id,
         source="aurora.local.simulator",
         payload={"scenario": "SUPPLIER_DISRUPTION_001", "supplier_id": 1, "days": 14},
@@ -73,7 +76,7 @@ def activate(session: Session, event_id: str, principal: Principal) -> m.Inciden
     incident = m.Incident(
         event_id=event_id,
         title="Vietnam supplier disruption",
-        product_id=1,
+        product_id=LOCAL_REHEARSAL_PRODUCT_ID,
         disruption_days=14,
         status="DETECTED",
     )

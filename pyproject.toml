@@ -31,10 +31,11 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-where = ["backend/src"]
+where = ["backend/src", "frontend/contracts"]
 
 [tool.setuptools.package-data]
 aurora = ["agents/prompts/*.txt"]
+aurora_contracts = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

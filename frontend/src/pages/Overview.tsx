@@ -64,7 +64,7 @@ export function OverviewPage() {
     <PageHeader eyebrow={simulated ? `AURORA ${industry.name} · Executive overview` : 'Executive overview'} title="How AURORA responds to disruptions" description={simulated
       ? `${industry.scope}. Choose how much authority the simulated agents have, then compare the same scenario at different levels.`
       : 'Follow an incident using backend records. This rehearsal is human-led and does not run live agents.'}
-      action={<Link className="button button-default" to="/simulator">{simulated ? 'Choose a Scenario' : 'Open Simulator'}<ArrowRight size={16} aria-hidden="true" /></Link>} />
+      action={<Link className="button button-default" to="/simulator">Run Business Scenario<ArrowRight size={16} aria-hidden="true" /></Link>} />
     {simulated && <AutonomySelector />}
     <section className="overview-section" aria-labelledby="overview-impact-title">
       <header className="overview-section-heading">
@@ -103,6 +103,15 @@ export function OverviewPage() {
     <div className="assurance-strip"><ShieldCheck size={18} aria-hidden="true" /><span>{simulated ? 'Agents act only when the selected level and spending rules allow it.' : 'The backend checks policy and any required approval before a purchase can proceed.'}</span><span>{number(data.completed_actions)} {simulated ? 'simulated ' : ''}{mitigation
       ? (data.completed_actions === 1 ? 'mitigation applied' : 'mitigations applied')
       : (data.completed_actions === 1 ? 'purchase placed' : 'purchases placed')}</span></div>
+    <Card title="Microsoft platform" note={<Badge tone={simulated ? 'primary' : health.isError ? 'error' : health.data ? 'success' : 'warning'}>
+      {simulated ? 'Reference architecture' : health.isError ? 'Local API unavailable' : health.data ? 'Local API reachable' : 'Checking local API'}
+    </Badge>}>
+      <p className="secondary">{simulated
+        ? 'See how Foundry agents, Fabric data and Azure workflows fit together. This workspace runs without them.'
+        : 'The local API serves operational records and enforces business policy. Foundry, Fabric and Azure workflow services are not used in this rehearsal.'}</p>
+      <div className="platform-actions"><Link className="text-link" to={simulated ? '/architecture' : '/readiness'}>
+        {simulated ? 'Explore the architecture' : 'View connected readiness'}<ArrowRight size={14} aria-hidden="true" /></Link></div>
+    </Card>
     {operational ? <OperationsBaseline industry={industry} /> : <section className="overview-section overview-baseline" aria-labelledby="overview-baseline-title">
       <header className="overview-section-heading">
         <h2 id="overview-baseline-title">Business baseline</h2>

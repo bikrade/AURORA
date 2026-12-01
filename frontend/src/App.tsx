@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { Activity, ArrowUpRight, Bell, Bot, ChevronRight, CircleHelp, Database, Expand, FileCheck2, Gauge, GitBranch, Menu, Moon, PanelLeftClose, Play, Siren, Sun, X } from 'lucide-react'
+import { Activity, ArrowUpRight, Bell, Bot, ChevronRight, CircleHelp, Cloud, Database, Expand, FileCheck2, Gauge, GitBranch, Menu, Moon, PanelLeftClose, Play, Siren, Sun, X } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
 import { createApi } from './services/api'
 import { OverviewPage } from './pages/Overview'
@@ -10,10 +10,10 @@ import { ApprovalsPage } from './pages/Approvals'
 import { EnterprisePage } from './pages/Enterprise'
 import { ObservabilityPage, SimulatorPage, WorkforcePage } from './pages/Operations'
 import { AppFooter, Badge, Button, Card, EmptyState, Loading } from './components/ui'
-import { DataModeContext, useDataMode } from './hooks/useDataMode'
+import { DataModeContext, useDataMode, type ModeDestination } from './hooks/useDataMode'
 import { ModePicker, ConnectionFailover } from './components/ModePicker'
 import { DemoResetFeedback, ResetDemoButton } from './components/SimulationControls'
-import { isWorkspacePath, simulationBasePath, simulationIndustryFromPath, type DataMode } from './services/data-source'
+import { isRehearsalPath, isWorkspacePath, simulationBasePath, simulationIndustryFromPath, type DataMode } from './services/data-source'
 import { resetSimulation, SimulationError } from './services/simulation'
 import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './services/simulation-autonomy'
 import { simulationIndustries, type SimulationIndustryId } from './services/simulation-industries'
@@ -22,12 +22,15 @@ import './index.css'
 const ArchitectureFeature = lazy(() => import('./features/architecture/Gallery'))
 const architecture = (light: boolean, onToggleTheme: () => void) =>
   <Suspense fallback={<Loading />}><ArchitectureFeature light={light} onToggleTheme={onToggleTheme} /></Suspense>
+const ConnectedReadiness = lazy(() => import('./features/platform/ConnectedReadiness'))
+const readiness = <Suspense fallback={<Loading />}><ConnectedReadiness /></Suspense>
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } })
 const navigation = [
   { section: 'Command Centre', items: [{ path: '/', name: 'Executive Overview', icon: Gauge }, { path: '/agents', name: 'Agent Workforce', icon: Bot }, { path: '/incidents', name: 'Business Incidents', icon: Siren }, { path: '/approvals', name: 'Approval Centre', icon: FileCheck2 }] },
-  { section: 'Enterprise', items: [{ path: '/enterprise', name: 'Enterprise Data', icon: Database }] },
-  { section: 'Intelligence', items: [{ path: '/observability', name: 'Agent Observability', icon: Activity }, { path: '/architecture', name: 'Architecture Gallery', icon: GitBranch }] },
+  { section: 'Enterprise Intelligence', items: [{ path: '/enterprise', name: 'Enterprise Data', icon: Database }] },
+  { section: 'Agent Governance', items: [{ path: '/observability', name: 'Agent Observability', icon: Activity }] },
+  { section: 'Microsoft Ecosystem', items: [{ path: '/architecture', name: 'Architecture Gallery', icon: GitBranch }, { path: '/readiness', name: 'Connected Readiness', icon: Cloud }] },
   { section: 'Demonstration', items: [{ path: '/simulator', name: 'Scenario Simulator', icon: Play }] },
 ]
 
@@ -45,7 +48,7 @@ function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => 
   return <div className={`app-shell ${light ? 'theme-light' : ''} ${presentation ? 'presentation-mode' : ''}${theater ? ' architecture-presenting' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to Main Content</a>
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Main navigation">
-      <Link to="/" className="brand" onClick={() => setMenu(false)}><img src="/branding/aurora.svg" width="40" height="40" alt="" /><span><strong translate="no">AURORA</strong><small>Autonomous Enterprise</small></span></Link>
+      <Link to="/" className="brand" onClick={() => setMenu(false)}><img src="/branding/aurora.svg" width="40" height="40" alt="" /><span><strong translate="no">AURORA <span className="brand-version">2.0</span></strong><small>Agentic Enterprise Experience</small></span></Link>
       <div className="workspace-switch"><span className="workspace-mark">AE</span><div><strong>{simulated ? `AURORA ${industry.name}` : 'Enterprise Command'}</strong><small>{industry.scope}</small></div></div>
       <nav>{navigation.map((group) => <div className="nav-group" key={group.section}><p>{group.section}</p>{group.items.map(({ path, name, icon: Icon }) => <NavLink key={path} to={path} end={path === '/'} onClick={() => setMenu(false)}><Icon size={18} aria-hidden="true" /><span>{name}</span>{path === '/approvals' && !!overview.data?.pending_approvals && <span className="nav-count">{overview.data.pending_approvals}</span>}</NavLink>)}</div>)}</nav>
       <div className="sidebar-bottom"><div className="environment-card"><span className="status-dot" /><div><strong>{simulated ? 'Simulation Mode' : 'Connected Backend'}</strong><small>{simulated ? 'Browser data & agent stubs' : 'Source: configured backend'}</small></div></div><Button variant="ghost" className="change-source" onClick={() => choose(null)}><Database size={15} />Change Data Source</Button><Link to="/architecture"><CircleHelp size={16} />How AURORA Works<ArrowUpRight size={14} /></Link><p>Sense. Think. Collaborate. Act.</p></div>
@@ -53,7 +56,7 @@ function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => 
     </aside>
     <div className="main-shell">
       <header className="app-header"><div className="header-breadcrumb"><Button variant="ghost" className="mobile-menu" aria-label="Open navigation" onClick={() => setMenu(true)}><Menu size={20} /></Button><span>AURORA</span><ChevronRight size={13} /><strong>{current}</strong></div>
-        <div className="header-actions"><Badge tone={simulated ? 'warning' : health.data ? 'success' : 'error'}>{simulated ? 'Simulation · stubs' : health.data ? 'Backend connected' : health.isPending ? 'Connecting' : 'API unavailable'}</Badge>
+        <div className="header-actions"><Badge tone={simulated || health.isPending ? 'warning' : health.isError ? 'error' : 'success'}>{simulated ? 'Simulation · stubs' : health.isError ? 'API unavailable' : health.isPending ? 'Connecting' : 'Local API connected'}</Badge>
           <Button variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={onToggleTheme}>{light ? <Moon size={18} /> : <Sun size={18} />}</Button>
           <Button variant="ghost" aria-label={presentation ? 'Exit presentation mode' : 'Enter presentation mode'} onClick={() => setPresentation(!presentation)}>{presentation ? <PanelLeftClose size={18} /> : <Expand size={18} />}</Button>
           <Link className="notification-link" to="/approvals" aria-label={`${overview.data?.pending_approvals ?? 0} pending approvals`}><Bell size={18} />{!!overview.data?.pending_approvals && <span />}</Link>
@@ -70,8 +73,9 @@ function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => 
         <Route path="/approvals" element={<ApprovalsPage />} /><Route path="/enterprise" element={<EnterprisePage />} />
         <Route path="/simulator" element={<SimulatorPage />} /><Route path="/observability" element={<ObservabilityPage />} />
         <Route path="/architecture/*" element={architecture(light, onToggleTheme)} />
+        <Route path="/readiness" element={readiness} />
         <Route path="*" element={<Card><EmptyState title="Page not found"><Link to="/">Return to Executive Overview</Link></EmptyState></Card>} />
-      </Routes><AppFooter note={simulated ? 'Simulation only. No actual model calls.' : 'Connected services. Transparent decisions.'} /></main>
+      </Routes><AppFooter note={simulated ? 'Simulation only. No actual model calls.' : 'Local backend rehearsal. No live model calls.'} /></main>
     </div>
   </div>
 }
@@ -97,10 +101,14 @@ export default function App() {
     setIndustryId(id)
     setDemoResetFeedback(null)
   }
-  const choose = (next: DataMode | null) => {
+  const choose = (next: DataMode | null, destination?: ModeDestination) => {
     client.clear()
-    const nextBase = next === 'simulation' ? simulationBasePath(industryId) : ''
-    if (mode !== null || !isWorkspacePath(window.location.pathname, nextBase)) {
+    const nextBase = next === 'simulation' || destination?.kind === 'readiness' ? simulationBasePath(industryId) : ''
+    if (next === null && destination?.kind === 'readiness') {
+      window.history.replaceState(null, '', `${nextBase}/readiness`)
+    } else if (mode === null && next === 'connected' && destination?.kind === 'resume' && isRehearsalPath(destination.path)) {
+      window.history.replaceState(null, '', destination.path)
+    } else if (mode !== null || window.location.pathname === `${base}/readiness` || !isWorkspacePath(window.location.pathname, nextBase)) {
       window.history.replaceState(null, '', `${nextBase}/`)
     }
     setConnectionError(null)
@@ -143,7 +151,7 @@ export default function App() {
     simulationLevel, setSimulationLevel, resetDemo, demoResetFeedback,
   }}><MotionConfig reducedMotion="user">
     <BrowserRouter key={`${mode}-${base}-${demoEpoch}`} basename={base || '/'}>
-      {mode ? <Shell light={light} onToggleTheme={toggleTheme} /> : <Routes><Route path="/architecture/*" element={architecture(light, toggleTheme)} /><Route path="*" element={<ModePicker />} /></Routes>}
+      {mode ? <Shell light={light} onToggleTheme={toggleTheme} /> : <Routes><Route path="/architecture/*" element={architecture(light, toggleTheme)} /><Route path="/readiness" element={readiness} /><Route path="*" element={<ModePicker light={light} onToggleTheme={toggleTheme} />} /></Routes>}
     </BrowserRouter>
   </MotionConfig></DataModeContext.Provider></QueryClientProvider>
 }

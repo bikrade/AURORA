@@ -8,7 +8,7 @@ import { AgentNetwork } from '../components/AgentNetwork'
 import { AutonomySelector } from '../components/SimulationControls'
 import { useDataMode } from '../hooks/useDataMode'
 import { simulationAutonomyLabel, type SimulationAutonomyLevel } from '../services/simulation-autonomy'
-import { simulationScenarioIds, type SimulationScenarioId } from '../services/simulation-scenarios'
+import { defaultSimulationScenario, simulationScenarioIds, type SimulationScenarioId } from '../services/simulation-scenarios'
 import { simulationAgentRoster } from '../services/simulation-story'
 import { useOperation } from '../hooks/useOperation'
 
@@ -29,7 +29,7 @@ export function WorkforcePage() {
 }
 
 export function SimulatorPage() {
-  const { api, industry, mode, simulationLevel } = useDataMode()
+  const { api, industry, industryId, mode, simulationLevel } = useDataMode()
   const simulated = mode === 'simulation'
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -50,7 +50,9 @@ export function SimulatorPage() {
     {simulated ? <>
       {industry.boundary && <p className="notice">{industry.boundary}</p>}
       <AutonomySelector disabled={start.isPending} />
-      <div className="overview-section-heading scenario-selection"><h2>Run a scenario</h2><p>Runs with <strong>{simulationAutonomyLabel(simulationLevel)}</strong>. Each uses scripted roles and simulated data only.</p></div>
+      <div className="overview-section-heading scenario-selection"><h2>Run a scenario</h2><p>Runs with <strong>{simulationAutonomyLabel(simulationLevel)}</strong>. Each uses scripted roles and simulated data only.</p>
+        <div className="platform-actions"><a className="button button-secondary" href="#recommended-scenario">Show Recommended Demo<ArrowRight size={15} aria-hidden="true" /></a></div>
+      </div>
       <section className="scenario-grid" aria-label="Available simulations">
       {simulationScenarioIds.map((id) => {
         const scenario = industry.scenarios[id]
@@ -59,8 +61,9 @@ export function SimulatorPage() {
         return <Card key={id} className="scenario-card">
           <div className="scenario-card-top"><span className="agent-symbol"><Icon size={20} aria-hidden="true" /></span>
             <Badge tone="teal">{scenario.markets.map((market) => industry.locations[market.country_id - 1].code).join(' / ')}</Badge></div>
-          <h3>{scenario.name}</h3>
+          <h3 id={id === defaultSimulationScenario ? 'recommended-scenario' : undefined} tabIndex={id === defaultSimulationScenario ? -1 : undefined}>{scenario.name}</h3>
           <p className="secondary">{scenario.description}</p>
+          <p className="secondary text-xs"><strong>{scenario.product.name}</strong> · L1–L4 · {id === defaultSimulationScenario && industryId === 'retail' ? 'Local rehearsal can be checked separately' : 'Simulation only'}</p>
           <Button type="button" disabled={disabled} onClick={() => runScenario({ scenario: id, level: simulationLevel })} aria-label={`${starting ? 'Creating Incident' : 'Run Simulation'}: ${scenario.name}`}>
             <Play size={16} aria-hidden="true" />{starting ? 'Creating Incident...' : 'Run Simulation'}
           </Button>
@@ -76,7 +79,9 @@ export function SimulatorPage() {
     {controls.error && <p className="mutation-error" role="alert">{controls.error.message}</p>}
     <div className="principle-grid"><Card title={simulated ? 'Complete simulated journey' : 'What works locally'}><ul className="guardrail-list"><li><ShieldCheck size={16} />{simulated ? 'Scripted four-agent collaboration' : 'Database-grounded supplier comparison'}</li><li><ShieldCheck size={16} />{simulated ? 'Policy checks & human approval when required' : 'Policy, approval & transaction gateway'}</li><li><ShieldCheck size={16} />{industry.terms.action === 'mitigation' ? 'Runbook execution & recovery check' : industry.terms.buffer === 'capacity' ? 'Capacity activation & recovery' : 'Idempotent receipt & inventory recovery'}</li></ul></Card>
       <Card title={simulated ? 'Resilience rehearsal' : 'AI execution is not connected'}><p className="secondary">{simulated ? 'Inject a tool failure before starting the next scenario. The simulated workflow stops without taking action.' : 'The connected local flow does not invoke models or pretend to be autonomous. Foundry hosting, four-role execution and Service Bus are release gates.'}</p>
-        {simulated ? <label className="failure-control"><input type="checkbox" checked={pendingFailure ?? controls.data?.tool_failure ?? false} disabled={controls.isPending || controlOperation.isPending || !!controls.error} onChange={(event) => { const enabled = event.target.checked; setPendingFailure(enabled); controlOperation.mutate(() => api.injectSimulatedFailure(enabled), { onSettled: () => setPendingFailure(null) }) }} />Inject Simulated Tool Failure</label> : <Badge tone="warning">Cloud setup required</Badge>}</Card>
+        {simulated ? <details className="platform-details"><summary>Advanced simulation controls</summary>
+          <label className="failure-control"><input type="checkbox" checked={pendingFailure ?? controls.data?.tool_failure ?? false} disabled={controls.isPending || controlOperation.isPending || !!controls.error} onChange={(event) => { const enabled = event.target.checked; setPendingFailure(enabled); controlOperation.mutate(() => api.injectSimulatedFailure(enabled), { onSettled: () => setPendingFailure(null) }) }} />Inject Simulated Tool Failure</label>
+        </details> : <Badge tone="warning">Cloud setup required</Badge>}</Card>
       <Card title="On the roadmap"><p className="secondary">{!simulated && 'Other scenarios and industries are available in Simulation only. '}Automated failure recovery, authenticated MCP and cloud evaluations remain planned.</p><Badge>Not yet operational</Badge></Card></div>
   </>
 }

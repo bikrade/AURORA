@@ -1,4 +1,7 @@
 import type { IncidentDetail, SupplierOption } from './api'
+import { industryCatalog, scenarioMetadata, type SimulationScenarioId, type SimulationTimeUnit } from './scenario-catalog'
+
+export { defaultSimulationScenario, isSimulationScenarioId, simulationScenarioIds, type SimulationScenarioId, type SimulationTimeUnit } from './scenario-catalog'
 
 const retailMarkets = [
   { country: 'Singapore', code: 'SG' },
@@ -29,7 +32,6 @@ const retailSuppliers = {
 type MarketStock = Pick<IncidentDetail['analysis']['markets'][number], 'country_id' | 'stock' | 'daily_demand'>
 export type SimulationReading = MarketStock & { recent_sales_per_day: number }
 export type SimulationLocation = { country: string; name: string; code: string }
-export type SimulationTimeUnit = 'day' | 'hour'
 export type SpecialistId = 'supply-chain' | 'procurement' | 'finance'
 export type SimulationSpecialist = { name: string; shortName: string; responsibility: string; tools: string[] }
 
@@ -58,10 +60,6 @@ export interface SimulationScenario {
   unit_label?: string
 }
 
-export const defaultSimulationScenario = 'supplier-disruption'
-export const simulationScenarioIds = [defaultSimulationScenario, 'demand-surge', 'stock-discrepancy'] as const
-export type SimulationScenarioId = (typeof simulationScenarioIds)[number]
-
 export interface SimulationIndustry {
   name: string
   description: string
@@ -77,11 +75,10 @@ export interface SimulationIndustry {
 
 const retailScenarios = {
   'supplier-disruption': {
-    name: 'Supplier Disruption',
+    ...scenarioMetadata('retail', 'supplier-disruption'),
     title: 'Vietnam supplier disruption',
     description: 'A 14-day supplier interruption puts air purifier sales in Singapore and Malaysia at risk. See how each level handles a high-value replenishment.',
     source: 'Simulated supplier outage alert',
-    event_type: 'SupplierDisruptionDetected',
     window_label: 'Disruption window',
     days: 14,
     plan: 'Assess stock during the supplier outage and compare eligible replacements.',
@@ -98,11 +95,10 @@ const retailScenarios = {
     ],
   },
   'demand-surge': {
-    name: 'Promotion Demand Surge',
+    ...scenarioMetadata('retail', 'demand-surge'),
     title: 'Thailand and Indonesia promotion demand surge',
     description: 'A seven-day promotion accelerates portable fan sales in Thailand and Indonesia. Find a supplier that can deliver before stock runs out without paying for unnecessary rush shipping.',
     source: 'Simulated promotion forecast alert',
-    event_type: 'PromotionDemandSurgeDetected',
     window_label: 'Promotion window',
     days: 7,
     plan: 'Use the promotion forecast to size replenishment and protect both markets.',
@@ -118,11 +114,10 @@ const retailScenarios = {
     ],
   },
   'stock-discrepancy': {
-    name: 'Warehouse Stock Discrepancy',
+    ...scenarioMetadata('retail', 'stock-discrepancy'),
     title: 'Philippines warehouse stock discrepancy',
     description: 'A warehouse count in the Philippines finds 24 work lights on hand when records show 120. Compare how each level handles a low-value replenishment.',
     source: 'Simulated warehouse cycle count alert',
-    event_type: 'WarehouseStockDiscrepancyDetected',
     window_label: 'Replenishment window',
     days: 5,
     plan: 'Use the verified cycle count instead of the book balance to size a policy-eligible replenishment.',
@@ -135,12 +130,8 @@ const retailScenarios = {
   },
 } satisfies SimulationIndustry['scenarios']
 
-export function isSimulationScenarioId(value: unknown): value is SimulationScenarioId {
-  return simulationScenarioIds.some((id) => id === value)
-}
-
 export const retailSimulation: SimulationIndustry = {
-  name: 'Retail',
+  name: industryCatalog.retail.name,
   description: 'Commerce and supply chain',
   scope: 'Asia retail & distribution',
   terms: { buffer: 'stock', locations: 'markets', activity: 'sales', impact: 'sales' },

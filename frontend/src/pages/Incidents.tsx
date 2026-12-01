@@ -1,5 +1,6 @@
+import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, FileCheck2, House, PackageCheck, ShieldCheck } from 'lucide-react'
 import { money, number, timestamp } from '../lib/format'
 import { Badge, Button, Card, Confirm, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
@@ -13,6 +14,8 @@ import { formatDuration } from '../services/simulation-story'
 import { isArchitectureOutcome } from '../features/architecture/context'
 
 const marketList = new Intl.ListFormat('en-US')
+const IncidentInsights = lazy(() => import('../features/platform/IncidentInsights'))
+const incidentViews = { business: 'Business View', technology: 'Microsoft Technology Lens', evidence: 'Technical Evidence' } as const
 
 export function IncidentsPage() {
   const { api, industry, mode } = useDataMode()
@@ -39,6 +42,9 @@ export function IncidentPage() {
   const capacity = buffer === 'capacity'
   const mitigation = industry.terms.action === 'mitigation'
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
+  const requestedView = params.get('view')
+  const view = requestedView === 'technology' || requestedView === 'evidence' ? requestedView : 'business'
   const query = useQuery({ queryKey: ['incident', id], queryFn: () => api.incident(id), refetchInterval: simulated ? 700 : 4000 })
   const operation = useOperation()
   if (query.isPending) return <Loading />
@@ -62,12 +68,17 @@ export function IncidentPage() {
     <nav className="incident-back-links" aria-label="Incident navigation">
       <Link className="back-link" to="/incidents"><ArrowLeft size={14} aria-hidden="true" />All Incidents</Link>
       {simulated && <Link className="back-link" to="/"><House size={14} aria-hidden="true" />Back to Home</Link>}
-      {level && <a className="back-link jump-to-outcome" href="#simulation-outcome">View outcome<ArrowRight size={14} aria-hidden="true" /></a>}
+      {level && view === 'business' && <a className="back-link jump-to-outcome" href="#simulation-outcome">View outcome<ArrowRight size={14} aria-hidden="true" /></a>}
     </nav>
     <PageHeader eyebrow={simulated ? `AURORA ${industry.name}` : 'Incident command centre'} title={incident.title} description={`${analysis.product.name} · ${analysis.product.sku}`} action={<Status value={incident.status} />} />
     <div className="notice"><ShieldCheck size={18} aria-hidden="true" /><span><strong>{level ? simulationAutonomyLabel(level) : simulated ? 'Original simulation workflow.' : 'Connected operational workflow.'}</strong> {level ? `${mitigation ? 'The selected level governs simulated runbook decisions only.' : simulationAutonomyLevels[level].boundary} ${industry.boundary ?? 'This is a simulation; no real money or inventory moves.'}` : simulated ? 'All agents, tools, data and outcomes are browser stubs. Approval and execution are simulated.' : 'Financial analysis uses backend records. Manual proposals are human-created; real agent inference requires configured Foundry resources.'}</span></div>
     {operation.error && <p className="mutation-error" role="alert">{operation.error.message}</p>}
     {operation.isPending && <p role="status" className="secondary">Recording transaction...</p>}
+    <nav className="incident-view-switch" aria-label="Incident view">
+      {Object.entries(incidentViews).map(([key, title]) => <Link key={key} to={key === 'business' ? { search: '' } : { search: `?view=${key}` }}
+        className={`button ${key === view ? 'button-secondary' : 'button-ghost'}`} aria-current={key === view ? 'page' : undefined}>{title}</Link>)}
+    </nav>
+    {view !== 'business' ? <Suspense fallback={<Loading />}><IncidentInsights view={view} incident={incident} simulated={simulated} industry={industry} /></Suspense> : <>
     <div className={`incident-command-grid${level ? ' simulation-command-grid' : ''}`}>
       <div className="stack">
         <Card title="Business exposure"><Badge tone="warning">High priority</Badge><p className="risk-value">{money(analysis.at_risk_cents)}</p><p className="secondary">{impact === 'delay cost' ? 'Estimated delay cost if no action is taken' : level === 'L1' ? 'Estimated sales at risk at the observed stock level' : 'Estimated revenue at risk without replenishment'}</p>
@@ -120,7 +131,11 @@ export function IncidentPage() {
     </Card>}
     {isArchitectureOutcome(incident.status) && <section className="arch-behind card">
       <div><h2>Behind the intelligence</h2><p className="secondary">Discover the Microsoft technology architecture that enables autonomous enterprise operations.</p></div>
-      <Link className="button button-secondary" to="/architecture" state={{ incidentId: incident.id }}>Explore Architecture <ArrowRight size={16} aria-hidden="true" /></Link>
+      <div className="platform-actions">
+        <Link className="button button-default" to="?view=technology">Explore the Microsoft technology behind this outcome <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="button button-secondary" to="/architecture" state={{ incidentId: incident.id }}>Explore Architecture <ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
     </section>}
+    </>}
   </>
 }

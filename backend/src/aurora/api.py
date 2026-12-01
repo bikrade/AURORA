@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from aurora import models as m
+from aurora.catalog import LOCAL_REHEARSAL_SCENARIO_ID
 from aurora.config import settings
 from aurora.db import session_dependency
+from aurora.readiness import DeploymentReadiness, check_readiness
 from aurora.schemas import DecisionInput, Page, ProposalInput, ScenarioInput
 from aurora.security import Principal, local_principal
 from aurora.services import (
@@ -80,6 +82,12 @@ def health(db: DB) -> dict[str, Any]:
 @app.get("/api/me")
 def me(user: User) -> dict[str, str]:
     return {"id": user.id, "role": user.role, "authentication": "loopback development only"}
+
+
+@app.get("/api/readiness")
+def readiness(db: DB, user: User, response: Response) -> DeploymentReadiness:
+    response.headers["Cache-Control"] = "no-store"
+    return check_readiness(db, user)
 
 
 RESOURCES: dict[str, type[m.Base]] = {
@@ -220,7 +228,7 @@ def overview(db: DB, _: User) -> dict[str, Any]:
     }
 
 
-@app.post("/api/scenarios/supplier-disruption")
+@app.post(f"/api/scenarios/{LOCAL_REHEARSAL_SCENARIO_ID}")
 def start(body: ScenarioInput, db: DB, user: User) -> dict[str, Any]:
     return record_dict(activate(db, body.event_id, user))
 

@@ -17,6 +17,12 @@ export function isWorkspacePath(path: string, base: string): boolean {
   return base ? path === base || path.startsWith(`${base}/`) : path !== '/demo' && !path.startsWith('/demo/')
 }
 
+export function isRehearsalPath(path: unknown): path is string {
+  if (typeof path !== 'string') return false
+  const [pathname] = path.split(/[?#]/, 1)
+  return pathname === '/' || /^\/(?:agents|incidents(?:\/[a-z0-9-]+)?|approvals|enterprise|simulator|observability)\/?$/i.test(pathname)
+}
+
 export function reportConnectionFailure(message: string): void {
   window.dispatchEvent(new CustomEvent('aurora:connection-failed', { detail: message }))
 }

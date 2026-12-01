@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "industries": {
+    "retail": {
+      "name": "Retail",
+      "scenarios": {
+        "supplier-disruption": { "name": "Supplier Disruption", "event_type": "SupplierDisruptionDetected", "time_unit": "day" },
+        "demand-surge": { "name": "Promotion Demand Surge", "event_type": "PromotionDemandSurgeDetected", "time_unit": "day" },
+        "stock-discrepancy": { "name": "Warehouse Stock Discrepancy", "event_type": "WarehouseStockDiscrepancyDetected", "time_unit": "day" }
+      }
+    },
+    "banking": {
+      "name": "Banking",
+      "scenarios": {
+        "supplier-disruption": { "name": "Payment Cutoff at Risk", "event_type": "PaymentProcessingOutage", "time_unit": "hour" },
+        "demand-surge": { "name": "Digital Onboarding Backlog", "event_type": "OnboardingEvidenceBacklog", "time_unit": "day" },
+        "stock-discrepancy": { "name": "Regulatory Evidence Deadline", "event_type": "ReportingEvidenceGap", "time_unit": "day" }
+      }
+    },
+    "manufacturing": {
+      "name": "Manufacturing",
+      "scenarios": {
+        "supplier-disruption": { "name": "Assembly Bearing Delay", "event_type": "BearingShipmentDelayed", "time_unit": "day" },
+        "demand-surge": { "name": "Packaging Order Surge", "event_type": "PackagingDemandSurge", "time_unit": "day" },
+        "stock-discrepancy": { "name": "Maintenance Spare Audit", "event_type": "MaintenanceSpareShortfall", "time_unit": "day" }
+      }
+    },
+    "healthcare": {
+      "name": "Healthcare",
+      "scenarios": {
+        "supplier-disruption": { "name": "Operating Room Readiness", "event_type": "OperatingRoomLogisticsDisruption", "time_unit": "hour" },
+        "demand-surge": { "name": "Bed Turnaround Bottleneck", "event_type": "BedTurnaroundCapacityGap", "time_unit": "day" },
+        "stock-discrepancy": { "name": "Claims Backlog & Cash Flow", "event_type": "ClaimsReworkBacklog", "time_unit": "day" }
+      }
+    },
+    "telco": {
+      "name": "Telco",
+      "scenarios": {
+        "supplier-disruption": { "name": "Optical Spares Shipment Delay", "event_type": "OpticalSpareShipmentDelayed", "time_unit": "day" },
+        "demand-surge": { "name": "Installation Kit Surge", "event_type": "InstallationKitDemandSurge", "time_unit": "day" },
+        "stock-discrepancy": { "name": "Field Repair Kit Shortfall", "event_type": "FieldRepairKitShortfall", "time_unit": "day" }
+      }
+    },
+    "engineering": {
+      "name": "Engineering",
+      "scenarios": {
+        "supplier-disruption": { "name": "Production Checkout Recovery", "event_type": "CheckoutAvailabilityIncident", "time_unit": "hour" },
+        "demand-surge": { "name": "Release Go/No-Go", "event_type": "RevenueReleaseGateFailed", "time_unit": "day" },
+        "stock-discrepancy": { "name": "Cloud Spend Guardrail", "event_type": "CloudSpendGuardrailAtRisk", "time_unit": "day" }
+      }
+    }
+  }
+}

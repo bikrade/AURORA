@@ -3,6 +3,7 @@ import { simulationRequest } from './simulation'
 import { defaultSimulationScenario, type SimulationScenarioId } from './simulation-scenarios'
 import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './simulation-autonomy'
 import type { SimulationAgentNote } from './simulation-story'
+import { parseReadiness } from './readiness'
 
 export interface Health {
   status: string
@@ -138,22 +139,29 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(source: DataSource, path: string, body?: unknown): Promise<T> {
+async function request<T>(source: DataSource, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   if (source.mode === 'simulation') return await simulationRequest(source.industry, path, body) as T
+  const readiness = path === '/readiness'
+  const timeout = AbortSignal.timeout(readiness ? 5000 : 8000)
   let response: Response
   try {
     response = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? '/api'}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
   } catch (error) {
+    if (signal?.aborted) throw error
+    if (readiness) throw new ApiError('The backend did not respond. Start the local API or check its configured address, then retry.', 503)
     const message = error instanceof Error ? `Backend connection failed: ${error.message}` : 'Backend connection failed.'
     reportConnectionFailure(message)
     throw new ApiError(message, 503)
   }
   if (!response.ok) {
+    if (readiness) throw new ApiError(response.status === 401 || response.status === 403
+      ? 'The API did not authorize this check. The current backend permits loopback development only.'
+      : 'The API readiness check is unavailable. Verify the backend address and version, then retry.', response.status)
     const data: unknown = await response.json().catch(() => null)
     const detail = typeof data === 'object' && data !== null && 'detail' in data ? data.detail : null
     const missingBackend = path === '/health' && response.status === 404
@@ -162,13 +170,22 @@ async function request<T>(source: DataSource, path: string, body?: unknown): Pro
     throw new ApiError(message, response.status)
   }
   try { return await response.json() as T }
-  catch { const message = 'Backend returned an invalid response. Verify the API address or use simulation.'; reportConnectionFailure(message); throw new ApiError(message, 502) }
+  catch (error) {
+    if (signal?.aborted) throw error
+    const message = 'Backend returned an invalid response. Verify the API address or use simulation.'
+    if (!readiness) reportConnectionFailure(message)
+    throw new ApiError(message, 502)
+  }
 }
 
 export function createApi(source: DataSource) {
   const call = <T>(path: string, body?: unknown) => request<T>(source, path, body)
   return {
     health: () => call<Health>('/health'),
+    readiness: async (signal: AbortSignal) => {
+      if (source.mode === 'simulation') throw new ApiError('Leave Simulation before checking the connected API.', 400)
+      return parseReadiness(await request<unknown>(source, '/readiness', undefined, signal))
+    },
     overview: () => call<Overview>('/overview'),
     incidents: () => call<Incident[]>('/incidents'),
     incident: (id: string) => call<IncidentDetail>(`/incidents/${encodeURIComponent(id)}`),
