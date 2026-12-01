@@ -25,6 +25,7 @@ describe('self-contained simulation', () => {
     const [approval] = await api.approvals()
     await expect(api.execute(approval.proposal_id)).rejects.toThrow('current approval')
     await api.decide(approval, 'APPROVED')
+    expect(await api.incident(incident.id)).toMatchObject({ status: 'MONITORING', order: { status: 'ORDERED' } })
     await expect(api.decide(approval, 'APPROVED')).rejects.toThrow('already decided')
     await api.execute(approval.proposal_id)
     await api.execute(approval.proposal_id)
@@ -54,8 +55,8 @@ describe('self-contained simulation', () => {
   })
 
   it('keeps new scenarios, approval paths and stock movements separate', async () => {
-    const surge = await api.start('demand-surge')
-    const count = await api.start('stock-discrepancy')
+    const surge = await api.start('demand-surge', 'L3')
+    const count = await api.start('stock-discrepancy', 'L4')
     vi.advanceTimersByTime(4250)
 
     const demandDetail = await api.incident(surge.id)
@@ -68,8 +69,9 @@ describe('self-contained simulation', () => {
     expect(slowerQuote).toMatchObject({ total_cents: 1260000, lost_revenue_cents: 1260000, business_cost_cents: 2520000 })
     const countDetail = await api.incident(count.id)
     expect(countDetail).toMatchObject({
-      status: 'APPROVED',
-      proposal: { product_id: 3, quantity: 96, total_cents: 240000 },
+      status: 'MONITORING',
+      proposal: { product_id: 3, quantity: 96, total_cents: 240000, status: 'EXECUTED' },
+      order: { status: 'ORDERED' },
       analysis: { at_risk_cents: 336000, recommended_quote_id: 8 },
     })
     const executions = await api.executions()
@@ -82,11 +84,8 @@ describe('self-contained simulation', () => {
     expect(approvals).toHaveLength(1)
     const [managerApproval] = approvals
     expect(managerApproval).toMatchObject({ required_role: 'Manager Approver', proposal: { incident_id: surge.id } })
-    if (!countDetail.proposal) throw new Error('Expected the stock discrepancy to have a policy-approved proposal.')
-    await api.execute(countDetail.proposal.id)
     await expect(api.execute(managerApproval.proposal_id)).rejects.toThrow('current approval')
     await api.decide(managerApproval, 'APPROVED')
-    await api.execute(managerApproval.proposal_id)
     expect((await api.incident(count.id)).analysis.markets[0].stock).toBe(24)
     expect((await api.incident(surge.id)).analysis.markets.map((market) => market.stock)).toEqual([160, 120])
 
@@ -110,16 +109,72 @@ describe('self-contained simulation', () => {
     ]))
   })
 
+  it.each([
+    { scenario: 'supplier-disruption', approver: 'Executive Approver', autonomousCents: 0 },
+    { scenario: 'demand-surge', approver: 'Manager Approver', autonomousCents: 0 },
+    { scenario: 'stock-discrepancy', approver: 'Manager Approver', autonomousCents: 240000 },
+  ] as const)('enforces all four levels independently for $scenario', async ({ scenario, approver, autonomousCents }) => {
+    const [observe, recommend, approve, autonomous] = await Promise.all(
+      (['L1', 'L2', 'L3', 'L4'] as const).map((level) => api.start(scenario, level)),
+    )
+    await expect(api.propose(recommend.id, 1)).rejects.toThrow('Only the selected autonomy workflow')
+    vi.advanceTimersByTime(4250)
+    const observed = await api.incident(observe.id)
+    expect(observed).toMatchObject({
+      autonomy_level: 'L1', status: 'OBSERVED', proposal: null, order: null,
+      analysis: { options: [], recommended_quote_id: null },
+    })
+    expect(observed.timeline).toContainEqual(expect.objectContaining({ message: expect.stringContaining('Recent sales monitor') }))
+    const suggested = await api.incident(recommend.id)
+    expect(suggested).toMatchObject({ autonomy_level: 'L2', status: 'RECOMMENDED', proposal: null, order: null })
+    expect(suggested.analysis.recommended_quote_id).not.toBeNull()
+    await expect(api.receive(recommend.id)).rejects.toThrow('before recording delivery')
+
+    expect(await api.incident(approve.id)).toMatchObject({ autonomy_level: 'L3', status: 'AWAITING_APPROVAL', order: null })
+    const approvals = await api.approvals()
+    expect(approvals).toHaveLength(1)
+    expect(approvals[0]).toMatchObject({ required_role: approver, proposal: { incident_id: approve.id } })
+    await api.decide(approvals[0], 'REJECTED')
+    expect(await api.incident(approve.id)).toMatchObject({ status: 'REJECTED', order: null })
+
+    const auto = await api.incident(autonomous.id)
+    if (autonomousCents) {
+      expect(auto).toMatchObject({ autonomy_level: 'L4', status: 'MONITORING', order: { status: 'ORDERED', total_cents: autonomousCents } })
+    } else {
+      expect(auto).toMatchObject({ autonomy_level: 'L4', status: 'LIMIT_BLOCKED', proposal: null, order: null })
+    }
+    expect((await api.enterprise('budgets', new URLSearchParams())).items[0].reserved_cents).toBe(autonomousCents)
+  })
+
+  it('does not place an autonomous purchase when there is too little budget', async () => {
+    for (const scenario of ['supplier-disruption', 'supplier-disruption', 'supplier-disruption', 'supplier-disruption', 'demand-surge', 'demand-surge'] as const) {
+      await api.start(scenario, 'L3')
+      vi.advanceTimersByTime(4250)
+      const [approval] = await api.approvals()
+      await api.decide(approval, 'APPROVED')
+    }
+    const allowed = await api.start('stock-discrepancy', 'L4')
+    const blocked = await api.start('stock-discrepancy', 'L4')
+    vi.advanceTimersByTime(4250)
+    expect(await api.incident(allowed.id)).toMatchObject({ status: 'MONITORING', order: { total_cents: 240000 } })
+    const denied = await api.incident(blocked.id)
+    expect(denied).toMatchObject({ status: 'REJECTED', order: null })
+    expect(denied.timeline).toContainEqual(expect.objectContaining({ message: expect.stringContaining('exceeds the remaining $200 budget') }))
+    expect((await api.enterprise('budgets', new URLSearchParams())).items[0].reserved_cents).toBe(19980000)
+    expect(await api.approvals()).toHaveLength(6)
+  })
+
   it('resumes saved supplier disruptions that predate the scenario picker', async () => {
     const incident = await api.start()
     const saved = localStorage.getItem('aurora-simulation-v1')
     if (!saved) throw new Error('Expected the simulation to persist its checkpoint.')
     const legacy = JSON.parse(saved) as {
-      incidents: { scenario_id?: string }[]
+      incidents: { scenario_id?: string; autonomy_level?: string }[]
       runs: { tool_failure?: boolean }[]
       received_units?: number
     }
     delete legacy.incidents[0].scenario_id
+    delete legacy.incidents[0].autonomy_level
     delete legacy.runs[0].tool_failure
     legacy.received_units = 0
     localStorage.setItem('aurora-simulation-v1', JSON.stringify(legacy))
@@ -128,12 +183,17 @@ describe('self-contained simulation', () => {
     expect(await api.incident(incident.id)).toMatchObject({
       status: 'AWAITING_APPROVAL', proposal: { product_id: 1, total_cents: 4200000 },
     })
-    expect((await api.approvals())[0].required_role).toBe('Executive Approver')
+    const [approval] = await api.approvals()
+    expect(approval.required_role).toBe('Executive Approver')
+    await api.decide(approval, 'APPROVED')
+    expect(await api.incident(incident.id)).toMatchObject({ status: 'APPROVED', order: null })
+    await api.execute(approval.proposal_id)
+    expect(await api.incident(incident.id)).toMatchObject({ status: 'MONITORING', order: { status: 'ORDERED' } })
   })
 
   it('exposes controlled tool failure without creating an approval or order', async () => {
     await api.injectSimulatedFailure(true)
-    const incident = await api.start('stock-discrepancy')
+    const incident = await api.start('stock-discrepancy', 'L4')
     await api.injectSimulatedFailure(false)
     vi.advanceTimersByTime(5000)
     const failed = await api.incident(incident.id)
@@ -145,6 +205,31 @@ describe('self-contained simulation', () => {
     resetSimulation()
     expect(await api.incidents()).toHaveLength(0)
     expect((await api.simulationControls()).tool_failure).toBe(false)
+  })
+
+  it('restores pristine inventory, budgets, activity and controls without touching other storage', async () => {
+    localStorage.setItem('unrelated-preference', 'keep')
+    const stockFilter = new URLSearchParams({ q: '2503' })
+    const originalStock = await api.enterprise('inventory', stockFilter)
+    expect(originalStock.items[0].quantity).toBe(24)
+    const autonomous = await api.start('stock-discrepancy', 'L4')
+    const awaiting = await api.start('supplier-disruption', 'L3')
+    vi.advanceTimersByTime(4250)
+    await api.receive(autonomous.id)
+    expect((await api.enterprise('inventory', stockFilter)).items[0].quantity).toBe(120)
+    expect(await api.incident(awaiting.id)).toMatchObject({ status: 'AWAITING_APPROVAL' })
+    await api.injectSimulatedFailure(true)
+
+    resetSimulation()
+    vi.advanceTimersByTime(60000)
+    expect(await api.incidents()).toEqual([])
+    expect(await api.executions()).toEqual([])
+    expect(await api.approvals()).toEqual([])
+    expect(await api.overview()).toMatchObject({ completed_actions: 0, pending_approvals: 0, estimated_protected_cents: 0 })
+    expect(await api.enterprise('inventory', stockFilter)).toEqual(originalStock)
+    expect((await api.enterprise('budgets', new URLSearchParams())).items[0].reserved_cents).toBe(0)
+    expect(await api.simulationControls()).toEqual({ tool_failure: false })
+    expect(localStorage.getItem('unrelated-preference')).toBe('keep')
   })
 
   it('reports corrupt saved state instead of hiding data loss behind a fresh default', async () => {

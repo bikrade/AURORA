@@ -7,7 +7,9 @@ import { api } from '../services/api'
 import { money, number, timestamp } from '../lib/format'
 import { Badge, Card, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
 import { AgentNetwork } from '../components/AgentNetwork'
+import { AutonomySelector } from '../components/SimulationControls'
 import { useDataMode } from '../hooks/useDataMode'
+import { simulationAutonomyLabel } from '../services/simulation-autonomy'
 
 const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' })
 
@@ -29,12 +31,6 @@ export function OverviewPage() {
   if (overview.isPending) return <Loading />
   if (overview.error) return <ErrorState error={overview.error} retry={() => void overview.refetch()} />
   const data = overview.data
-  const steps = [
-    { title: 'Detect an issue', detail: simulated ? 'Run a scenario to flag a supply delay, demand surge or stock shortfall.' : 'Create a supplier incident using backend records.' },
-    { title: 'Compare responses', detail: simulated ? 'Four scripted roles check stock, compare suppliers and estimate sales at risk.' : 'Compare stock, supplier quotes and sales at risk.' },
-    { title: 'Apply spending rules', detail: 'Policy checks the proposed purchase and determines if a person must approve it.' },
-    { title: 'Verify recovery', detail: 'Record the delivery to see stock recover. Placing an order alone does not add stock.' },
-  ]
   const monthlySales = data.trend.map((row) => ({ period: monthFormat.format(new Date(row.year, row.month - 1)), revenue: row.revenue_cents / 100, cents: row.revenue_cents }))
   const largestMarket = Math.max(0, ...data.markets.map((market) => market.revenue_cents))
   const marginPerHundred = money(Math.abs(data.gross_margin_bps))
@@ -43,15 +39,10 @@ export function OverviewPage() {
       : `About ${marginPerHundred} of every $100 in sales remained after paying for products, before operating expenses.`
   return <>
     <PageHeader eyebrow="Executive overview" title="How AURORA responds to disruptions" description={simulated
-      ? 'Follow a simulated business problem from the first alert to a recommended purchase and inventory recovery.'
+      ? 'Choose how much authority the simulated agents have. Run the same business scenario at different levels to see what changes.'
       : 'Follow an incident using backend records. This rehearsal is human-led and does not run live agents.'}
       action={<Link className="button button-default" to="/simulator">{simulated ? 'Choose a Scenario' : 'Open Simulator'}<ArrowRight size={16} aria-hidden="true" /></Link>} />
-    <section className="overview-guide" aria-labelledby="overview-guide-title">
-      <h2 id="overview-guide-title">From alert to recovery</h2>
-      <ol className="overview-steps">{steps.map(({ title, detail }, index) => <li key={title}>
-        <span className="overview-step-number" aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{detail}</p></div>
-      </li>)}</ol>
-    </section>
+    {simulated && <AutonomySelector />}
     <section className="overview-section" aria-labelledby="overview-impact-title">
       <header className="overview-section-heading">
         <h2 id="overview-impact-title">{simulated ? 'Demo progress and impact' : 'Incident progress and impact'}</h2>
@@ -59,7 +50,8 @@ export function OverviewPage() {
       </header>
       <div className="kpi-grid">
         <OverviewMetric title="Incidents needing follow-up" value={number(data.active_incidents)} icon={Siren} tone="amber"
-          note="Issues still being handled or needing attention. Resolved, rejected and cancelled cases are excluded." />
+          note={simulated ? 'Runs still in progress or needing attention. Finished observations, recommendations and closed cases are excluded.'
+            : 'Issues still being handled or needing attention. Resolved, rejected and cancelled cases are excluded.'} />
         <OverviewMetric title="Purchases awaiting approval" value={number(data.pending_approvals)} icon={FileCheck2} tone="primary"
           note="Proposed purchases paused until someone approves or rejects them. No order has been placed for these proposals."
           action={data.pending_approvals > 0 && <Link className="text-link" to="/approvals">Review pending approvals<ArrowRight size={14} aria-hidden="true" /></Link>} />
@@ -78,11 +70,11 @@ export function OverviewPage() {
         {incidents.isPending ? <Loading /> : incidents.error ? <ErrorState error={incidents.error} retry={() => void incidents.refetch()} />
           : incidents.data.length === 0 ? <EmptyState title="No incidents recorded yet">{simulated ? 'Choose a scenario to see its progress here.' : 'Start a supplier disruption in the scenario simulator.'}</EmptyState>
             : <div className="incident-feed">{incidents.data.slice(0, 4).map((incident) => <Link className="incident-feed-row" key={incident.id} to={`/incidents/${incident.id}`}>
-              <span className="feed-icon"><ArrowDownUp size={18} /></span><span><strong>{incident.title}</strong><small>{timestamp(incident.created_at)}</small></span><Status value={incident.status} /><ArrowRight size={16} />
+              <span className="feed-icon"><ArrowDownUp size={18} /></span><span><strong>{incident.title}</strong><small>{simulated && incident.autonomy_level && `${simulationAutonomyLabel(incident.autonomy_level)} · `}{timestamp(incident.created_at)}</small></span><Status value={incident.status} /><ArrowRight size={16} />
             </Link>)}</div>}
       </Card>
     </div>
-    <div className="assurance-strip"><ShieldCheck size={18} aria-hidden="true" /><span>{simulated ? 'Agents recommend. Policy decides what can proceed and when a person must approve.' : 'The backend checks policy and any required approval before a purchase can proceed.'}</span><span>{number(data.completed_actions)} {simulated ? 'simulated ' : ''}{data.completed_actions === 1 ? 'purchase placed' : 'purchases placed'}</span></div>
+    <div className="assurance-strip"><ShieldCheck size={18} aria-hidden="true" /><span>{simulated ? 'Agents act only when the selected level and spending rules allow it.' : 'The backend checks policy and any required approval before a purchase can proceed.'}</span><span>{number(data.completed_actions)} {simulated ? 'simulated ' : ''}{data.completed_actions === 1 ? 'purchase placed' : 'purchases placed'}</span></div>
     <section className="overview-section overview-baseline" aria-labelledby="overview-baseline-title">
       <header className="overview-section-heading">
         <h2 id="overview-baseline-title">Business baseline</h2>

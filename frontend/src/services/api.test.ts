@@ -11,6 +11,7 @@ describe('transaction client', () => {
     vi.stubGlobal('fetch', fetch)
     await expect(api.start('demand-surge')).rejects.toThrow('only available in Simulation mode')
     await expect(api.start('stock-discrepancy')).rejects.toThrow('only available in Simulation mode')
+    await expect(api.start('supplier-disruption', 'L4')).rejects.toThrow('only available in Simulation mode')
     expect(fetch).not.toHaveBeenCalled()
   })
 

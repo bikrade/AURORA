@@ -38,7 +38,7 @@ export interface SimulationScenario {
   days: number
   plan: string
   product: IncidentDetail['analysis']['product'] & { category: string; price_cents: number; cost_cents: number }
-  markets: MarketStock[]
+  markets: (MarketStock & { recent_sales_per_day: number })[]
   quotes: { id: number; supplier: SimulationSupplier; lead_days: number; total_cents: number }[]
 }
 
@@ -48,14 +48,17 @@ export const simulationScenarios = {
   'supplier-disruption': {
     name: 'Supplier Disruption',
     title: 'Vietnam supplier disruption',
-    description: 'A 14-day supplier interruption puts air purifier sales in Singapore and Malaysia at risk. Compare replacement suppliers and route the purchase for executive approval.',
+    description: 'A 14-day supplier interruption puts air purifier sales in Singapore and Malaysia at risk. See how each level handles a high-value replenishment.',
     source: 'Simulated supplier outage alert',
     event_type: 'SupplierDisruptionDetected',
     window_label: 'Disruption window',
     days: 14,
-    plan: 'Assess stock during the supplier outage, compare eligible replacements and request executive approval.',
+    plan: 'Assess stock during the supplier outage and compare eligible replacements.',
     product: { id: 1, sku: 'AUR-0001', name: 'Aurora Smart Air Purifier', category: 'Home & Living', price_cents: 12000, cost_cents: 7000 },
-    markets: [{ country_id: 1, stock: 150, daily_demand: 50 }, { country_id: 2, stock: 150, daily_demand: 50 }],
+    markets: [
+      { country_id: 1, stock: 150, daily_demand: 50, recent_sales_per_day: 48 },
+      { country_id: 2, stock: 150, daily_demand: 50, recent_sales_per_day: 46 },
+    ],
     quotes: [
       { id: 1, supplier: simulationSuppliers.straits, lead_days: 2, total_cents: 4200000 },
       { id: 2, supplier: simulationSuppliers.siam, lead_days: 5, total_cents: 3800000 },
@@ -71,9 +74,12 @@ export const simulationScenarios = {
     event_type: 'PromotionDemandSurgeDetected',
     window_label: 'Promotion window',
     days: 7,
-    plan: 'Use the promotion forecast to size replenishment, protect both markets and request manager approval.',
+    plan: 'Use the promotion forecast to size replenishment and protect both markets.',
     product: { id: 2, sku: 'AUR-0002', name: 'Aurora Portable Fan', category: 'Home & Living', price_cents: 4500, cost_cents: 2200 },
-    markets: [{ country_id: 4, stock: 160, daily_demand: 80 }, { country_id: 3, stock: 120, daily_demand: 60 }],
+    markets: [
+      { country_id: 4, stock: 160, daily_demand: 80, recent_sales_per_day: 35 },
+      { country_id: 3, stock: 120, daily_demand: 60, recent_sales_per_day: 30 },
+    ],
     quotes: [
       { id: 5, supplier: simulationSuppliers.siam, lead_days: 2, total_cents: 1470000 },
       { id: 6, supplier: simulationSuppliers.nusantara, lead_days: 4, total_cents: 1260000 },
@@ -83,14 +89,14 @@ export const simulationScenarios = {
   'stock-discrepancy': {
     name: 'Warehouse Stock Discrepancy',
     title: 'Philippines warehouse stock discrepancy',
-    description: 'A warehouse count in the Philippines finds 24 work lights on hand when records show 120. Reorder the missing stock within the $5,000 limit without a separate approval.',
+    description: 'A warehouse count in the Philippines finds 24 work lights on hand when records show 120. Compare how each level handles a low-value replenishment.',
     source: 'Simulated warehouse cycle count alert',
     event_type: 'WarehouseStockDiscrepancyDetected',
     window_label: 'Replenishment window',
     days: 5,
     plan: 'Use the verified cycle count instead of the book balance to size a policy-eligible replenishment.',
     product: { id: 3, sku: 'AUR-0003', name: 'Aurora Rechargeable Work Light', category: 'Electronics', price_cents: 3500, cost_cents: 1800 },
-    markets: [{ country_id: 6, stock: 24, daily_demand: 24 }],
+    markets: [{ country_id: 6, stock: 24, daily_demand: 24, recent_sales_per_day: 22 }],
     quotes: [
       { id: 8, supplier: simulationSuppliers.manila, lead_days: 1, total_cents: 240000 },
       { id: 9, supplier: simulationSuppliers.straits, lead_days: 3, total_cents: 192000 },
@@ -110,11 +116,11 @@ export function replenishmentUnits(market: MarketStock, days: number): number {
   return Math.max(0, days * market.daily_demand - market.stock)
 }
 
-export function analyzeSimulationScenario(scenario: SimulationScenario): IncidentDetail['analysis'] {
+export function analyzeSimulationScenario(scenario: SimulationScenario, includeQuotes = true): IncidentDetail['analysis'] {
   const { id, name, sku, price_cents } = scenario.product
   const uncoveredUnits = (days: number) => scenario.markets.reduce((total, market) => total + replenishmentUnits(market, days), 0)
   const quantity = uncoveredUnits(scenario.days)
-  const options = scenario.quotes.map(({ id: quote_id, supplier, lead_days, total_cents }): SupplierOption => {
+  const options = includeQuotes ? scenario.quotes.map(({ id: quote_id, supplier, lead_days, total_cents }): SupplierOption => {
     const lost_revenue_cents = uncoveredUnits(Math.min(lead_days, scenario.days)) * price_cents
     return {
       quote_id, supplier_id: supplier.id, supplier: supplier.name,
@@ -122,17 +128,18 @@ export function analyzeSimulationScenario(scenario: SimulationScenario): Inciden
       reliability_bps: supplier.reliability_bps, eligible: !supplier.restricted,
       lost_revenue_cents, business_cost_cents: total_cents + lost_revenue_cents,
     }
-  })
+  }) : []
   const recommended = options.filter((option) => option.eligible)
     .sort((left, right) => left.business_cost_cents - right.business_cost_cents)[0]
   return {
     product: { id, name, sku },
-    markets: scenario.markets.map((market) => ({
-      ...market, ...simulationMarkets[market.country_id - 1],
-      coverage_days: (market.stock / market.daily_demand).toFixed(2),
+    markets: scenario.markets.map(({ country_id, stock, daily_demand }) => ({
+      country_id, stock, daily_demand, ...simulationMarkets[country_id - 1],
+      coverage_days: (stock / daily_demand).toFixed(2),
     })),
     options, recommended_quote_id: recommended?.quote_id ?? null,
     at_risk_cents: quantity * price_cents,
-    methodology: 'Simulated procurement cost + forecast lost revenue before delivery. Fixed scenario inputs; not actual enterprise evidence.',
+    methodology: includeQuotes ? 'Simulated procurement cost + forecast lost revenue before delivery. Fixed scenario inputs; not actual enterprise evidence.'
+      : 'Observed stock and forecast demand use fixed simulation inputs. Supplier quotes are not evaluated.',
   }
 }

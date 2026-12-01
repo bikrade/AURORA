@@ -1,5 +1,6 @@
-import type { AgentExecution, Approval, IncidentDetail, Overview, Page, Proposal } from './api'
+import type { AgentExecution, Approval, IncidentDetail, Overview, Page, Proposal, SupplierOption } from './api'
 import { money, number } from '../lib/format'
+import { autonomousPurchaseLimitCents, isSimulationAutonomyLevel, simulationAutonomyLabel, type SimulationAutonomyLevel } from './simulation-autonomy'
 import {
   analyzeSimulationScenario, defaultSimulationScenario, isSimulationScenarioId, replenishmentUnits,
   simulationMarkets, simulationScenarios, simulationSuppliers, type SimulationScenario, type SimulationScenarioId,
@@ -9,7 +10,6 @@ const STORAGE_KEY = 'aurora-simulation-v1'
 const VERSION = 1
 const STEP_MS = 850
 const BUDGET_CENTS = 20000000
-const AUTONOMOUS_LIMIT_CENTS = 500000
 const EXECUTIVE_LIMIT_CENTS = 2500000
 const categories = ['Electronics', 'Home & Living', 'Personal Care', 'Grocery', 'Lifestyle']
 const roles = [
@@ -18,6 +18,7 @@ const roles = [
   { id: 'procurement', name: 'Procurement' },
   { id: 'finance', name: 'Finance' },
 ]
+const terminalStates = ['FAILED', 'REJECTED', 'CANCELLED', 'RESOLVED', 'OBSERVED', 'RECOMMENDED', 'LIMIT_BLOCKED']
 
 interface SimulationState {
   version: 1
@@ -41,11 +42,12 @@ function load(): SimulationState {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return freshState()
   let value: unknown
-  try { value = JSON.parse(raw) } catch { throw new SimulationError('Saved simulation data is invalid. Reset the isolated simulation from the startup screen.') }
+  try { value = JSON.parse(raw) } catch { throw new SimulationError('Saved simulation data is invalid. Use Reset Demo to restore the starting data.') }
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== VERSION ||
       !('incidents' in value) || !Array.isArray(value.incidents) ||
       value.incidents.some((incident: unknown) => !incident || typeof incident !== 'object' ||
-        ('scenario_id' in incident && !isSimulationScenarioId(incident.scenario_id))) ||
+        ('scenario_id' in incident && !isSimulationScenarioId(incident.scenario_id)) ||
+        ('autonomy_level' in incident && !isSimulationAutonomyLevel(incident.autonomy_level))) ||
       !('approvals' in value) || !Array.isArray(value.approvals) ||
       !('executions' in value) || !Array.isArray(value.executions) ||
       !('runs' in value) || !Array.isArray(value.runs) ||
@@ -64,7 +66,11 @@ function save(state: SimulationState): void {
 }
 
 export function resetSimulation(): void {
-  localStorage.removeItem(STORAGE_KEY)
+  try { localStorage.removeItem(STORAGE_KEY) }
+  catch (error) {
+    if (!(error instanceof DOMException)) throw error
+    throw new SimulationError('Browser storage is unavailable. Enable storage and try resetting the demo again.')
+  }
 }
 
 function addLog(incident: IncidentDetail, actor: string, kind: string, message: string, date = new Date().toISOString()) {
@@ -75,13 +81,13 @@ function scenarioFor(incident: IncidentDetail): SimulationScenario {
   return simulationScenarios[incident.scenario_id ?? defaultSimulationScenario]
 }
 
-function newIncident(scenarioId: SimulationScenarioId): IncidentDetail {
+function newIncident(scenarioId: SimulationScenarioId, autonomyLevel: SimulationAutonomyLevel): IncidentDetail {
   const scenario = simulationScenarios[scenarioId]
   return {
-    id: crypto.randomUUID(), event_id: crypto.randomUUID(), scenario_id: scenarioId,
+    id: crypto.randomUUID(), event_id: crypto.randomUUID(), scenario_id: scenarioId, autonomy_level: autonomyLevel,
     title: scenario.title, product_id: scenario.product.id, disruption_days: scenario.days,
     status: 'DETECTED', created_at: new Date().toISOString(), summary: '',
-    analysis: analyzeSimulationScenario(scenario),
+    analysis: analyzeSimulationScenario(scenario, autonomyLevel !== 'L1'),
     proposal: null, order: null, workflow: { state: 'DETECTED', version: 0, error: '' }, timeline: [],
   }
 }
@@ -91,50 +97,114 @@ function transition(incident: IncidentDetail, state: string): void {
   if (incident.workflow) { incident.workflow.state = state; incident.workflow.version++ }
 }
 
-function requiredApproval(totalCents: number): 'Executive Approver' | 'Manager Approver' | null {
+function requiredApproval(incident: IncidentDetail, totalCents: number): 'Executive Approver' | 'Manager Approver' | null {
   if (totalCents > EXECUTIVE_LIMIT_CENTS) return 'Executive Approver'
-  return totalCents > AUTONOMOUS_LIMIT_CENTS ? 'Manager Approver' : null
+  return totalCents > autonomousPurchaseLimitCents || incident.autonomy_level === 'L3' ? 'Manager Approver' : null
 }
 
-function createProposal(state: SimulationState, incident: IncidentDetail, quoteId: number, origin: string): Proposal {
-  if (['FAILED', 'REJECTED', 'CANCELLED', 'RESOLVED'].includes(incident.status)) throw new SimulationError('This simulated workflow is terminal. Start a new scenario.')
+function createProposal(state: SimulationState, incident: IncidentDetail, quote: SupplierOption, origin: 'simulation' | 'human'): Proposal {
   if (incident.proposal) throw new SimulationError('This incident already has a proposal.')
-  const quote = incident.analysis.options.find((item) => item.quote_id === quoteId)
-  if (!quote) throw new SimulationError('Quotation not found.')
-  const requiredRole = requiredApproval(quote.total_cents)
-  const denied = !quote.eligible || quote.total_cents > BUDGET_CENTS - state.budget_reserved_cents
+  const requiredRole = requiredApproval(incident, quote.total_cents)
+  const availableBudget = BUDGET_CENTS - state.budget_reserved_cents
+  const denial = !quote.eligible ? 'This supplier is not eligible.'
+    : quote.total_cents > availableBudget ? `${money(quote.total_cents)} exceeds the remaining ${money(availableBudget)} budget.` : null
   const proposal: Proposal = {
     id: crypto.randomUUID(), incident_id: incident.id, quote_id: quote.quote_id,
     supplier_id: quote.supplier_id, product_id: incident.product_id, quantity: quote.quantity,
     total_cents: quote.total_cents, digest: crypto.randomUUID().replaceAll('-', '').repeat(2),
-    status: denied ? 'DENIED' : requiredRole ? 'AWAITING_APPROVAL' : 'APPROVED', origin,
+    status: denial ? 'DENIED' : requiredRole ? 'AWAITING_APPROVAL' : 'APPROVED', origin,
   }
   incident.proposal = proposal
-  transition(incident, denied ? 'REJECTED' : proposal.status)
+  transition(incident, denial ? 'REJECTED' : proposal.status)
   addLog(incident, origin === 'simulation' ? 'Simulated Chief Operating Agent' : 'Demo operator', origin === 'simulation' ? 'agent' : 'human', `SIMULATED: proposed ${quote.quantity} units from ${quote.supplier} for USD ${quote.total_cents / 100}.`)
-  const policy = requiredRole === 'Executive Approver' ? 'EXECUTIVE_25000' : 'MANAGER_5000'
-  addLog(incident, 'Simulated policy engine', 'policy', denied ? 'DENIED: supplier eligibility or available budget failed.'
+  const policy = requiredRole === 'Executive Approver' ? 'EXECUTIVE_25000'
+    : quote.total_cents > autonomousPurchaseLimitCents ? 'MANAGER_5000' : 'L3_REQUIRED_REVIEW'
+  addLog(incident, 'Simulated policy engine', 'policy', denial ? `DENIED: ${denial} No order was placed.`
     : requiredRole ? `APPROVAL_REQUIRED: ${policy}. Single-use approval, exact scenario parameters.`
-      : `ALLOWED: within the ${money(AUTONOMOUS_LIMIT_CENTS)} autonomous purchase limit. No human approval required.`)
-  if (!denied && requiredRole) {
+      : `ALLOWED: within the ${money(autonomousPurchaseLimitCents)} autonomous purchase limit and available budget. No human approval required.`)
+  if (!denial && requiredRole) {
     state.approvals.unshift({
       id: crypto.randomUUID(), proposal_id: proposal.id, digest: proposal.digest,
       required_role: requiredRole,
       status: 'PENDING', expires_at: new Date(Date.now() + 30 * 60000).toISOString(),
       decided_by: null, proposal, supplier: quote.supplier, incident_title: incident.title,
+      autonomy_level: incident.autonomy_level, policy_code: policy,
     })
   }
   return proposal
 }
 
+function executeProposal(state: SimulationState, incident: IncidentDetail) {
+  const { proposal, order, autonomy_level: level } = incident
+  if (!proposal || level === 'L1' || level === 'L2') throw new SimulationError('No executable proposal for this run.')
+  if (order) return order
+  const requiredRole = requiredApproval(incident, proposal.total_cents)
+  if (level === 'L4' && requiredRole) throw new SimulationError('This purchase exceeds the autonomous limit.')
+  const approval = state.approvals.find((item) => item.proposal_id === proposal.id)
+  if (proposal.status !== 'APPROVED' || (requiredRole && (!approval || approval.status !== 'APPROVED' ||
+    approval.required_role !== requiredRole || approval.digest !== proposal.digest || Date.parse(approval.expires_at) <= Date.now()))) {
+    throw new SimulationError('A current approval is required.')
+  }
+  const quote = incident.analysis.options.find((item) => item.quote_id === proposal.quote_id)
+  if (!quote || quote.supplier_id !== proposal.supplier_id || quote.total_cents !== proposal.total_cents ||
+    quote.quantity !== proposal.quantity || incident.product_id !== proposal.product_id) {
+    throw new SimulationError('The simulated purchase parameters no longer match the quote.')
+  }
+  if (!quote.eligible || state.budget_reserved_cents + proposal.total_cents > BUDGET_CENTS) {
+    throw new SimulationError('Supplier or budget policy denied execution.')
+  }
+  incident.order = { id: `SIM-PO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, status: 'ORDERED', total_cents: proposal.total_cents }
+  state.budget_reserved_cents += proposal.total_cents
+  proposal.status = 'EXECUTED'
+  if (approval) approval.proposal = proposal
+  transition(incident, 'MONITORING')
+  const reason = level === 'L3' ? ' after human approval' : level === 'L4' ? ' automatically within policy' : ''
+  addLog(incident, 'Simulated transaction gateway', 'system', `SIMULATED: ${incident.order.id} created${reason}; budget reserved. Inventory unchanged until goods receipt.`)
+  return incident.order
+}
+
+function finishRun(state: SimulationState, incident: IncidentDetail): void {
+  const level = incident.autonomy_level
+  if (level === 'L1') {
+    transition(incident, 'OBSERVED')
+    addLog(incident, 'Simulated Chief Operating Agent', 'agent', 'SIMULATED: Observation complete. No recommendation, approval or purchase was created.')
+    return
+  }
+  const quote = incident.analysis.options.find((item) => item.quote_id === incident.analysis.recommended_quote_id)
+  if (!quote) {
+    transition(incident, 'REJECTED')
+    addLog(incident, 'Simulated policy engine', 'policy', 'DENIED: No eligible supplier quotes.')
+    return
+  }
+  if (level === 'L2') {
+    transition(incident, 'RECOMMENDED')
+    addLog(incident, 'Simulated Chief Operating Agent', 'agent', `SIMULATED: Recommend ${number(quote.quantity)} units from ${quote.supplier} for ${money(quote.total_cents)}. Advice only; no approval requested and no order placed.`)
+    return
+  }
+  if (level === 'L4' && requiredApproval(incident, quote.total_cents)) {
+    transition(incident, 'LIMIT_BLOCKED')
+    addLog(incident, 'Simulated policy engine', 'policy', `BLOCKED: ${money(quote.total_cents)} exceeds the ${money(autonomousPurchaseLimitCents)} autonomous limit. No approval was requested and no order was placed. Run in L3 to request human approval.`)
+    return
+  }
+  const proposal = createProposal(state, incident, quote, 'simulation')
+  if (level === 'L4' && proposal.status === 'APPROVED') executeProposal(state, incident)
+}
+
 function roleFindings(incident: IncidentDetail, scenario: SimulationScenario) {
   const { markets, options, recommended_quote_id: recommendedId } = incident.analysis
+  const stock = markets.map((market) => `${market.country}: ${number(market.stock)} units, ${market.daily_demand}/day forecast, ${market.coverage_days} days of cover`).join('; ')
+  if (incident.autonomy_level === 'L1') return [
+    'Observation plan: read stock and recent sales without proposing any action.',
+    `Inventory and demand stubs: ${stock}.`,
+    `Signal monitor: ${scenario.source}. No supplier quotes were requested or compared.`,
+    `Recent sales monitor (simulated daily average): ${scenario.markets.map((market) => `${simulationMarkets[market.country_id - 1].country}: ${market.recent_sales_per_day} units/day`).join('; ')}.`,
+  ]
   const recommended = options.find((option) => option.quote_id === recommendedId)
   const eligible = options.filter((option) => option.eligible)
   const quantity = markets.reduce((total, market) => total + replenishmentUnits(market, incident.disruption_days), 0)
   return [
     `Response plan: ${scenario.plan}`,
-    `Inventory and demand stubs: ${markets.map((market) => `${market.country}: ${number(market.stock)} units, ${market.daily_demand}/day forecast, ${market.coverage_days} days of cover`).join('; ')}. ${number(quantity)} units of replenishment planned.`,
+    `Inventory and demand stubs: ${stock}. ${number(quantity)} units of replenishment estimated.`,
     `Supplier quote stubs: ${options.map((option) => `${option.supplier}: ${money(option.total_cents)} / ${option.lead_days}d${option.eligible ? '' : ' (restricted)'}`).join('; ')}.`,
     recommended
       ? `Finance stub: combined procurement cost and forecast lost revenue: ${eligible.map((option) => `${option.supplier} ${money(option.business_cost_cents)}`).join('; ')}. ${recommended.supplier} is the lowest-cost eligible option.`
@@ -145,11 +215,12 @@ function roleFindings(incident: IncidentDetail, scenario: SimulationScenario) {
 function advance(state: SimulationState): void {
   for (const run of state.runs) {
     const incident = state.incidents.find((item) => item.id === run.incident_id)
-    if (!incident || ['FAILED', 'CANCELLED', 'REJECTED'].includes(incident.status)) continue
+    if (!incident || terminalStates.includes(incident.status)) continue
     const due = Math.min(roles.length + 1, Math.floor((Date.now() - run.started_at) / STEP_MS))
     if (run.completed_steps >= due) continue
     const scenario = scenarioFor(incident)
     const findings = roleFindings(incident, scenario)
+    const observe = incident.autonomy_level === 'L1'
     while (run.completed_steps < due) {
       const step = run.completed_steps++
       const time = new Date(run.started_at + (step + 1) * STEP_MS).toISOString()
@@ -161,24 +232,20 @@ function advance(state: SimulationState): void {
       }
       const role = roles[step]
       if (role) {
-        transition(incident, step < 2 ? 'ASSESSING' : 'PLANNING')
+        transition(incident, observe || step < 2 ? 'ASSESSING' : 'PLANNING')
         addLog(incident, `Simulated ${role.name} Agent`, 'agent', `SIMULATED: ${findings[step]}`, time)
         state.executions.unshift({
           id: crypto.randomUUID(), incident_id: incident.id, agent_id: role.id, status: 'COMPLETED',
           model: 'simulation-stub (no model call)', created_at: time,
           result: {
             findings: [findings[step]],
-            evidence: [`SIM-INVENTORY-${incident.product_id}`, ...scenario.quotes.map((quote) => `SIM-QUOTE-${quote.id}`)],
+            evidence: observe
+              ? [`SIM-INVENTORY-${incident.product_id}`, `SIM-SALES-${incident.product_id}`]
+              : [`SIM-INVENTORY-${incident.product_id}`, ...scenario.quotes.map((quote) => `SIM-QUOTE-${quote.id}`)],
             source: 'browser simulation',
           },
         })
-      } else if (!incident.proposal) {
-        const quoteId = incident.analysis.recommended_quote_id
-        if (quoteId === null) {
-          transition(incident, 'REJECTED')
-          addLog(incident, 'Simulated policy engine', 'policy', 'DENIED: No eligible supplier quotes.')
-        } else createProposal(state, incident, quoteId, 'simulation')
-      }
+      } else if (!incident.proposal) finishRun(state, incident)
     }
   }
 }
@@ -257,7 +324,7 @@ function overview(state: SimulationState): Overview {
   return {
     revenue_cents: revenue, gross_profit_cents: revenue * 0.34, gross_margin_bps: 3400,
     estimated_protected_cents: protectedRevenue,
-    active_incidents: state.incidents.filter((item) => !['RESOLVED', 'REJECTED', 'CANCELLED'].includes(item.status)).length,
+    active_incidents: state.incidents.filter((item) => !['RESOLVED', 'REJECTED', 'CANCELLED', 'OBSERVED', 'RECOMMENDED'].includes(item.status)).length,
     pending_approvals: state.approvals.filter((item) => item.status === 'PENDING' && Date.parse(item.expires_at) > Date.now()).length,
     completed_actions: executed.length, period: 'Simulated 180-day history', refreshed_at: new Date().toISOString(),
     markets, trend: [6, 7, 8, 9, 10, 11].map((month, index) => ({ year: 2026, month, revenue_cents: Math.round(revenue * [0.14, 0.15, 0.17, 0.16, 0.18, 0.2][index]) })),
@@ -281,14 +348,22 @@ export async function simulationRequest(path: string, body?: unknown): Promise<u
   else if (parts[0] === 'enterprise') response = enterprise(state, parts[1], url.searchParams)
   else if (path === '/simulation/failure') { state.controls.tool_failure = Boolean(input.enabled); response = { enabled: state.controls.tool_failure } }
   else if (parts[0] === 'scenarios' && parts.length === 2 && isSimulationScenarioId(parts[1])) {
-    const incident = newIncident(parts[1])
+    if (!isSimulationAutonomyLevel(input.autonomy_level)) throw new SimulationError('Select a valid autonomy level before running a scenario.')
+    const incident = newIncident(parts[1], input.autonomy_level)
     const scenario = simulationScenarios[parts[1]]
-    addLog(incident, 'Simulated event adapter', 'system', `SIMULATED: ${scenario.event_type}. ${scenario.description} Four-role rehearsal started; no model, Azure or backend calls.`)
+    addLog(incident, 'Simulated event adapter', 'system', `SIMULATED: ${scenario.event_type}. ${scenario.description} Running in ${simulationAutonomyLabel(input.autonomy_level)}. No model, Azure or backend calls.`)
     state.incidents.unshift(incident)
     state.runs.push({ incident_id: incident.id, started_at: Date.now(), completed_steps: 0, tool_failure: state.controls.tool_failure })
     response = incident
   } else if (parts[0] === 'incidents' && parts.length === 2) response = incidentById(state, parts[1])
-  else if (parts[0] === 'incidents' && parts[2] === 'proposals') response = createProposal(state, incidentById(state, parts[1]), Number(input.quote_id), 'human')
+  else if (parts[0] === 'incidents' && parts[2] === 'proposals') {
+    const incident = incidentById(state, parts[1])
+    if (terminalStates.includes(incident.status)) throw new SimulationError('This simulated workflow is terminal. Start a new scenario.')
+    if (incident.autonomy_level) throw new SimulationError('Only the selected autonomy workflow can create a purchase proposal.')
+    const quote = incident.analysis.options.find((item) => item.quote_id === Number(input.quote_id))
+    if (!quote) throw new SimulationError('Quotation not found.')
+    response = createProposal(state, incident, quote, 'human')
+  }
   else if (parts[0] === 'approvals' && parts[2] === 'decision') {
     const approval = state.approvals.find((item) => item.id === parts[1])
     if (!approval || approval.status !== 'PENDING' || Date.parse(approval.expires_at) <= Date.now()) throw new SimulationError('Approval is expired or already decided.')
@@ -301,27 +376,12 @@ export async function simulationRequest(path: string, body?: unknown): Promise<u
     incident.proposal.status = approval.status
     transition(incident, approval.status)
     addLog(incident, approval.decided_by, 'human', `SIMULATED: ${approval.status} purchase proposal. Scenario parameters recorded.`)
+    if (approval.status === 'APPROVED' && incident.autonomy_level === 'L3') executeProposal(state, incident)
     response = approval
   } else if (parts[0] === 'proposals' && parts[2] === 'execute') {
     const incident = state.incidents.find((item) => item.proposal?.id === parts[1])
-    if (!incident?.proposal) throw new SimulationError('Proposal not found.')
-    if (!incident.order) {
-      const proposal = incident.proposal
-      const requiredRole = requiredApproval(proposal.total_cents)
-      const approval = state.approvals.find((item) => item.proposal_id === proposal.id)
-      const quote = incident.analysis.options.find((item) => item.quote_id === proposal.quote_id)
-      if (proposal.status !== 'APPROVED' || (requiredRole && (!approval || approval.status !== 'APPROVED' ||
-        approval.required_role !== requiredRole || approval.digest !== proposal.digest || Date.parse(approval.expires_at) <= Date.now()))) {
-        throw new SimulationError('A current approval is required.')
-      }
-      if (!quote?.eligible || state.budget_reserved_cents + proposal.total_cents > BUDGET_CENTS) throw new SimulationError('Supplier or budget policy denied execution.')
-      incident.order = { id: `SIM-PO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, status: 'ORDERED', total_cents: proposal.total_cents }
-      state.budget_reserved_cents += proposal.total_cents
-      proposal.status = 'EXECUTED'
-      transition(incident, 'MONITORING')
-      addLog(incident, 'Simulated transaction gateway', 'system', `SIMULATED: ${incident.order.id} created; budget reserved. Inventory unchanged until goods receipt.`)
-    }
-    response = incident.order
+    if (!incident) throw new SimulationError('Proposal not found.')
+    response = executeProposal(state, incident)
   } else if (parts[0] === 'incidents' && parts[2] === 'goods-received') {
     const incident = incidentById(state, parts[1])
     if (!incident.order || !incident.proposal) throw new SimulationError('Execute a purchase before recording delivery.')

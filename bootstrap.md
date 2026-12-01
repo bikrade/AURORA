@@ -19,6 +19,16 @@ approval, purchase, receipt, recovery and controlled failure; persist isolated
 browser state and provide a confirmed reset. Scripted activity is never claimed
 as actual inference or production transaction assurance.
 
+Every Simulation scenario takes an explicit per-run autonomy level: L1 Observe
+(inventory/sales only), L2 Recommend (advice, no executable proposal), L3 Act
+with approval (always pause for a human decision), or L4 Act autonomously within
+limits (eligible purchase at or below $5,000 and within budget). L3 places the
+order after approval and revalidation; L4 places it only when policy allows.
+Out-of-limit L4 purchases stop instead of silently changing level. Goods receipt
+remains separate from purchase. Reset restores original simulation data, clears
+browser-only activity and defaults the next run to L3. Connected behavior is
+unchanged.
+
 Connected mode never substitutes stubs silently. Report unavailable services and
 offer an explicit switch to simulation. Clear source-specific caches and never
 copy/replay an uncertain connected transaction into the simulated enterprise.

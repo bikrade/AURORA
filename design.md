@@ -68,7 +68,9 @@ or replay. See [ADR-009](docs/decisions/ADR-009-dual-mode-demo.md).
 
 ## Page contracts
 
-Overview: explain the journey from alert to recovery before presenting numbers.
+Overview: in Simulation, show four selectable autonomy levels with plain-language
+boundaries and examples before presenting numbers. Carry the selection into
+Scenario Simulator and display the stored level on each resulting run.
 Put unresolved incidents, pending purchase approvals and estimated sales protected
 first; explain why the estimate is zero before execution, and link to decisions
 that need review. Show role responsibilities and recent incidents. Group total
@@ -104,11 +106,14 @@ separate; unavailable evaluations show an honest empty state.
 
 Simulator: show a grid of runnable Simulation cases (supplier disruption,
 promotion demand surge and warehouse stock discrepancy), and retain the single
-supplier-disruption rehearsal in Connected Data. Each case shows its affected
-markets and business decision. Use asynchronous status, receipt control only
-when an order is monitoring, and isolated reset with confirmation. Simulation
-uses short scripted steps and labels them as stubs rather than actual inference.
-Connected rehearsal is human/deterministic, with no artificial reasoning delay.
+supplier-disruption rehearsal in Connected Data. Use the same autonomy selector
+as the overview; every simulated case can run at every level. Make the outcome
+visibly distinct: observations only, advisory recommendation, waiting for human
+approval, or automatic purchase within limits. Make over-limit stops explicit.
+Show receipt controls only after an order is placed. Keep a confirmed **Reset
+Demo** action on the mode picker and every Simulation page. Simulation uses short,
+labeled script steps. Connected rehearsal is human/deterministic, with no
+artificial reasoning delay.
 
 Presentation mode: collapsible navigation, larger readable content, reduced
 technical clutter, visible policy/approval/execution stages and easy exit.

@@ -12,7 +12,10 @@ import { ArchitecturePage, ObservabilityPage, SimulatorPage, WorkforcePage } fro
 import { Badge, Button, Card, EmptyState } from './components/ui'
 import { DataModeContext, useDataMode } from './hooks/useDataMode'
 import { ModePicker, ConnectionFailover } from './components/ModePicker'
+import { DemoResetFeedback, ResetDemoButton } from './components/SimulationControls'
 import { setDataMode, type DataMode } from './services/data-source'
+import { resetSimulation, SimulationError } from './services/simulation'
+import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './services/simulation-autonomy'
 import './index.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } })
@@ -52,7 +55,11 @@ function Shell() {
           <div className="user-avatar" title={simulated ? 'Simulated demo operator' : 'Local developer · Administrator'}>{simulated ? 'DE' : 'LD'}</div>
         </div>
       </header>
-      <main id="main-content"><div className={`source-ribbon ${simulated ? 'source-simulation' : ''}`} role="status"><span>{simulated ? 'SIMULATION' : 'CONNECTED DATA'}</span><p>{simulated ? 'All business data, agent activity and outcomes are simulated. No Azure or backend calls.' : `${health.data?.data ?? 'Backend'} data · ${health.data?.environment ?? 'Checking environment'} · AI availability is separate from API connectivity.`}</p><Button variant="ghost" onClick={() => choose(null)}>Change Source</Button></div><ConnectionFailover /><Routes>
+      <main id="main-content"><div className={`source-ribbon ${simulated ? 'source-simulation' : ''}`}>
+        <span>{simulated ? 'SIMULATION' : 'CONNECTED DATA'}</span>
+        <p role="status">{simulated ? 'All business data, agent activity and outcomes are simulated. No Azure or backend calls.' : `${health.data?.data ?? 'Backend'} data · ${health.data?.environment ?? 'Checking environment'} · AI availability is separate from API connectivity.`}</p>
+        <div className="source-actions">{simulated && <ResetDemoButton />}<Button variant="ghost" onClick={() => choose(null)}>Change Source</Button></div>
+      </div><DemoResetFeedback /><ConnectionFailover /><Routes>
         <Route path="/" element={<OverviewPage />} /><Route path="/agents" element={<WorkforcePage />} />
         <Route path="/incidents" element={<IncidentsPage />} /><Route path="/incidents/:id" element={<IncidentPage />} />
         <Route path="/approvals" element={<ApprovalsPage />} /><Route path="/enterprise" element={<EnterprisePage />} />
@@ -67,17 +74,38 @@ function Shell() {
 export default function App() {
   const [mode, setMode] = useState<DataMode | null>(null)
   const [connectionError, setConnectionError] = useState<string | null>(null)
+  const [simulationLevel, setSimulationLevel] = useState<SimulationAutonomyLevel>(defaultSimulationAutonomyLevel)
+  const [demoEpoch, setDemoEpoch] = useState(0)
+  const [demoResetFeedback, setDemoResetFeedback] = useState<{ success: boolean; message: string } | null>(null)
   const choose = (next: DataMode | null) => {
     client.clear()
     if (mode !== null && next !== mode) window.history.replaceState(null, '', '/')
     if (next) setDataMode(next)
     setConnectionError(null)
+    setDemoResetFeedback(null)
+    setSimulationLevel(defaultSimulationAutonomyLevel)
     setMode(next)
+  }
+  const resetDemo = () => {
+    try { resetSimulation() }
+    catch (error) {
+      if (!(error instanceof SimulationError)) throw error
+      setDemoResetFeedback({ success: false, message: error.message })
+      return
+    }
+    client.clear()
+    window.history.replaceState(null, '', '/')
+    setSimulationLevel(defaultSimulationAutonomyLevel)
+    setDemoEpoch((epoch) => epoch + 1)
+    setDemoResetFeedback({ success: true, message: 'Demo reset. Original sample data restored. Connected data was not touched.' })
   }
   useEffect(() => {
     const listener = (event: Event) => { if (event instanceof CustomEvent && typeof event.detail === 'string') setConnectionError(event.detail) }
     window.addEventListener('aurora:connection-failed', listener)
     return () => window.removeEventListener('aurora:connection-failed', listener)
   }, [])
-  return <QueryClientProvider client={client}><DataModeContext.Provider value={{ mode, choose, connectionError, clearConnectionError: () => setConnectionError(null) }}><MotionConfig reducedMotion="user">{mode ? <BrowserRouter key={mode}><Shell /></BrowserRouter> : <ModePicker />}</MotionConfig></DataModeContext.Provider></QueryClientProvider>
+  return <QueryClientProvider client={client}><DataModeContext.Provider value={{
+    mode, choose, connectionError, clearConnectionError: () => setConnectionError(null),
+    simulationLevel, setSimulationLevel, resetDemo, demoResetFeedback,
+  }}><MotionConfig reducedMotion="user">{mode ? <BrowserRouter key={`${mode}-${demoEpoch}`}><Shell /></BrowserRouter> : <ModePicker />}</MotionConfig></DataModeContext.Provider></QueryClientProvider>
 }

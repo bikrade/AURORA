@@ -135,13 +135,17 @@ main { padding: 28px; max-width: 1800px; margin: 0 auto; }
 .badge-primary { color: var(--primary-light); }
 .context-line { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 10px; color: var(--secondary); margin: -4px 0 22px; }
 .refresh-stamp { margin-left: auto; }
-.overview-guide { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; }
-.overview-guide h2 { font-size: 17px; }
-.overview-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 16px; list-style: none; margin: 14px 0 0; padding: 0; }
-.overview-steps li { display: flex; align-items: flex-start; gap: 10px; }
-.overview-step-number { display: grid; place-items: center; flex-shrink: 0; width: 23px; height: 23px; color: var(--primary-light); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border-radius: 6px; font-size: 11px; font-weight: 650; }
-.overview-steps h3 { margin: 2px 0 5px; font-size: 13px; }
-.overview-steps p, .overview-section-heading p { color: var(--secondary); font-size: 12px; line-height: 1.55; }
+.autonomy-selector { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; }
+.autonomy-selector h2 { font-size: 17px; margin-bottom: 4px; }
+.autonomy-selector p, .overview-section-heading p { color: var(--secondary); font-size: 12px; line-height: 1.55; }
+.autonomy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); gap: 12px; margin: 14px 0 0; padding: 0; min-width: 0; border: 0; }
+.autonomy-option { display: flex; flex-direction: column; gap: 8px; padding: 13px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.autonomy-option:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.autonomy-option:has(input:focus-visible) { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+.autonomy-option-heading { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.autonomy-option-heading input { accent-color: var(--primary); flex-shrink: 0; width: 15px; height: 15px; margin-top: 2px; }
+.autonomy-option-detail { color: var(--secondary); font-size: 12px; line-height: 1.5; }
+.autonomy-option-detail > span { display: block; margin-top: 6px; }
 .overview-section { margin-top: 24px; }
 .overview-section-heading { margin-bottom: 14px; }
 .overview-section-heading h2 { font-size: 19px; margin-bottom: 4px; }
@@ -162,7 +166,7 @@ main { padding: 28px; max-width: 1800px; margin: 0 auto; }
 .monthly-sales-details summary { color: var(--primary-light); cursor: pointer; font-size: 12px; padding: 8px 0; }
 .monthly-sales-details table { margin-top: 5px; }
 @media (max-width: 550px) {
-  .overview-guide { padding: 16px; }
+  .autonomy-selector { padding: 16px; }
   .overview-section .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px; min-width: 0; }
@@ -267,7 +271,9 @@ select { background: var(--surface); color: var(--text); border: 1px solid var(-
 .scenario-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 20px; }
 .scenario-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .scenario-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
-.scenario-card h2 { font-size: 18px; }
+.scenario-selection { margin-top: 24px; }
+.scenario-selection strong { color: var(--text); }
+.scenario-card h3 { font-size: 18px; }
 .scenario-card p { margin: 0 0 8px; }
 .scenario-card .button { margin-top: auto; }
 .scenario-hero { display: grid; grid-template-columns: 1.4fr 1fr; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 48px; gap: 40px; }
@@ -291,6 +297,8 @@ select { background: var(--surface); color: var(--text); border: 1px solid var(-
 .source-ribbon > span { font-size: 10px; font-weight: 650; letter-spacing: 1px; color: var(--primary-light); white-space: nowrap; }
 .source-ribbon p { color: var(--secondary); font-size: 11px; flex: 1; }
 .source-ribbon .button { font-size: 10px; }
+.source-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.demo-reset-success { margin-bottom: 16px; }
 .source-simulation { border-color: color-mix(in srgb, var(--warning) 25%, var(--border)); }
 .source-simulation > span { color: var(--warning); }
 .failover-banner { display: flex; align-items: center; gap: 14px; border: 1px solid var(--warning); background: var(--surface); padding: 20px; border-radius: 9px; margin-bottom: 24px; }

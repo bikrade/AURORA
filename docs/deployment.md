@@ -43,28 +43,38 @@ the Node/npm on the VS Code terminal PATH; select Node 24 first if necessary.
 
 ### Presenter journey and failover
 
-1. Launch Simulation -> Choose a Scenario -> Run Simulation on a scenario card.
-2. Observe the four scripted roles, market exposure and supplier trade-offs.
-3. If prompted, Review Approval -> Approve -> confirm -> View Incident & Evidence.
-4. Execute Purchase -> confirm -> Simulate Goods Received -> confirm.
-5. Inspect recovery, inventory and the recorded simulated purchase.
+1. Launch Simulation and select L1, L2, L3 or L4 on Executive Overview.
+2. Choose a Scenario and select Run Simulation on any scenario card.
+   The selector on this page can change the next run's level before you start.
+3. Use the incident's level label, evidence and status to explain where the
+   agents stopped or acted. L1 stops with stock/sales readings; L2 stops with
+   supplier advice. Neither creates approval or order records.
+4. For L3, Review Approval -> Approve -> Confirm Action -> View Incident &
+   Evidence. The simulated agent places the order after policy revalidation.
+   L4 does not ask for approval; it places an order only within the $5,000 cap
+   and available budget, or shows why the proposed purchase cannot proceed.
+5. If an order was placed, Simulate Goods Received -> Confirm Action to check
+   recovery. Inventory does not change just because an order was placed.
 
-Choose supplier disruption for executive approval, promotion demand surge for
-manager approval or warehouse stock discrepancy to show a purchase within the
-autonomous policy limit. That last path needs no separate approval; the presenter
-still triggers the simulated purchase and receipt. Connected mode provides
-only the supplier-disruption rehearsal.
+Try Supplier Disruption at L3 for a $42,000 executive approval or Promotion
+Demand Surge at L3 for a $14,700 manager approval. Warehouse Stock Discrepancy
+at L4 shows the $2,400 automatic purchase. Use Warehouse Stock Discrepancy
+at all four levels to compare what each does with the same starting facts.
+Connected mode still provides just the human-led supplier-disruption rehearsal.
 
-Use Executive Overview to explain the four steps and review live demo progress.
+Use Executive Overview to explain the autonomy levels and review demo progress.
 **Estimated sales protected** compares the expected sales loss after a purchase
 with taking no action. It changes only after execution, not on proposal or
 approval. The **Business baseline** is separate and does not change with a
 scenario purchase or receipt.
 
 The source ribbon remains visible. Refresh asks for the source again while
-retaining simulation records for that browser origin. Reset deletes only the
-`aurora-simulation-v1` key, never connected data. The simulator can inject a
-visible tool failure; disable it or reset before running a new scenario.
+retaining simulation records for that browser origin. **Reset Demo** is on
+the Simulation bar and the launch screen. Confirm to clear the
+`aurora-simulation-v1` key, restore the original inventory and budget, remove
+saved runs, approvals, orders and evidence, and turn off failure injection.
+An active Simulation returns to Executive Overview with L3 selected. Reset never
+changes connected data. The simulator can still inject a visible tool failure.
 Do not use separate tabs as a test of production concurrency.
 
 Choose Connected Data to use the API instead. Network errors/timeouts, HTTP 5xx,

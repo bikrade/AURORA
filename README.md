@@ -19,20 +19,31 @@ Open **http://127.0.0.1:5173** and select **Launch Simulation**.
 In VS Code, install frontend dependencies once, select **AURORA: Browser demo
 (no backend required)** in Run and Debug, then press **F5**.
 
-Open **Scenario Simulator** and choose one of three browser-only scenarios:
+Choose an autonomy level on **Executive Overview** or in **Scenario Simulator**.
+The selection applies to your next run, not to runs already started.
 
-| Scenario | Decision |
+| Level | What you will see |
 |---|---|
-| Supplier Disruption | Replace interrupted air purifier supply for Singapore and Malaysia. The $42,000 purchase requires executive approval. |
-| Promotion Demand Surge | Replenish fans ahead of stockouts in Thailand and Indonesia. The $14,700 purchase requires manager approval. |
-| Warehouse Stock Discrepancy | Replenish a verified work-light shortfall in the Philippines. The $2,400 purchase is within policy and needs no separate approval. |
+| L1 — Observe | Agents read inventory and recent sales. No recommendation or purchase. |
+| L2 — Recommend | Agents name an alternative supplier. No approval request or purchase. |
+| L3 — Act with approval | The run pauses for a human decision, even for a low-value order. Approval places the simulated order if policy still allows it. |
+| L4 — Act autonomously within limits | The order is placed automatically only up to $5,000 and within the available budget. Above-limit orders stop without being placed. |
 
-Each case includes four scripted roles, supplier and financial comparisons, a
-simulated purchase, goods receipt and recovery. Progress survives reloads.
-Inject tool failures or reset saved simulation from the interface. All data
-and activity are visibly labeled; no actual money moves.
+Use the **same scenario at any level** to compare outcomes:
 
-Executive Overview explains the steps, links to pending decisions, and separates
+| Scenario | Example purchase the agents can evaluate |
+|---|---|
+| Supplier Disruption | $42,000 for air purifier supply in Singapore and Malaysia. Try L3 for executive approval. |
+| Promotion Demand Surge | $14,700 for fans in Thailand and Indonesia. Try L3 for manager approval. |
+| Warehouse Stock Discrepancy | $2,400 for a verified work-light shortfall in the Philippines. Try L4 to show automatic ordering. |
+
+If an order is placed, select **Simulate Goods Received** to see stock recover.
+Progress and each run's level survive reloads. **Reset Demo** in the Simulation
+bar (or on the launch screen) restores starting inventory and budgets and
+clears saved runs, approvals, purchases and failure settings after confirmation.
+It never changes connected data. All activity is simulated; no actual money moves.
+
+Executive Overview offers the levels, links to pending decisions, and separates
 estimated scenario impact from the sales and gross margin used as background.
 
 **Connected Data** uses the configured API and its records, not browser stubs.
@@ -47,7 +58,7 @@ and production authentication are not implemented yet.
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified:** 22 backend tests, 10 frontend unit tests and 17 browser tests;
+**Verified:** 22 backend tests, 15 frontend unit tests and 18 browser tests;
 production build, lint and type checks pass. No Azure deployment or remote CI
 execution is claimed. Container runtime verification is blocked by the local
 Docker daemon. See [progress](docs/progress.md) and the

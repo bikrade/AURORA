@@ -13,10 +13,10 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 }
 
 export function Status({ value }: { value: string }) {
-  const tone = ['RESOLVED', 'APPROVED', 'EXECUTED', 'COMPLETED'].includes(value) ? 'success'
+  const tone = ['RESOLVED', 'APPROVED', 'EXECUTED', 'COMPLETED', 'OBSERVED', 'RECOMMENDED'].includes(value) ? 'success'
     : ['FAILED', 'DENIED', 'REJECTED'].includes(value) ? 'error'
-    : ['AWAITING_APPROVAL', 'PENDING'].includes(value) ? 'warning' : 'primary'
-  return <Badge tone={tone}>{label(value)}</Badge>
+    : ['AWAITING_APPROVAL', 'PENDING', 'LIMIT_BLOCKED'].includes(value) ? 'warning' : 'primary'
+  return <Badge tone={tone}>{value === 'LIMIT_BLOCKED' ? 'Above autonomous limit' : label(value)}</Badge>
 }
 
 export function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {

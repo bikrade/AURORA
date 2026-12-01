@@ -7,6 +7,7 @@ import { Badge, Button, Card, Confirm, EmptyState, ErrorState, Loading, PageHead
 import { useOperation } from '../hooks/useOperation'
 import { useDataMode } from '../hooks/useDataMode'
 import { defaultSimulationScenario, simulationMarkets, simulationScenarios } from '../services/simulation-scenarios'
+import { autonomousPurchaseLimitCents, simulationAutonomyLabel, simulationAutonomyLevels } from '../services/simulation-autonomy'
 
 const marketList = new Intl.ListFormat('en-US')
 
@@ -21,14 +22,15 @@ export function IncidentsPage() {
           const scenario = simulated ? simulationScenarios[incident.scenario_id ?? defaultSimulationScenario] : undefined
           const markets = scenario ? marketList.format(scenario.markets.map(({ country_id }) => simulationMarkets[country_id - 1].country)) : 'Singapore & Malaysia'
           return <Link key={incident.id} className="incident-list-item" to={`/incidents/${incident.id}`}>
-            <div className="incident-list-icon"><PackageCheck size={24} /></div><div><p className="eyebrow">{scenario?.name ?? 'Supplier disruption'}</p><h2>{incident.title}</h2><p className="secondary">{markets} · {incident.disruption_days}-day {scenario ? 'window' : 'disruption'} · {timestamp(incident.created_at)}</p></div><Status value={incident.status} /><ArrowRight size={18} />
+            <div className="incident-list-icon"><PackageCheck size={24} /></div><div><p className="eyebrow">{scenario?.name ?? 'Supplier disruption'}{simulated && incident.autonomy_level && ` · ${simulationAutonomyLabel(incident.autonomy_level)}`}</p><h2>{incident.title}</h2><p className="secondary">{markets} · {incident.disruption_days}-day {scenario ? 'window' : 'disruption'} · {timestamp(incident.created_at)}</p></div><Status value={incident.status} /><ArrowRight size={18} />
           </Link>
         })}</div>}</Card>}
   </>
 }
 
 export function IncidentPage() {
-  const simulated = useDataMode().mode === 'simulation'
+  const { mode, setSimulationLevel } = useDataMode()
+  const simulated = mode === 'simulation'
   const { id = '' } = useParams()
   const query = useQuery({ queryKey: ['incident', id], queryFn: () => api.incident(id), refetchInterval: simulated ? 700 : 4000 })
   const operation = useOperation()
@@ -37,15 +39,17 @@ export function IncidentPage() {
   const incident = query.data
   const { analysis, proposal, order } = incident
   const scenario = simulated ? simulationScenarios[incident.scenario_id ?? defaultSimulationScenario] : undefined
+  const level = simulated ? incident.autonomy_level : undefined
+  const recommendation = analysis.options.find((item) => item.quote_id === analysis.recommended_quote_id)
   return <>
     <Link className="back-link" to="/incidents"><ArrowLeft size={14} />All Incidents</Link>
     <PageHeader eyebrow="Incident command centre" title={incident.title} description={`${analysis.product.name} · ${analysis.product.sku}`} action={<Status value={incident.status} />} />
-    <div className="notice"><ShieldCheck size={18} aria-hidden="true" /><span><strong>{simulated ? 'Full simulation mode.' : 'Connected operational workflow.'}</strong> {simulated ? 'All agents, tools, data and outcomes are browser stubs. Approval and execution are simulated; no money or actual inventory moves.' : 'Financial analysis uses backend records. Manual proposals are human-created; real agent inference requires configured Foundry resources.'}</span></div>
+    <div className="notice"><ShieldCheck size={18} aria-hidden="true" /><span><strong>{level ? simulationAutonomyLabel(level) : simulated ? 'Original simulation workflow.' : 'Connected operational workflow.'}</strong> {level ? `${simulationAutonomyLevels[level].boundary} This is a simulation; no real money or inventory moves.` : simulated ? 'All agents, tools, data and outcomes are browser stubs. Approval and execution are simulated.' : 'Financial analysis uses backend records. Manual proposals are human-created; real agent inference requires configured Foundry resources.'}</span></div>
     {operation.error && <p className="mutation-error" role="alert">{operation.error.message}</p>}
     {operation.isPending && <p role="status" className="secondary">Recording transaction...</p>}
     <div className="incident-command-grid">
       <div className="stack">
-        <Card title="Business exposure"><Badge tone="warning">High priority</Badge><p className="risk-value">{money(analysis.at_risk_cents)}</p><p className="secondary">Estimated revenue at risk without replenishment</p>
+        <Card title="Business exposure"><Badge tone="warning">High priority</Badge><p className="risk-value">{money(analysis.at_risk_cents)}</p><p className="secondary">{level === 'L1' ? 'Estimated sales at risk at the observed stock level' : 'Estimated revenue at risk without replenishment'}</p>
           <div className="detail-divider" /><dl className="detail-list"><dt>{scenario?.window_label ?? 'Disruption window'}</dt><dd>{incident.disruption_days} days</dd><dt>Source</dt><dd>{scenario?.source ?? 'Synthetic supplier event'}</dd></dl>
           <h3>Affected markets</h3>{analysis.markets.map((market) => <div className="coverage-row" key={market.code}><span className="market-code">{market.code}</span><div><strong>{market.country}</strong><small>{number(market.stock)} units · {market.daily_demand}/day forecast</small></div><Badge tone={Number(market.coverage_days) <= 3 ? 'warning' : 'success'}>{market.coverage_days}d</Badge></div>)}
           <p className="text-xs secondary">Coverage = warehouse inventory / daily forecast. All amounts USD.</p>
@@ -55,35 +59,52 @@ export function IncidentPage() {
       <Card title="Decision & execution timeline" note={<Badge tone="teal">Persisted evidence</Badge>}>
         <p className="card-subtitle">{simulated ? 'Simulated agent collaboration, tool evidence and governance checkpoints.' : 'Recorded operations, policy decisions and transaction records.'}</p>
         <ol className="timeline">{incident.timeline.map((event) => <li key={event.id}><span className={`timeline-icon ${event.kind === 'policy' ? 'violet' : ''}`}>{event.kind === 'policy' ? <ShieldCheck size={15} /> : <Check size={15} />}</span><div><div className="timeline-meta"><strong>{event.actor}</strong><time>{timestamp(event.created_at)}</time></div><p>{event.message}</p><span className="text-xs secondary">{event.kind} action</span></div></li>)}</ol>
-        {['DETECTED', 'ASSESSING', 'PLANNING'].includes(incident.status) && <div className="timeline-next"><Clock3 size={20} /><div><strong>{simulated ? 'Simulated workforce responding' : 'Ready for a governed proposal'}</strong><p>{simulated ? 'The browser advances four scripted roles. Policy determines whether human approval is required.' : 'Select an eligible quotation to begin policy validation. No agent activity is being simulated.'}</p></div></div>}
+        {['DETECTED', 'ASSESSING', 'PLANNING'].includes(incident.status) && <div className="timeline-next"><Clock3 size={20} /><div><strong>{simulated ? 'Simulated workforce responding' : 'Ready for a governed proposal'}</strong><p>{simulated ? 'The browser advances four scripted roles within the authority selected for this run.' : 'Select an eligible quotation to begin policy validation. No agent activity is being simulated.'}</p></div></div>}
         {incident.workflow?.error && <p className="mutation-error" role="alert">{incident.workflow.error}</p>}
         {incident.summary && <div className="summary-box"><h3>Recovery summary</h3><p>{incident.summary}</p></div>}
       </Card>
       <div className="stack">
-        <Card title="Recommended path"><span className="eyebrow">Deterministic comparison</span><h3>{analysis.options.find((item) => item.quote_id === analysis.recommended_quote_id)?.supplier ?? 'No eligible supplier'}</h3>
+        {level === 'L1' ? <Card title="Observation only">
+          <p className="secondary">Review the stock and recent sales readings. Observe does not compare suppliers, recommend a response or change inventory.</p>
+        </Card> : <Card title="Recommended path"><span className="eyebrow">Deterministic comparison</span><h3>{recommendation?.supplier ?? 'No eligible supplier'}</h3>
           <p className="secondary">Lowest estimated combined procurement cost and revenue loss among eligible quotes.</p>
           <div className="detail-divider" />
           {proposal ? <><Status value={proposal.status} /><dl className="detail-list"><dt>Transaction value</dt><dd>{money(proposal.total_cents)}</dd><dt>Quantity</dt><dd>{number(proposal.quantity)} units</dd><dt>Origin</dt><dd>{proposal.origin === 'simulation' ? 'Simulated agent' : 'Human-created'}</dd></dl>
             {proposal.status === 'AWAITING_APPROVAL' && <Link className="button button-default full-width" to="/approvals"><FileCheck2 size={16} />Review Approval</Link>}
-            {proposal.status === 'APPROVED' && <Confirm title="Execute Approved Purchase?" description={`Reserve ${money(proposal.total_cents)} and create exactly one purchase order for ${number(proposal.quantity)} units. Supplier, budget and approval will be revalidated.`}
+            {!level && proposal.status === 'APPROVED' && <Confirm title="Execute Approved Purchase?" description={`Reserve ${money(proposal.total_cents)} and create exactly one purchase order for ${number(proposal.quantity)} units. Supplier, budget and approval will be revalidated.`}
               trigger={<Button className="full-width" disabled={operation.isPending}>Execute Purchase<ArrowRight size={15} /></Button>} onConfirm={() => operation.mutate(() => api.execute(proposal.id))} />}
             {order && <div className="order-reference"><p className="eyebrow">Purchase order</p><p className="mono">{order.id}</p><Status value={order.status} /></div>}
             {incident.status === 'MONITORING' && <Confirm title="Record Simulated Goods Receipt?" description="This synthetic delivery adds the ordered units to the affected warehouses once and resolves the incident."
               trigger={<Button className="full-width" disabled={operation.isPending}><PackageCheck size={16} />Simulate Goods Received</Button>} onConfirm={() => operation.mutate(() => api.receive(id))} />}
+          </> : incident.status === 'RECOMMENDED' && recommendation ? <>
+            <dl className="detail-list"><dt>Suggested spend</dt><dd>{money(recommendation.total_cents)}</dd><dt>Suggested quantity</dt><dd>{number(recommendation.quantity)} units</dd></dl>
+            <p className="secondary">Advisory only. No purchase or approval was created.</p>
+          </> : incident.status === 'LIMIT_BLOCKED' ? <>
+            <p className="secondary">The recommended purchase is above {money(autonomousPurchaseLimitCents)}. No order was placed.</p>
+            <Link className="text-link" to="/simulator" onClick={() => setSimulationLevel('L3')}>Choose a scenario at L3<ArrowRight size={14} /></Link>
           </> : <p className="secondary">No proposal yet. Compare the quotations below.</p>}
-        </Card>
-        <Card title="Governance guardrails"><ul className="guardrail-list"><li><ShieldCheck size={15} />Executive approval above $25,000</li>{simulated && <li><ShieldCheck size={15} />Manager approval over $5,000 up to $25,000</li>}<li><ShieldCheck size={15} />Approved suppliers & valid contracts</li><li><ShieldCheck size={15} />Exact-parameter approval binding</li><li><ShieldCheck size={15} />Atomic budget reservation</li></ul></Card>
+        </Card>}
+        {level !== 'L1' && level !== 'L2' && <Card title="Governance guardrails"><ul className="guardrail-list">
+          {level === 'L4' ? <li><ShieldCheck size={15} />Autonomous purchases up to {money(autonomousPurchaseLimitCents)}</li> : <>
+            {level === 'L3' && <li><ShieldCheck size={15} />Human approval required for every purchase</li>}
+            <li><ShieldCheck size={15} />Executive approval above $25,000</li>
+            {level === 'L3' ? <li><ShieldCheck size={15} />Manager approval for other L3 purchases</li>
+              : simulated && <li><ShieldCheck size={15} />Manager approval over $5,000 up to $25,000</li>}
+            <li><ShieldCheck size={15} />Exact-parameter approval binding</li>
+          </>}
+          <li><ShieldCheck size={15} />Approved suppliers & valid contracts</li><li><ShieldCheck size={15} />Atomic budget reservation</li>
+        </ul></Card>}
       </div>
     </div>
-    <Card title="Supplier alternatives" note={<span className="secondary text-xs">Estimated trade-offs · synthetic demand</span>}>
-      <div className="table-scroll"><table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Reliability</th><th>Lost revenue</th><th>Total business cost</th><th>Action</th></tr></thead><tbody>
+    {level !== 'L1' && <Card title="Supplier alternatives" note={<span className="secondary text-xs">Estimated trade-offs · synthetic demand</span>}>
+      <div className="table-scroll"><table><thead><tr><th>Supplier</th><th>Price</th><th>Lead time</th><th>Reliability</th><th>Lost revenue</th><th>Total business cost</th>{!simulated && <th>Action</th>}</tr></thead><tbody>
         {analysis.options.map((option) => <tr key={option.quote_id} className={analysis.recommended_quote_id === option.quote_id ? 'recommended-row' : ''}>
           <td><strong>{option.supplier}</strong><small>{option.country}{!option.eligible && ' · Ineligible'}</small></td>
           <td>{money(option.total_cents)}</td><td>{option.lead_days} days</td><td>{option.reliability_bps / 100}%</td><td>{money(option.lost_revenue_cents)}</td><td><strong>{money(option.business_cost_cents)}</strong>{analysis.recommended_quote_id === option.quote_id && <small className="success-text">Recommended</small>}</td>
-          <td><Confirm title="Create Human Purchase Proposal?" description={`Propose ${number(option.quantity)} units from ${option.supplier} for ${money(option.total_cents)}. This is a human-driven action; deterministic policy will determine whether approval is required.`}
-            trigger={<Button variant="secondary" disabled={!option.eligible || !!proposal || operation.isPending || simulated}>Propose</Button>} onConfirm={() => operation.mutate(() => api.propose(id, option.quote_id))} /></td>
+          {!simulated && <td><Confirm title="Create Human Purchase Proposal?" description={`Propose ${number(option.quantity)} units from ${option.supplier} for ${money(option.total_cents)}. This is a human-driven action; deterministic policy will determine whether approval is required.`}
+            trigger={<Button variant="secondary" disabled={!option.eligible || !!proposal || operation.isPending}>Propose</Button>} onConfirm={() => operation.mutate(() => api.propose(id, option.quote_id))} /></td>}
         </tr>)}
       </tbody></table></div><p className="chart-footnote">{analysis.methodology}</p>
-    </Card>
+    </Card>}
   </>
 }

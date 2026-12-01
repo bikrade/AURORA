@@ -1,6 +1,7 @@
 import { getDataMode, reportConnectionFailure } from './data-source'
 import { simulationRequest } from './simulation'
 import { defaultSimulationScenario, type SimulationScenarioId } from './simulation-scenarios'
+import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './simulation-autonomy'
 
 export interface Health {
   status: string
@@ -37,6 +38,7 @@ export interface Incident {
   created_at: string
   summary: string
   scenario_id?: SimulationScenarioId
+  autonomy_level?: SimulationAutonomyLevel
 }
 
 export interface Proposal {
@@ -92,6 +94,8 @@ export interface Approval {
   proposal: Proposal
   supplier: string
   incident_title: string
+  autonomy_level?: SimulationAutonomyLevel
+  policy_code?: string
 }
 
 export interface AgentExecution {
@@ -155,11 +159,15 @@ export const api = {
   approvals: () => request<Approval[]>('/approvals'),
   executions: () => request<AgentExecution[]>('/agents/executions'),
   enterprise: (resource: string, params: URLSearchParams) => request<Page>(`/enterprise/${encodeURIComponent(resource)}?${params}`),
-  start: async (scenario: SimulationScenarioId = defaultSimulationScenario) => {
-    if (getDataMode() === 'connected' && scenario !== defaultSimulationScenario) {
-      throw new ApiError('This scenario is only available in Simulation mode.', 400)
+  start: async (scenario: SimulationScenarioId = defaultSimulationScenario, autonomyLevel?: SimulationAutonomyLevel) => {
+    const simulated = getDataMode() === 'simulation'
+    if (!simulated && (scenario !== defaultSimulationScenario || autonomyLevel !== undefined)) {
+      throw new ApiError('This scenario or autonomy level is only available in Simulation mode.', 400)
     }
-    return request<Incident>(`/scenarios/${scenario}`, { event_id: crypto.randomUUID() })
+    const event_id = crypto.randomUUID()
+    return request<Incident>(`/scenarios/${scenario}`, simulated
+      ? { event_id, autonomy_level: autonomyLevel ?? defaultSimulationAutonomyLevel }
+      : { event_id })
   },
   propose: (incident: string, quote: number) => request<Proposal>(`/incidents/${incident}/proposals`, { quote_id: quote }),
   decide: (approval: Approval, decision: 'APPROVED' | 'REJECTED') => request<Approval>(
