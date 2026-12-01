@@ -49,7 +49,7 @@ function Shell() {
           <Button variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={() => setLight(!light)}>{light ? <Moon size={18} /> : <Sun size={18} />}</Button>
           <Button variant="ghost" aria-label={presentation ? 'Exit presentation mode' : 'Enter presentation mode'} onClick={() => setPresentation(!presentation)}>{presentation ? <PanelLeftClose size={18} /> : <Expand size={18} />}</Button>
           <Link className="notification-link" to="/approvals" aria-label={`${overview.data?.pending_approvals ?? 0} pending approvals`}><Bell size={18} />{!!overview.data?.pending_approvals && <span />}</Link>
-          <div className="user-avatar" title={simulated ? 'Simulated executive approver' : 'Local developer · Administrator'}>{simulated ? 'DE' : 'LD'}</div>
+          <div className="user-avatar" title={simulated ? 'Simulated demo operator' : 'Local developer · Administrator'}>{simulated ? 'DE' : 'LD'}</div>
         </div>
       </header>
       <main id="main-content"><div className={`source-ribbon ${simulated ? 'source-simulation' : ''}`} role="status"><span>{simulated ? 'SIMULATION' : 'CONNECTED DATA'}</span><p>{simulated ? 'All business data, agent activity and outcomes are simulated. No Azure or backend calls.' : `${health.data?.data ?? 'Backend'} data · ${health.data?.environment ?? 'Checking environment'} · AI availability is separate from API connectivity.`}</p><Button variant="ghost" onClick={() => choose(null)}>Change Source</Button></div><ConnectionFailover /><Routes>

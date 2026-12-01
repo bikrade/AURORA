@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, Bot, CloudOff, Play, ShieldCheck } from 'lucide-react'
+import { Activity, ArrowRight, Bot, ClipboardCheck, CloudOff, Play, ShieldCheck, TrendingUp, Truck } from 'lucide-react'
 import { api } from '../services/api'
 import { timestamp } from '../lib/format'
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
+import { Badge, Button, Card, Confirm, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
 import { AgentNetwork } from '../components/AgentNetwork'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDataMode } from '../hooks/useDataMode'
 import { resetSimulation } from '../services/simulation'
-import { Confirm } from '../components/ui'
+import { simulationMarkets, simulationScenarioIds, simulationScenarios, type SimulationScenarioId } from '../services/simulation-scenarios'
 import { useOperation } from '../hooks/useOperation'
+
+const scenarioIcons = { 'supplier-disruption': Truck, 'demand-surge': TrendingUp, 'stock-discrepancy': ClipboardCheck }
 
 export function WorkforcePage() {
   const simulated = useDataMode().mode === 'simulation'
@@ -32,21 +33,42 @@ export function SimulatorPage() {
   const controls = useQuery({ queryKey: ['simulation-controls'], queryFn: api.simulationControls, enabled: simulated })
   const [pendingFailure, setPendingFailure] = useState<boolean | null>(null)
   const controlOperation = useOperation()
-  const start = useMutation({ mutationFn: api.start, onSuccess: async (incident) => { await client.invalidateQueries(); navigate(`/incidents/${incident.id}`) } })
-  return <><PageHeader eyebrow="Demonstration control" title="Scenario Simulator" description="Turn an operational signal into a visible, governed response." />
-    <div className="scenario-hero"><div><Badge tone="teal">Flagship scenario</Badge><h2>A disruption in Vietnam.<br />A decision across Asia.</h2><p>A major supplier faces a 14-day interruption. Singapore and Malaysia have three days of inventory. Compare alternatives, apply policy and verify recovery.</p>
+  const start = useMutation({
+    mutationFn: (scenario: SimulationScenarioId | undefined) => api.start(scenario),
+    onSuccess: async (incident) => { await client.invalidateQueries(); navigate(`/incidents/${incident.id}`) },
+  })
+  const disabled = start.isPending || controlOperation.isPending || (simulated && (controls.isPending || !!controls.error))
+  return <><PageHeader eyebrow="Demonstration control" title="Scenario Simulator" description={simulated
+    ? 'Choose a browser-only scenario. Each uses scripted roles, simulated business data and no external services.'
+    : 'Turn an operational signal into a visible, governed response.'} />
+    {simulated ? <section className="scenario-grid" aria-label="Available simulations">
+      {simulationScenarioIds.map((id) => {
+        const scenario = simulationScenarios[id]
+        const Icon = scenarioIcons[id]
+        const starting = start.isPending && start.variables === id
+        return <Card key={id} className="scenario-card">
+          <div className="scenario-card-top"><span className="agent-symbol"><Icon size={20} aria-hidden="true" /></span>
+            <Badge tone="teal">{scenario.markets.map((market) => simulationMarkets[market.country_id - 1].code).join(' / ')}</Badge></div>
+          <h2>{scenario.name}</h2>
+          <p className="secondary">{scenario.description}</p>
+          <Button type="button" disabled={disabled} onClick={() => start.mutate(id)} aria-label={`${starting ? 'Creating Incident' : 'Run Simulation'}: ${scenario.name}`}>
+            <Play size={16} aria-hidden="true" />{starting ? 'Creating Incident...' : 'Run Simulation'}
+          </Button>
+        </Card>
+      })}
+    </section> : <div className="scenario-hero"><div><Badge tone="teal">Flagship scenario</Badge><h2>A disruption in Vietnam.<br />A decision across Asia.</h2><p>A major supplier faces a 14-day interruption. Singapore and Malaysia have three days of inventory. Compare alternatives, apply policy and verify recovery.</p>
       <div className="scenario-stages"><span>Sense</span><ArrowRight size={14} /><span>Assess</span><ArrowRight size={14} /><span>Govern</span><ArrowRight size={14} /><span>Recover</span></div>
-      <Button disabled={start.isPending || controlOperation.isPending || (simulated && (controls.isPending || !!controls.error))} onClick={() => start.mutate()}><Play size={16} />{start.isPending ? 'Creating Incident...' : simulated ? 'Run Simulated Scenario' : 'Create Local Incident'}</Button>
-      <p className="text-xs">{simulated ? 'Complete browser simulation · four scripted roles · no infrastructure required' : 'Human-driven connected rehearsal · backend enterprise records'}</p>
-    </div><div className="scenario-orbit" aria-hidden="true"><img src="/branding/aurora.svg" width="160" height="160" alt="" /><span>SUPPLIER_DISRUPTION_001</span></div></div>
+      <Button disabled={disabled} onClick={() => start.mutate(undefined)}><Play size={16} />{start.isPending ? 'Creating Incident...' : 'Create Local Incident'}</Button>
+      <p className="text-xs">Human-driven connected rehearsal · backend enterprise records</p>
+    </div><div className="scenario-orbit" aria-hidden="true"><img src="/branding/aurora.svg" width="160" height="160" alt="" /><span>SUPPLIER_DISRUPTION_001</span></div></div>}
     {start.error && <p className="mutation-error" role="alert">{start.error.message}</p>}
     {controlOperation.error && <p className="mutation-error" role="alert">{controlOperation.error.message}</p>}
     {controls.error && <p className="mutation-error" role="alert">{controls.error.message}</p>}
-    <div className="principle-grid"><Card title={simulated ? 'Complete simulated journey' : 'What works locally'}><ul className="guardrail-list"><li><ShieldCheck size={16} />{simulated ? 'Scripted four-agent collaboration' : 'Database-grounded supplier comparison'}</li><li><ShieldCheck size={16} />Policy, approval & transaction gateway</li><li><ShieldCheck size={16} />Idempotent receipt & inventory recovery</li></ul></Card>
+    <div className="principle-grid"><Card title={simulated ? 'Complete simulated journey' : 'What works locally'}><ul className="guardrail-list"><li><ShieldCheck size={16} />{simulated ? 'Scripted four-agent collaboration' : 'Database-grounded supplier comparison'}</li><li><ShieldCheck size={16} />{simulated ? 'Policy checks & human approval when required' : 'Policy, approval & transaction gateway'}</li><li><ShieldCheck size={16} />Idempotent receipt & inventory recovery</li></ul></Card>
       <Card title={simulated ? 'Resilience rehearsal' : 'AI execution is not connected'}><p className="secondary">{simulated ? 'Inject a tool failure before starting the next scenario. The simulated workflow stops visibly without creating an order.' : 'The connected local flow does not invoke models or pretend to be autonomous. Foundry hosting, four-role execution and Service Bus are release gates.'}</p>
         {simulated ? <><label className="failure-control"><input type="checkbox" checked={pendingFailure ?? controls.data?.tool_failure ?? false} disabled={controls.isPending || controlOperation.isPending || !!controls.error} onChange={(event) => { const enabled = event.target.checked; setPendingFailure(enabled); controlOperation.mutate(() => api.injectSimulatedFailure(enabled), { onSettled: () => setPendingFailure(null) }) }} />Inject Simulated Tool Failure</label><Confirm destructive confirmLabel="Confirm Reset" title="Reset Browser Simulation?" description="Remove only browser simulation records, not connected enterprise data."
           trigger={<Button variant="secondary">Reset Simulation</Button>} onConfirm={() => { resetSimulation(); setPendingFailure(null); void client.invalidateQueries() }} /></> : <Badge tone="warning">Cloud setup required</Badge>}</Card>
-      <Card title="On the roadmap"><p className="secondary">Demand surge, automated failure recovery, authenticated MCP and cloud evaluations will appear only when implemented and validated.</p><Badge>Not yet operational</Badge></Card></div>
+      <Card title="On the roadmap"><p className="secondary">{!simulated && 'Promotion demand surge and stock discrepancy are available in Simulation mode only. '}Automated failure recovery, authenticated MCP and cloud evaluations remain planned.</p><Badge>Not yet operational</Badge></Card></div>
   </>
 }
 

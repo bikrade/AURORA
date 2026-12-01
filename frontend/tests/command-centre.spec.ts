@@ -6,7 +6,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('human-driven policy rehearsal resolves with one purchase and one receipt', async ({ page }) => {
+  await expect(page.getByText('This rehearsal is human-led and does not run live agents.', { exact: false })).toBeVisible()
   await page.getByRole('link', { name: 'Scenario Simulator', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Run Simulation:/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Create Local Incident' }).click()
   await expect(page.getByRole('heading', { name: 'Vietnam supplier disruption' })).toBeVisible()
   await expect(page.getByText('Connected operational workflow.')).toBeVisible()
@@ -24,7 +26,7 @@ test('human-driven policy rehearsal resolves with one purchase and one receipt',
   await page.getByRole('button', { name: 'Simulate Goods Received' }).click()
   await page.getByRole('button', { name: 'Confirm Action' }).click()
   await expect(page.getByRole('heading', { name: 'Recovery summary' })).toBeVisible()
-  const detail = await page.request.get(page.url().replace('http://127.0.0.1:5173', 'http://127.0.0.1:8000/api'))
+  const detail = await page.request.get(`/api${new URL(page.url()).pathname}`)
   expect((await detail.json()).status).toBe('RESOLVED')
 })
 

@@ -68,11 +68,14 @@ or replay. See [ADR-009](docs/decisions/ADR-009-dual-mode-demo.md).
 
 ## Page contracts
 
-Overview: revenue, margin, estimated protected revenue, active incidents,
-completed actions, pending approvals and workforce availability from backend.
-Document every formula. Revenue trend and market comparison use actual seeded
-sales; distinguish synthetic history, estimated impact and simulated receipts.
-Use balanced KPI cards, market performance, incident feed and executive decisions.
+Overview: explain the journey from alert to recovery before presenting numbers.
+Put unresolved incidents, pending purchase approvals and estimated sales protected
+first; explain why the estimate is zero before execution, and link to decisions
+that need review. Show role responsibilities and recent incidents. Group total
+sales, gross margin, monthly sales and market totals under a separate business
+baseline. Define gross margin in dollars per $100 sold and make monthly values
+available as a table. Distinguish all historical or simulated sales from estimated
+scenario impact; do not imply that agents generated historical sales.
 
 Workforce: React Flow supervisor above three specialists. Nodes show icon,
 name, responsibility, actual status/task/count/last run. In connected mode edges
@@ -99,12 +102,13 @@ Observability: actual execution/model/token/latency/tool/correlation records,
 no fabricated evaluation charts. Executive summaries and technical details
 separate; unavailable evaluations show an honest empty state.
 
-Simulator: prominent Run Scenario, real asynchronous status, receipt control
-only when an order is monitoring, isolated reset with confirmation when supported.
-Supplier disruption first. Demand surge remains roadmap. No artificial
-reasoning delay in connected mode. Simulation intentionally advances through
-short scripted steps, labeled as stubs rather than actual inference. Any manual
-connected policy rehearsal is labeled human/deterministic.
+Simulator: show a grid of runnable Simulation cases (supplier disruption,
+promotion demand surge and warehouse stock discrepancy), and retain the single
+supplier-disruption rehearsal in Connected Data. Each case shows its affected
+markets and business decision. Use asynchronous status, receipt control only
+when an order is monitoring, and isolated reset with confirmation. Simulation
+uses short scripted steps and labels them as stubs rather than actual inference.
+Connected rehearsal is human/deterministic, with no artificial reasoning delay.
 
 Presentation mode: collapsible navigation, larger readable content, reduced
 technical clutter, visible policy/approval/execution stages and easy exit.

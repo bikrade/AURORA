@@ -1,3 +1,7 @@
+import { getDataMode, reportConnectionFailure } from './data-source'
+import { simulationRequest } from './simulation'
+import { defaultSimulationScenario, type SimulationScenarioId } from './simulation-scenarios'
+
 export interface Health {
   status: string
   environment: string
@@ -32,6 +36,7 @@ export interface Incident {
   status: string
   created_at: string
   summary: string
+  scenario_id?: SimulationScenarioId
 }
 
 export interface Proposal {
@@ -150,7 +155,12 @@ export const api = {
   approvals: () => request<Approval[]>('/approvals'),
   executions: () => request<AgentExecution[]>('/agents/executions'),
   enterprise: (resource: string, params: URLSearchParams) => request<Page>(`/enterprise/${encodeURIComponent(resource)}?${params}`),
-  start: () => request<Incident>('/scenarios/supplier-disruption', { event_id: crypto.randomUUID() }),
+  start: async (scenario: SimulationScenarioId = defaultSimulationScenario) => {
+    if (getDataMode() === 'connected' && scenario !== defaultSimulationScenario) {
+      throw new ApiError('This scenario is only available in Simulation mode.', 400)
+    }
+    return request<Incident>(`/scenarios/${scenario}`, { event_id: crypto.randomUUID() })
+  },
   propose: (incident: string, quote: number) => request<Proposal>(`/incidents/${incident}/proposals`, { quote_id: quote }),
   decide: (approval: Approval, decision: 'APPROVED' | 'REJECTED') => request<Approval>(
     `/approvals/${approval.id}/decision`, { decision, digest: approval.digest },
@@ -160,5 +170,3 @@ export const api = {
   injectSimulatedFailure: (enabled: boolean) => request('/simulation/failure', { enabled }),
   simulationControls: () => request<{ tool_failure: boolean }>('/simulation/controls'),
 }
-import { getDataMode, reportConnectionFailure } from './data-source'
-import { simulationRequest } from './simulation'

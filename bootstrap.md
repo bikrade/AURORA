@@ -27,9 +27,11 @@ See [ADR-009](docs/decisions/ADR-009-dual-mode-demo.md).
 
 ## Durable scope
 
-Deliver `SUPPLIER_DISRUPTION_001` end to end before adding demand surge or more
-agents. Six markets: Singapore, Malaysia, Indonesia, Thailand, Vietnam and
-Philippines. Four roles: Chief Operating Agent (bounded planning, delegation,
+Supplier disruption remains the connected flagship. Browser Simulation also
+supports a promotion demand surge and a warehouse stock discrepancy, using the
+same four roles and distinct policy paths. Six markets: Singapore, Malaysia,
+Indonesia, Thailand, Vietnam and Philippines. Four roles: Chief Operating Agent
+(bounded planning, delegation,
 consolidation), Supply Chain (inventory and demand), Procurement (approved
 suppliers, contracts, quotes, proposed orders) and Finance (deterministic financial
 evidence and contextual recommendations). A supervisor cannot approve its own
@@ -206,7 +208,8 @@ Correlate events, API, model/tool runs, approval and SQL execution. Capture mode
 deployment, token/latency/cost, tool outcome, policy and workflow status with
 redaction. Evaluate groundedness, completion, tool selection, supplier choice,
 policy, injection resistance and transaction correctness. Never invent eval
-scores or traces. Future: demand surge, authenticated MCP, richer evaluations.
+scores or traces. Future: additional connected scenarios, authenticated MCP,
+richer evaluations.
 
 ## References and resuming
 

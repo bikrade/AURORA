@@ -43,11 +43,23 @@ the Node/npm on the VS Code terminal PATH; select Node 24 first if necessary.
 
 ### Presenter journey and failover
 
-1. Launch Simulation -> Open Simulator -> Run Simulated Scenario.
-2. Observe four scripted role/tool records and the approval pause.
-3. Review Approval -> Approve -> confirm -> View Incident & Evidence.
+1. Launch Simulation -> Choose a Scenario -> Run Simulation on a scenario card.
+2. Observe the four scripted roles, market exposure and supplier trade-offs.
+3. If prompted, Review Approval -> Approve -> confirm -> View Incident & Evidence.
 4. Execute Purchase -> confirm -> Simulate Goods Received -> confirm.
 5. Inspect recovery, inventory and the recorded simulated purchase.
+
+Choose supplier disruption for executive approval, promotion demand surge for
+manager approval or warehouse stock discrepancy to show a purchase within the
+autonomous policy limit. That last path needs no separate approval; the presenter
+still triggers the simulated purchase and receipt. Connected mode provides
+only the supplier-disruption rehearsal.
+
+Use Executive Overview to explain the four steps and review live demo progress.
+**Estimated sales protected** compares the expected sales loss after a purchase
+with taking no action. It changes only after execution, not on proposal or
+approval. The **Business baseline** is separate and does not change with a
+scenario purchase or receipt.
 
 The source ribbon remains visible. Refresh asks for the source again while
 retaining simulation records for that browser origin. Reset deletes only the
@@ -113,8 +125,10 @@ npm run test:e2e
 ```
 
 The offline browser suite tests the production build with no API process and
-blocks backend/external requests during the full journey. The connected suite
-starts and cleans up its own isolated synthetic database. Both capture major
+blocks backend/external requests during all three full journeys. The connected
+suite starts and cleans up its own isolated synthetic database. The test
+frontends use ports 4174 (offline) and 4173 (connected), not the demo's development
+port 5173. Both capture major
 pages at 1440x900, 1920x1080, 1280x800 and 390x844.
 
 Use `python -m aurora.seed --reset --confirm AURORA_LOCAL_RESET` only for the

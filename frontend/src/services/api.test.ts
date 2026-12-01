@@ -6,6 +6,14 @@ beforeEach(() => setDataMode('connected'))
 afterEach(() => vi.unstubAllGlobals())
 
 describe('transaction client', () => {
+  it('does not send simulation-only scenario requests to a connected backend', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    await expect(api.start('demand-surge')).rejects.toThrow('only available in Simulation mode')
+    await expect(api.start('stock-discrepancy')).rejects.toThrow('only available in Simulation mode')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('submits the exact approval digest and decision', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'APPROVED' }), { status: 200 }))
     vi.stubGlobal('fetch', fetch)

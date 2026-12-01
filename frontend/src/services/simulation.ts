@@ -1,22 +1,31 @@
 import type { AgentExecution, Approval, IncidentDetail, Overview, Page, Proposal } from './api'
+import { money, number } from '../lib/format'
+import {
+  analyzeSimulationScenario, defaultSimulationScenario, isSimulationScenarioId, replenishmentUnits,
+  simulationMarkets, simulationScenarios, simulationSuppliers, type SimulationScenario, type SimulationScenarioId,
+} from './simulation-scenarios'
 
 const STORAGE_KEY = 'aurora-simulation-v1'
 const VERSION = 1
 const STEP_MS = 850
-const countries = ['Singapore', 'Malaysia', 'Indonesia', 'Thailand', 'Vietnam', 'Philippines']
-const codes = ['SG', 'MY', 'ID', 'TH', 'VN', 'PH']
+const BUDGET_CENTS = 20000000
+const AUTONOMOUS_LIMIT_CENTS = 500000
+const EXECUTIVE_LIMIT_CENTS = 2500000
 const categories = ['Electronics', 'Home & Living', 'Personal Care', 'Grocery', 'Lifestyle']
-const suppliers = ['Mekong Manufacturing', 'Straits Supply Partners', 'Siam Distribution Group', 'Nusantara Wholesale']
-const roleIds = ['chief-operating', 'supply-chain', 'procurement', 'finance']
+const roles = [
+  { id: 'chief-operating', name: 'Chief Operating' },
+  { id: 'supply-chain', name: 'Supply Chain' },
+  { id: 'procurement', name: 'Procurement' },
+  { id: 'finance', name: 'Finance' },
+]
 
 interface SimulationState {
   version: 1
   incidents: IncidentDetail[]
   approvals: Approval[]
   executions: AgentExecution[]
-  runs: { incident_id: string; started_at: number; completed_steps: number }[]
+  runs: { incident_id: string; started_at: number; completed_steps: number; tool_failure?: boolean }[]
   budget_reserved_cents: number
-  received_units: number
   controls: { tool_failure: boolean }
 }
 
@@ -25,7 +34,7 @@ export class SimulationError extends Error {
 }
 
 function freshState(): SimulationState {
-  return { version: VERSION, incidents: [], approvals: [], executions: [], runs: [], budget_reserved_cents: 0, received_units: 0, controls: { tool_failure: false } }
+  return { version: VERSION, incidents: [], approvals: [], executions: [], runs: [], budget_reserved_cents: 0, controls: { tool_failure: false } }
 }
 
 function load(): SimulationState {
@@ -35,11 +44,12 @@ function load(): SimulationState {
   try { value = JSON.parse(raw) } catch { throw new SimulationError('Saved simulation data is invalid. Reset the isolated simulation from the startup screen.') }
   if (!value || typeof value !== 'object' || !('version' in value) || value.version !== VERSION ||
       !('incidents' in value) || !Array.isArray(value.incidents) ||
+      value.incidents.some((incident: unknown) => !incident || typeof incident !== 'object' ||
+        ('scenario_id' in incident && !isSimulationScenarioId(incident.scenario_id))) ||
       !('approvals' in value) || !Array.isArray(value.approvals) ||
       !('executions' in value) || !Array.isArray(value.executions) ||
       !('runs' in value) || !Array.isArray(value.runs) ||
       !('budget_reserved_cents' in value) || typeof value.budget_reserved_cents !== 'number' ||
-      !('received_units' in value) || typeof value.received_units !== 'number' ||
       !('controls' in value) || !value.controls || typeof value.controls !== 'object' ||
       !('tool_failure' in value.controls) || typeof value.controls.tool_failure !== 'boolean') {
     throw new SimulationError('Saved simulation version is incompatible. Reset the isolated simulation.')
@@ -61,27 +71,17 @@ function addLog(incident: IncidentDetail, actor: string, kind: string, message: 
   incident.timeline.push({ id: crypto.randomUUID(), actor, kind, message, created_at: date })
 }
 
-function options() {
-  return [
-    { quote_id: 1, supplier_id: 2, supplier: suppliers[1], country: 'Malaysia', total_cents: 4200000, lead_days: 2, reliability_bps: 9800, lost_revenue_cents: 0, business_cost_cents: 4200000, eligible: true, quantity: 1100 },
-    { quote_id: 2, supplier_id: 3, supplier: suppliers[2], country: 'Thailand', total_cents: 3800000, lead_days: 5, reliability_bps: 9600, lost_revenue_cents: 2400000, business_cost_cents: 6200000, eligible: true, quantity: 1100 },
-    { quote_id: 3, supplier_id: 4, supplier: suppliers[3], country: 'Indonesia', total_cents: 3500000, lead_days: 8, reliability_bps: 9200, lost_revenue_cents: 6000000, business_cost_cents: 9500000, eligible: true, quantity: 1100 },
-    { quote_id: 4, supplier_id: 50, supplier: 'Restricted Test Supplier', country: 'Philippines', total_cents: 3000000, lead_days: 2, reliability_bps: 8000, lost_revenue_cents: 0, business_cost_cents: 3000000, eligible: false, quantity: 1100 },
-  ]
+function scenarioFor(incident: IncidentDetail): SimulationScenario {
+  return simulationScenarios[incident.scenario_id ?? defaultSimulationScenario]
 }
 
-function newIncident(): IncidentDetail {
-  const now = new Date().toISOString()
-  const eventId = crypto.randomUUID()
+function newIncident(scenarioId: SimulationScenarioId): IncidentDetail {
+  const scenario = simulationScenarios[scenarioId]
   return {
-    id: crypto.randomUUID(), event_id: eventId, title: 'Vietnam supplier disruption', product_id: 1,
-    disruption_days: 14, status: 'DETECTED', created_at: now, summary: '',
-    analysis: {
-      product: { id: 1, name: 'Aurora Smart Air Purifier', sku: 'AUR-0001' },
-      markets: [0, 1].map((index) => ({ country_id: index + 1, country: countries[index], code: codes[index], stock: 150, daily_demand: 50, coverage_days: '3.00' })),
-      options: options(), recommended_quote_id: 1, at_risk_cents: 13200000,
-      methodology: 'Simulated procurement cost + forecast lost revenue. Fixed scenario stubs; not actual enterprise evidence.',
-    },
+    id: crypto.randomUUID(), event_id: crypto.randomUUID(), scenario_id: scenarioId,
+    title: scenario.title, product_id: scenario.product.id, disruption_days: scenario.days,
+    status: 'DETECTED', created_at: new Date().toISOString(), summary: '',
+    analysis: analyzeSimulationScenario(scenario),
     proposal: null, order: null, workflow: { state: 'DETECTED', version: 0, error: '' }, timeline: [],
   }
 }
@@ -91,26 +91,35 @@ function transition(incident: IncidentDetail, state: string): void {
   if (incident.workflow) { incident.workflow.state = state; incident.workflow.version++ }
 }
 
+function requiredApproval(totalCents: number): 'Executive Approver' | 'Manager Approver' | null {
+  if (totalCents > EXECUTIVE_LIMIT_CENTS) return 'Executive Approver'
+  return totalCents > AUTONOMOUS_LIMIT_CENTS ? 'Manager Approver' : null
+}
+
 function createProposal(state: SimulationState, incident: IncidentDetail, quoteId: number, origin: string): Proposal {
   if (['FAILED', 'REJECTED', 'CANCELLED', 'RESOLVED'].includes(incident.status)) throw new SimulationError('This simulated workflow is terminal. Start a new scenario.')
   if (incident.proposal) throw new SimulationError('This incident already has a proposal.')
   const quote = incident.analysis.options.find((item) => item.quote_id === quoteId)
   if (!quote) throw new SimulationError('Quotation not found.')
-  const denied = !quote.eligible || quote.total_cents > 20000000 - state.budget_reserved_cents
+  const requiredRole = requiredApproval(quote.total_cents)
+  const denied = !quote.eligible || quote.total_cents > BUDGET_CENTS - state.budget_reserved_cents
   const proposal: Proposal = {
     id: crypto.randomUUID(), incident_id: incident.id, quote_id: quote.quote_id,
-    supplier_id: quote.supplier_id, product_id: 1, quantity: quote.quantity,
+    supplier_id: quote.supplier_id, product_id: incident.product_id, quantity: quote.quantity,
     total_cents: quote.total_cents, digest: crypto.randomUUID().replaceAll('-', '').repeat(2),
-    status: denied ? 'DENIED' : quote.total_cents > 500000 ? 'AWAITING_APPROVAL' : 'APPROVED', origin,
+    status: denied ? 'DENIED' : requiredRole ? 'AWAITING_APPROVAL' : 'APPROVED', origin,
   }
   incident.proposal = proposal
   transition(incident, denied ? 'REJECTED' : proposal.status)
   addLog(incident, origin === 'simulation' ? 'Simulated Chief Operating Agent' : 'Demo operator', origin === 'simulation' ? 'agent' : 'human', `SIMULATED: proposed ${quote.quantity} units from ${quote.supplier} for USD ${quote.total_cents / 100}.`)
-  addLog(incident, 'Simulated policy engine', 'policy', denied ? 'DENIED: supplier eligibility or available budget failed.' : 'APPROVAL_REQUIRED: EXECUTIVE_25000. Single-use approval, exact scenario parameters.')
-  if (!denied && quote.total_cents > 500000) {
+  const policy = requiredRole === 'Executive Approver' ? 'EXECUTIVE_25000' : 'MANAGER_5000'
+  addLog(incident, 'Simulated policy engine', 'policy', denied ? 'DENIED: supplier eligibility or available budget failed.'
+    : requiredRole ? `APPROVAL_REQUIRED: ${policy}. Single-use approval, exact scenario parameters.`
+      : `ALLOWED: within the ${money(AUTONOMOUS_LIMIT_CENTS)} autonomous purchase limit. No human approval required.`)
+  if (!denied && requiredRole) {
     state.approvals.unshift({
       id: crypto.randomUUID(), proposal_id: proposal.id, digest: proposal.digest,
-      required_role: quote.total_cents > 2500000 ? 'Executive Approver' : 'Manager Approver',
+      required_role: requiredRole,
       status: 'PENDING', expires_at: new Date(Date.now() + 30 * 60000).toISOString(),
       decided_by: null, proposal, supplier: quote.supplier, incident_title: incident.title,
     })
@@ -118,37 +127,57 @@ function createProposal(state: SimulationState, incident: IncidentDetail, quoteI
   return proposal
 }
 
+function roleFindings(incident: IncidentDetail, scenario: SimulationScenario) {
+  const { markets, options, recommended_quote_id: recommendedId } = incident.analysis
+  const recommended = options.find((option) => option.quote_id === recommendedId)
+  const eligible = options.filter((option) => option.eligible)
+  const quantity = markets.reduce((total, market) => total + replenishmentUnits(market, incident.disruption_days), 0)
+  return [
+    `Response plan: ${scenario.plan}`,
+    `Inventory and demand stubs: ${markets.map((market) => `${market.country}: ${number(market.stock)} units, ${market.daily_demand}/day forecast, ${market.coverage_days} days of cover`).join('; ')}. ${number(quantity)} units of replenishment planned.`,
+    `Supplier quote stubs: ${options.map((option) => `${option.supplier}: ${money(option.total_cents)} / ${option.lead_days}d${option.eligible ? '' : ' (restricted)'}`).join('; ')}.`,
+    recommended
+      ? `Finance stub: combined procurement cost and forecast lost revenue: ${eligible.map((option) => `${option.supplier} ${money(option.business_cost_cents)}`).join('; ')}. ${recommended.supplier} is the lowest-cost eligible option.`
+      : 'Finance stub: no eligible supplier can be recommended.',
+  ]
+}
+
 function advance(state: SimulationState): void {
   for (const run of state.runs) {
     const incident = state.incidents.find((item) => item.id === run.incident_id)
     if (!incident || ['FAILED', 'CANCELLED', 'REJECTED'].includes(incident.status)) continue
-    const due = Math.min(5, Math.floor((Date.now() - run.started_at) / STEP_MS))
+    const due = Math.min(roles.length + 1, Math.floor((Date.now() - run.started_at) / STEP_MS))
+    if (run.completed_steps >= due) continue
+    const scenario = scenarioFor(incident)
+    const findings = roleFindings(incident, scenario)
     while (run.completed_steps < due) {
       const step = run.completed_steps++
       const time = new Date(run.started_at + (step + 1) * STEP_MS).toISOString()
-      if (state.controls.tool_failure && step === 1) {
+      if ((run.tool_failure ?? state.controls.tool_failure) && step === 1) {
         transition(incident, 'FAILED')
         if (incident.workflow) incident.workflow.error = 'Injected simulated inventory tool failure. Retry the scenario after disabling failure injection.'
         addLog(incident, 'Simulated Supply Chain Agent', 'system', 'SIMULATED TOOL FAILURE: inventory adapter unavailable. Workflow stopped without creating a transaction.', time)
         break
       }
-      if (step < 4) {
-        const role = roleIds[step]
-        const summaries = [
-          'Bounded response plan: assess stock, compare eligible suppliers, evaluate financial impact, request executive approval.',
-          'Inventory tool stub: Singapore 150 units, Malaysia 150 units; demand 50/day per market. Three days of cover; 1,100-unit replenishment required.',
-          'Supplier tool stubs: Malaysia $42,000 / 2 days, Thailand $38,000 / 5 days, Indonesia $35,000 / 8 days. Restricted supplier excluded.',
-          'Finance tool stub: estimated total business cost $42,000 / $62,000 / $95,000. Malaysia minimizes combined procurement and forecast lost revenue.',
-        ]
+      const role = roles[step]
+      if (role) {
         transition(incident, step < 2 ? 'ASSESSING' : 'PLANNING')
-        addLog(incident, `Simulated ${['Chief Operating', 'Supply Chain', 'Procurement', 'Finance'][step]} Agent`, 'agent', `SIMULATED: ${summaries[step]}`, time)
+        addLog(incident, `Simulated ${role.name} Agent`, 'agent', `SIMULATED: ${findings[step]}`, time)
         state.executions.unshift({
-          id: crypto.randomUUID(), incident_id: incident.id, agent_id: role, status: 'COMPLETED',
+          id: crypto.randomUUID(), incident_id: incident.id, agent_id: role.id, status: 'COMPLETED',
           model: 'simulation-stub (no model call)', created_at: time,
-          result: { findings: [summaries[step]], evidence: ['SIM-INVENTORY-1', 'SIM-QUOTES-1-3'], source: 'browser simulation' },
+          result: {
+            findings: [findings[step]],
+            evidence: [`SIM-INVENTORY-${incident.product_id}`, ...scenario.quotes.map((quote) => `SIM-QUOTE-${quote.id}`)],
+            source: 'browser simulation',
+          },
         })
       } else if (!incident.proposal) {
-        createProposal(state, incident, 1, 'simulation')
+        const quoteId = incident.analysis.recommended_quote_id
+        if (quoteId === null) {
+          transition(incident, 'REJECTED')
+          addLog(incident, 'Simulated policy engine', 'policy', 'DENIED: No eligible supplier quotes.')
+        } else createProposal(state, incident, quoteId, 'simulation')
       }
     }
   }
@@ -160,31 +189,54 @@ function incidentById(state: SimulationState, id: string): IncidentDetail {
   return incident
 }
 
+function inventoryQuantities(state: SimulationState): Map<string, number> {
+  const quantities = new Map<string, number>()
+  for (const { product, markets } of Object.values(simulationScenarios)) {
+    for (const market of markets) quantities.set(`${market.country_id}:${product.id}`, market.stock)
+  }
+  for (const incident of state.incidents) {
+    if (incident.order?.status !== 'RECEIVED') continue
+    const { markets, days } = scenarioFor(incident)
+    for (const market of markets) {
+      const key = `${market.country_id}:${incident.product_id}`
+      quantities.set(key, (quantities.get(key) ?? market.stock) + replenishmentUnits(market, days))
+    }
+  }
+  return quantities
+}
+
 function enterprise(state: SimulationState, resource: string, params: URLSearchParams): Page {
-  const counts: Record<string, number> = { products: 500, suppliers: 50, warehouses: 6, stores: 30, inventory: 3000, sales: 50000, 'purchase-orders': 2000, budgets: 1, quotes: 4, policies: 10, contracts: 50, audit: 0, outbox: 0 }
+  const counts: Record<string, number> = { products: 500, suppliers: 50, warehouses: 6, stores: 30, inventory: 3000, sales: 50000, 'purchase-orders': 2000, budgets: 1, policies: 10, contracts: 50, audit: 0, outbox: 0 }
   const rows: Record<string, unknown>[] = []
+  const products = Object.values(simulationScenarios).map((scenario) => scenario.product)
+  const suppliers = Object.values(simulationSuppliers)
+  const inventory = resource === 'inventory' ? inventoryQuantities(state) : undefined
   let total = counts[resource] ?? 0
   const page = Math.max(1, Number(params.get('page')) || 1)
   const size = Math.min(100, Math.max(1, Number(params.get('page_size')) || 20))
   const q = (params.get('q') ?? '').toLowerCase()
   const generate = (id: number): Record<string, string | number | boolean> => {
     switch (resource) {
-      case 'products': return { id, sku: `AUR-${String(id).padStart(4, '0')}`, name: id === 1 ? 'Aurora Smart Air Purifier' : `${categories[id % 5]} Collection ${String(id).padStart(3, '0')}`, category: categories[id % 5], price_cents: id === 1 ? 12000 : (12 + id % 209) * 100, cost_cents: id === 1 ? 7000 : (8 + id % 120) * 100 }
-      case 'suppliers': return { id, name: suppliers[id - 1] ?? `Asia Supply Partner ${id}`, country_id: (id - 1) % 6 + 1, approved: true, restricted: id === 50, capacity: 10000, reliability_bps: 9500 }
-      case 'warehouses': return { id, name: `${countries[id - 1]} Distribution Centre`, country_id: id }
-      case 'stores': return { id, name: `${countries[Math.floor((id - 1) / 5)]} Store ${id}`, country_id: Math.floor((id - 1) / 5) + 1 }
-      case 'inventory': return { id, warehouse_id: Math.floor((id - 1) / 500) + 1, product_id: (id - 1) % 500 + 1, quantity: 150 + ([1, 501].includes(id) ? state.received_units / 2 : 0) }
+      case 'products': return products.find((product) => product.id === id) ?? { id, sku: `AUR-${String(id).padStart(4, '0')}`, name: `${categories[id % 5]} Collection ${String(id).padStart(3, '0')}`, category: categories[id % 5], price_cents: (12 + id % 209) * 100, cost_cents: (8 + id % 120) * 100 }
+      case 'suppliers': return { id, name: `Asia Supply Partner ${id}`, country_id: (id - 1) % 6 + 1, approved: true, restricted: false, capacity: 10000, reliability_bps: 9500, ...suppliers.find((supplier) => supplier.id === id) }
+      case 'warehouses': return { id, name: `${simulationMarkets[id - 1].country} Distribution Centre`, country_id: id }
+      case 'stores': return { id, name: `${simulationMarkets[Math.floor((id - 1) / 5)].country} Store ${id}`, country_id: Math.floor((id - 1) / 5) + 1 }
+      case 'inventory': {
+        const warehouse_id = Math.floor((id - 1) / 500) + 1
+        const product_id = (id - 1) % 500 + 1
+        return { id, warehouse_id, product_id, quantity: inventory?.get(`${warehouse_id}:${product_id}`) ?? 150 }
+      }
       case 'sales': return { id, product_id: (id - 1) % 500 + 1, store_id: (id - 1) % 30 + 1, quantity: 1 + id % 4, revenue_cents: (120 + id % 90) * 100, occurred_at: new Date(Date.UTC(2026, 5, 5 + id % 180)).toISOString() }
       case 'purchase-orders': return { id: `SIM-SEED-PO-${String(id).padStart(5, '0')}`, supplier_id: (id - 1) % 49 + 1, status: id === 1 ? 'DELAYED' : 'RECEIVED', total_cents: 200000 + id * 100 }
-      case 'budgets': return { id: 1, name: 'Asia emergency procurement (simulated)', allocated_cents: 20000000, reserved_cents: state.budget_reserved_cents }
+      case 'budgets': return { id: 1, name: 'Asia emergency procurement (simulated)', allocated_cents: BUDGET_CENTS, reserved_cents: state.budget_reserved_cents }
       case 'contracts': return { id, supplier_id: id, valid_until: '2035-01-01T00:00:00Z', terms: 'Synthetic contract. Net 30. USD settlement.' }
       case 'policies': return { id, name: ['Autonomous purchase limit: $5,000', 'Manager approval above $5,000', 'Executive approval above $25,000', 'Approved supplier', 'Restricted supplier denied', 'Valid contract', 'Supplier capacity', 'Available budget', 'No negative inventory', 'Bound approval'][id - 1] }
       default: return { id }
     }
   }
-  if (resource === 'quotes') rows.push(...options().map((option) => ({ id: option.quote_id, ...option })))
+  if (resource === 'quotes') rows.push(...Object.values(simulationScenarios).flatMap((scenario) => analyzeSimulationScenario(scenario).options.map((option) => ({ id: option.quote_id, product_id: scenario.product.id, ...option }))))
   else if (resource === 'audit') rows.push(...state.incidents.flatMap((incident) => incident.timeline))
-  else if (resource === 'outbox') rows.push(...state.incidents.map((incident) => ({ id: incident.event_id, event_type: 'SupplierDisruptionDetected', source: 'simulation stub', incident_id: incident.id })))
+  else if (resource === 'outbox') rows.push(...state.incidents.map((incident) => ({ id: incident.event_id, event_type: scenarioFor(incident).event_type, source: 'simulation stub', incident_id: incident.id })))
   else for (let id = 1; id <= total; id++) rows.push(generate(id))
   if (resource === 'purchase-orders') rows.push(...state.incidents.filter((item) => item.order).map((item) => ({ ...item.order })))
   const filtered = q ? rows.filter((row) => Object.values(row).some((value) => String(value).toLowerCase().includes(q))) : rows
@@ -194,17 +246,22 @@ function enterprise(state: SimulationState, resource: string, params: URLSearchP
 }
 
 function overview(state: SimulationState): Overview {
-  const markets = countries.map((name, index) => ({ name, code: codes[index], revenue_cents: 145000000 + index * 7100000 }))
+  const markets = simulationMarkets.map(({ country: name, code }, index) => ({ name, code, revenue_cents: 145000000 + index * 7100000 }))
   const revenue = markets.reduce((total, market) => total + market.revenue_cents, 0)
   const executed = state.incidents.filter((incident) => incident.order)
+  const protectedRevenue = executed.reduce((total, incident) => {
+    const quote = incident.analysis.options.find((item) => item.quote_id === incident.proposal?.quote_id)
+    if (!quote) throw new SimulationError('Saved simulation purchase is missing its supplier quote.')
+    return total + incident.analysis.at_risk_cents - quote.lost_revenue_cents
+  }, 0)
   return {
     revenue_cents: revenue, gross_profit_cents: revenue * 0.34, gross_margin_bps: 3400,
-    estimated_protected_cents: executed.length * 13200000,
+    estimated_protected_cents: protectedRevenue,
     active_incidents: state.incidents.filter((item) => !['RESOLVED', 'REJECTED', 'CANCELLED'].includes(item.status)).length,
     pending_approvals: state.approvals.filter((item) => item.status === 'PENDING' && Date.parse(item.expires_at) > Date.now()).length,
     completed_actions: executed.length, period: 'Simulated 180-day history', refreshed_at: new Date().toISOString(),
     markets, trend: [6, 7, 8, 9, 10, 11].map((month, index) => ({ year: 2026, month, revenue_cents: Math.round(revenue * [0.14, 0.15, 0.17, 0.16, 0.18, 0.2][index]) })),
-    formulas: { revenue: 'Fixed synthetic market stubs', protected: 'Simulated orders × seeded scenario exposure', completed: 'Simulated purchase orders only' },
+    formulas: { revenue: 'Fixed synthetic market stubs', protected: 'Scenario revenue at risk less expected lost revenue for each simulated purchase', completed: 'Simulated purchase orders only' },
   }
 }
 
@@ -223,11 +280,12 @@ export async function simulationRequest(path: string, body?: unknown): Promise<u
   else if (path === '/simulation/controls') response = state.controls
   else if (parts[0] === 'enterprise') response = enterprise(state, parts[1], url.searchParams)
   else if (path === '/simulation/failure') { state.controls.tool_failure = Boolean(input.enabled); response = { enabled: state.controls.tool_failure } }
-  else if (path === '/scenarios/supplier-disruption') {
-    const incident = newIncident()
-    addLog(incident, 'Simulated event adapter', 'system', 'SIMULATED: SupplierDisruptionDetected. Four-role rehearsal started; no model, Azure or backend calls.')
+  else if (parts[0] === 'scenarios' && parts.length === 2 && isSimulationScenarioId(parts[1])) {
+    const incident = newIncident(parts[1])
+    const scenario = simulationScenarios[parts[1]]
+    addLog(incident, 'Simulated event adapter', 'system', `SIMULATED: ${scenario.event_type}. ${scenario.description} Four-role rehearsal started; no model, Azure or backend calls.`)
     state.incidents.unshift(incident)
-    state.runs.push({ incident_id: incident.id, started_at: Date.now(), completed_steps: 0 })
+    state.runs.push({ incident_id: incident.id, started_at: Date.now(), completed_steps: 0, tool_failure: state.controls.tool_failure })
     response = incident
   } else if (parts[0] === 'incidents' && parts.length === 2) response = incidentById(state, parts[1])
   else if (parts[0] === 'incidents' && parts[2] === 'proposals') response = createProposal(state, incidentById(state, parts[1]), Number(input.quote_id), 'human')
@@ -238,21 +296,25 @@ export async function simulationRequest(path: string, body?: unknown): Promise<u
     const incident = incidentById(state, approval.proposal.incident_id)
     if (!incident.proposal || incident.proposal.digest !== approval.digest) throw new SimulationError('Proposal changed; approval is invalid.')
     approval.status = String(input.decision)
-    approval.decided_by = 'Simulated executive approver'
+    approval.decided_by = `Simulated ${approval.required_role.toLowerCase()}`
     approval.proposal.status = approval.status
     incident.proposal.status = approval.status
     transition(incident, approval.status)
-    addLog(incident, 'Demo executive', 'human', `SIMULATED: ${approval.status} purchase proposal. Scenario parameters recorded.`)
+    addLog(incident, approval.decided_by, 'human', `SIMULATED: ${approval.status} purchase proposal. Scenario parameters recorded.`)
     response = approval
   } else if (parts[0] === 'proposals' && parts[2] === 'execute') {
     const incident = state.incidents.find((item) => item.proposal?.id === parts[1])
     if (!incident?.proposal) throw new SimulationError('Proposal not found.')
     if (!incident.order) {
       const proposal = incident.proposal
+      const requiredRole = requiredApproval(proposal.total_cents)
       const approval = state.approvals.find((item) => item.proposal_id === proposal.id)
       const quote = incident.analysis.options.find((item) => item.quote_id === proposal.quote_id)
-      if (proposal.status !== 'APPROVED' || (proposal.total_cents > 500000 && (!approval || approval.status !== 'APPROVED' || Date.parse(approval.expires_at) <= Date.now()))) throw new SimulationError('A current approval is required.')
-      if (!quote?.eligible || state.budget_reserved_cents + proposal.total_cents > 20000000) throw new SimulationError('Supplier or budget policy denied execution.')
+      if (proposal.status !== 'APPROVED' || (requiredRole && (!approval || approval.status !== 'APPROVED' ||
+        approval.required_role !== requiredRole || approval.digest !== proposal.digest || Date.parse(approval.expires_at) <= Date.now()))) {
+        throw new SimulationError('A current approval is required.')
+      }
+      if (!quote?.eligible || state.budget_reserved_cents + proposal.total_cents > BUDGET_CENTS) throw new SimulationError('Supplier or budget policy denied execution.')
       incident.order = { id: `SIM-PO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, status: 'ORDERED', total_cents: proposal.total_cents }
       state.budget_reserved_cents += proposal.total_cents
       proposal.status = 'EXECUTED'
@@ -265,10 +327,13 @@ export async function simulationRequest(path: string, body?: unknown): Promise<u
     if (!incident.order || !incident.proposal) throw new SimulationError('Execute a purchase before recording delivery.')
     if (incident.order.status !== 'RECEIVED') {
       incident.order.status = 'RECEIVED'
-      state.received_units += incident.proposal.quantity
-      for (const market of incident.analysis.markets) { market.stock += incident.proposal.quantity / 2; market.coverage_days = (market.stock / market.daily_demand).toFixed(2) }
+      for (const market of incident.analysis.markets) {
+        market.stock += replenishmentUnits(market, incident.disruption_days)
+        market.coverage_days = (market.stock / market.daily_demand).toFixed(2)
+      }
       transition(incident, 'RESOLVED')
-      incident.summary = `SIMULATED: ${incident.proposal.quantity} units received, inventory recovered across Singapore and Malaysia. Estimated revenue protection is illustrative, not actual ROI.`
+      const markets = new Intl.ListFormat('en-US').format(incident.analysis.markets.map((market) => market.country))
+      incident.summary = `SIMULATED: ${incident.proposal.quantity} units received, inventory recovered in ${markets}. Estimated revenue protection is illustrative, not actual ROI.`
       addLog(incident, 'Simulated goods receipt', 'system', incident.summary)
     }
     response = incident.order

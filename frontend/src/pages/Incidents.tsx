@@ -6,17 +6,24 @@ import { money, number, timestamp } from '../lib/format'
 import { Badge, Button, Card, Confirm, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
 import { useOperation } from '../hooks/useOperation'
 import { useDataMode } from '../hooks/useDataMode'
+import { defaultSimulationScenario, simulationMarkets, simulationScenarios } from '../services/simulation-scenarios'
+
+const marketList = new Intl.ListFormat('en-US')
 
 export function IncidentsPage() {
   const simulated = useDataMode().mode === 'simulation'
   const query = useQuery({ queryKey: ['incidents'], queryFn: api.incidents, refetchInterval: 5000 })
-  return <><PageHeader eyebrow="Command centre" title="Business Incidents" description="Follow each disruption from first signal to verified recovery."
+  return <><PageHeader eyebrow="Command centre" title="Business Incidents" description="Follow each incident from first signal to verified recovery."
     action={<Link className="button button-default" to="/simulator">{simulated ? 'Run Simulated Scenario' : 'Create Local Incident'}<ArrowRight size={16} /></Link>} />
     {query.isPending ? <Loading /> : query.error ? <ErrorState error={query.error} retry={() => void query.refetch()} />
-      : <Card>{query.data.length === 0 ? <EmptyState title="No business incidents">Record a synthetic disruption in the simulator to explore the governed operating flow.</EmptyState> :
-        <div className="incident-list">{query.data.map((incident) => <Link key={incident.id} className="incident-list-item" to={`/incidents/${incident.id}`}>
-          <div className="incident-list-icon"><PackageCheck size={24} /></div><div><p className="eyebrow">Supplier disruption</p><h2>{incident.title}</h2><p className="secondary">Singapore & Malaysia · {incident.disruption_days}-day disruption · {timestamp(incident.created_at)}</p></div><Status value={incident.status} /><ArrowRight size={18} />
-        </Link>)}</div>}</Card>}
+      : <Card>{query.data.length === 0 ? <EmptyState title="No business incidents">{simulated ? 'Run a scenario in the simulator to explore the governed operating flow.' : 'Record a synthetic disruption in the simulator to explore the governed operating flow.'}</EmptyState> :
+        <div className="incident-list">{query.data.map((incident) => {
+          const scenario = simulated ? simulationScenarios[incident.scenario_id ?? defaultSimulationScenario] : undefined
+          const markets = scenario ? marketList.format(scenario.markets.map(({ country_id }) => simulationMarkets[country_id - 1].country)) : 'Singapore & Malaysia'
+          return <Link key={incident.id} className="incident-list-item" to={`/incidents/${incident.id}`}>
+            <div className="incident-list-icon"><PackageCheck size={24} /></div><div><p className="eyebrow">{scenario?.name ?? 'Supplier disruption'}</p><h2>{incident.title}</h2><p className="secondary">{markets} · {incident.disruption_days}-day {scenario ? 'window' : 'disruption'} · {timestamp(incident.created_at)}</p></div><Status value={incident.status} /><ArrowRight size={18} />
+          </Link>
+        })}</div>}</Card>}
   </>
 }
 
@@ -29,6 +36,7 @@ export function IncidentPage() {
   if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />
   const incident = query.data
   const { analysis, proposal, order } = incident
+  const scenario = simulated ? simulationScenarios[incident.scenario_id ?? defaultSimulationScenario] : undefined
   return <>
     <Link className="back-link" to="/incidents"><ArrowLeft size={14} />All Incidents</Link>
     <PageHeader eyebrow="Incident command centre" title={incident.title} description={`${analysis.product.name} · ${analysis.product.sku}`} action={<Status value={incident.status} />} />
@@ -38,7 +46,7 @@ export function IncidentPage() {
     <div className="incident-command-grid">
       <div className="stack">
         <Card title="Business exposure"><Badge tone="warning">High priority</Badge><p className="risk-value">{money(analysis.at_risk_cents)}</p><p className="secondary">Estimated revenue at risk without replenishment</p>
-          <div className="detail-divider" /><dl className="detail-list"><dt>Disruption window</dt><dd>{incident.disruption_days} days</dd><dt>Source</dt><dd>Synthetic supplier event</dd></dl>
+          <div className="detail-divider" /><dl className="detail-list"><dt>{scenario?.window_label ?? 'Disruption window'}</dt><dd>{incident.disruption_days} days</dd><dt>Source</dt><dd>{scenario?.source ?? 'Synthetic supplier event'}</dd></dl>
           <h3>Affected markets</h3>{analysis.markets.map((market) => <div className="coverage-row" key={market.code}><span className="market-code">{market.code}</span><div><strong>{market.country}</strong><small>{number(market.stock)} units · {market.daily_demand}/day forecast</small></div><Badge tone={Number(market.coverage_days) <= 3 ? 'warning' : 'success'}>{market.coverage_days}d</Badge></div>)}
           <p className="text-xs secondary">Coverage = warehouse inventory / daily forecast. All amounts USD.</p>
         </Card>
@@ -47,7 +55,7 @@ export function IncidentPage() {
       <Card title="Decision & execution timeline" note={<Badge tone="teal">Persisted evidence</Badge>}>
         <p className="card-subtitle">{simulated ? 'Simulated agent collaboration, tool evidence and governance checkpoints.' : 'Recorded operations, policy decisions and transaction records.'}</p>
         <ol className="timeline">{incident.timeline.map((event) => <li key={event.id}><span className={`timeline-icon ${event.kind === 'policy' ? 'violet' : ''}`}>{event.kind === 'policy' ? <ShieldCheck size={15} /> : <Check size={15} />}</span><div><div className="timeline-meta"><strong>{event.actor}</strong><time>{timestamp(event.created_at)}</time></div><p>{event.message}</p><span className="text-xs secondary">{event.kind} action</span></div></li>)}</ol>
-        {['DETECTED', 'ASSESSING', 'PLANNING'].includes(incident.status) && <div className="timeline-next"><Clock3 size={20} /><div><strong>{simulated ? 'Simulated workforce responding' : 'Ready for a governed proposal'}</strong><p>{simulated ? 'The browser is advancing a scripted four-role collaboration. The workflow will pause for your approval.' : 'Select an eligible quotation to begin policy validation. No agent activity is being simulated.'}</p></div></div>}
+        {['DETECTED', 'ASSESSING', 'PLANNING'].includes(incident.status) && <div className="timeline-next"><Clock3 size={20} /><div><strong>{simulated ? 'Simulated workforce responding' : 'Ready for a governed proposal'}</strong><p>{simulated ? 'The browser advances four scripted roles. Policy determines whether human approval is required.' : 'Select an eligible quotation to begin policy validation. No agent activity is being simulated.'}</p></div></div>}
         {incident.workflow?.error && <p className="mutation-error" role="alert">{incident.workflow.error}</p>}
         {incident.summary && <div className="summary-box"><h3>Recovery summary</h3><p>{incident.summary}</p></div>}
       </Card>
@@ -64,7 +72,7 @@ export function IncidentPage() {
               trigger={<Button className="full-width" disabled={operation.isPending}><PackageCheck size={16} />Simulate Goods Received</Button>} onConfirm={() => operation.mutate(() => api.receive(id))} />}
           </> : <p className="secondary">No proposal yet. Compare the quotations below.</p>}
         </Card>
-        <Card title="Governance guardrails"><ul className="guardrail-list"><li><ShieldCheck size={15} />Executive approval above $25,000</li><li><ShieldCheck size={15} />Approved suppliers & valid contracts</li><li><ShieldCheck size={15} />Exact-parameter approval binding</li><li><ShieldCheck size={15} />Atomic budget reservation</li></ul></Card>
+        <Card title="Governance guardrails"><ul className="guardrail-list"><li><ShieldCheck size={15} />Executive approval above $25,000</li>{simulated && <li><ShieldCheck size={15} />Manager approval over $5,000 up to $25,000</li>}<li><ShieldCheck size={15} />Approved suppliers & valid contracts</li><li><ShieldCheck size={15} />Exact-parameter approval binding</li><li><ShieldCheck size={15} />Atomic budget reservation</li></ul></Card>
       </div>
     </div>
     <Card title="Supplier alternatives" note={<span className="secondary text-xs">Estimated trade-offs · synthetic demand</span>}>

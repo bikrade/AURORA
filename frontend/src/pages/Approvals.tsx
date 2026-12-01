@@ -13,7 +13,7 @@ export function ApprovalsPage() {
   const operation = useOperation()
   return <>
     <PageHeader eyebrow="Human oversight" title="Approval Centre" description="Clear evidence. Exact parameters. You remain in control." />
-    <div className="notice"><ShieldCheck size={18} /><span>{simulated ? 'Simulated executive identity. These decisions affect browser simulation only, never actual purchases.' : 'Local development identity: Administrator. Real customer access requires validated Microsoft Entra authentication.'}</span></div>
+    <div className="notice"><ShieldCheck size={18} /><span>{simulated ? 'Each decision uses the required simulated approver role and affects only browser data, never actual purchases.' : 'Local development identity: Administrator. Real customer access requires validated Microsoft Entra authentication.'}</span></div>
     {operation.error && <p className="mutation-error" role="alert">{operation.error.message}</p>}
     {operation.isSuccess && <p className="success-text" role="status">Decision recorded. The transaction still requires execution-time validation.</p>}
     {query.isPending ? <Loading /> : query.error ? <ErrorState error={query.error} retry={() => void query.refetch()} /> :

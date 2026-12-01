@@ -23,6 +23,14 @@ milestones. No hosted agent or deployed URL is claimed.
 - Browser-only simulation: four scripted roles/tools, financial stubs, approval
   pause, purchase/budget reservation, receipt/recovery, persistence, confirmed
   isolated reset and controlled tool failure. No model calls are claimed.
+- Three runnable browser cases: supplier disruption (executive approval),
+  promotion demand surge (manager approval) and warehouse stock discrepancy
+  (within the autonomous limit). Each has separate forecasts, purchase quotes
+  and stock recovery measurements. Older saved supplier disruptions still work.
+  Connected mode retains the single supplier-disruption rehearsal.
+- Executive Overview explains the four workflow steps, defines each progress
+  metric and links to pending decisions. Historical sales and margin are separate
+  from projected scenario impact; the monthly chart has a readable values table.
 - Node-only quickstart, VS Code launch/tasks, standalone frontend Dockerfile and
   nginx SPA hosting configuration.
 - Pinned-action CI with static build artifact/container checks and manual OIDC
@@ -33,15 +41,17 @@ milestones. No hosted agent or deployed URL is claimed.
 Local validation on 2026-12-01:
 
 - Backend: Ruff check and format check, strict mypy, **22 pytest tests passed**.
-- Frontend: ESLint, TypeScript/Vite production build, **7 Vitest tests passed**.
-- Production browser-only suite: **8 Playwright tests passed**, including a
-  complete scenario with all API/external requests blocked, reload persistence,
-  explicit 503/404 failover and injected failure/reset.
+- Frontend: ESLint, TypeScript/Vite production build, **10 Vitest tests passed**.
+- Production browser-only suite: **10 Playwright tests passed**, including all
+  three scenario journeys with all API/external requests blocked, overview
+  values before and after purchase, reload persistence, explicit 503/404 failover
+  and injected failure/reset.
 - Connected browser suite: **7 Playwright tests passed** with an isolated seeded
   backend, purchase/receipt flow, explorer, themes, presentation and errors.
 - Both suites capture eight main pages at 1440x900, 1920x1080, 1280x800 and
   390x844 and assert no horizontal viewport overflow. Additional screenshots
-  capture simulation startup, pending incident/approval and recovery.
+  capture simulation startup, pending incident/approval, the light-mode overview
+  with an approval waiting and recovery.
 - `actionlint` passed both GitHub workflow definitions.
 - Runtime frontend audit: **0 vulnerabilities**. Full dev audit has an unresolved
   Windows-only cross-spawn advisory propagated through eight package entries;
