@@ -10,6 +10,7 @@ import { useDataMode } from '../hooks/useDataMode'
 import { defaultSimulationScenario } from '../services/simulation-scenarios'
 import { autonomousPurchaseLimitCents, simulationAutonomyLabel, simulationAutonomyLevels } from '../services/simulation-autonomy'
 import { formatDuration } from '../services/simulation-story'
+import { isArchitectureOutcome } from '../features/architecture/context'
 
 const marketList = new Intl.ListFormat('en-US')
 
@@ -117,5 +118,9 @@ export function IncidentPage() {
         </tr>)}
       </tbody></table></div><p className="chart-footnote">{analysis.methodology}</p>
     </Card>}
+    {isArchitectureOutcome(incident.status) && <section className="arch-behind card">
+      <div><h2>Behind the intelligence</h2><p className="secondary">Discover the Microsoft technology architecture that enables autonomous enterprise operations.</p></div>
+      <Link className="button button-secondary" to="/architecture" state={{ incidentId: incident.id }}>Explore Architecture <ArrowRight size={16} aria-hidden="true" /></Link>
+    </section>}
   </>
 }

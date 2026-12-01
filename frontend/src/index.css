@@ -369,6 +369,8 @@ select { background: var(--surface); color: var(--text); border: 1px solid var(-
 .source-ribbon p { color: var(--secondary); font-size: 11px; flex: 1; }
 .source-ribbon .button { font-size: 10px; }
 .source-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.arch-behind { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.arch-behind p { color: var(--secondary); font-size: 12px; }
 .demo-reset-success { margin-bottom: 16px; }
 .source-simulation { border-color: color-mix(in srgb, var(--warning) 25%, var(--border)); }
 .source-simulation > span { color: var(--warning); }

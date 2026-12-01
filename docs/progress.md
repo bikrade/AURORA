@@ -3,6 +3,9 @@
 ## Current milestone
 
 Local enterprise, command centre and independent dual-mode demo implemented.
+The [Architecture Gallery](architecture-gallery.md) and
+[EBC presentation](ebc-presentation-guide.md) use the ten supplied SVG
+compositions without changing the source artwork or palette.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
@@ -18,6 +21,13 @@ milestones. No hosted agent or deployed URL is claimed.
   concurrency/idempotency controls, audit and persisted outbox records.
 - React command centre, workforce, incident details, approvals, enterprise
   explorer, simulator, observability and architecture; themes/presentation mode.
+- Architecture Gallery is reachable from the picker, sidebar and completed
+  outcomes. It preserves incident and workspace context, offers an explicit
+  Current Implementation view, and works without any backend for guest and
+  Simulation viewers. The SVG viewer supports whole-canvas zoom/pan, keyboard
+  navigation, full screen, guided highlights, service details, and SVG/PNG export.
+  Industry evidence sits alongside the unmodified reference. The UI follows
+  dark/light theme without changing the supplied diagram colors.
 - Startup industry picker for Retail, Banking, Manufacturing, Healthcare, Telco
   and Engineering; separate Retail Connected Data launch. Industry-specific URLs
   restore the correct picker selection on refresh. The updated headline and
@@ -56,7 +66,22 @@ milestones. No hosted agent or deployed URL is claimed.
 
 ## Executed validation
 
-Local validation on 2026-12-01:
+Architecture Gallery on 2026-12-01:
+
+- The ten installed SVG assets match the supplied originals byte for byte.
+  Chromium checks that the inline artwork preserves the original geometry,
+  text and styling attributes and scales uniformly. Playwright captured all
+  ten in both themes at 1920×1080, 1440×900 and 1280×800. The 20 reviewed
+  1440×900 canvases are checked-in screenshot baselines.
+- The gallery tests cover picker/sidebar/incident navigation, keyboard
+  controls, pan, zoom, full screen, menu and SVG activation, drawer focus
+  restoration, real asset exports, status disclosure and 390px/820px layouts.
+  **26 offline browser tests passed**, including 12 gallery tests and the
+  existing simulations. The production build, ESLint, **34 frontend unit
+  tests**, **7 connected browser tests** and **22 backend tests** passed
+  locally. No cloud services were provisioned.
+
+Prior simulation milestone validation on 2026-12-01:
 
 - Backend: Ruff check and format check, strict mypy, **22 pytest tests passed**.
 - Frontend: ESLint, TypeScript/Vite production build, **31 Vitest tests passed**.

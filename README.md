@@ -63,13 +63,23 @@ or replaying a purchase. The local backend includes synthetic seed data; actual
 data requires a populated, schema-compatible database. Genuine Foundry inference
 and production authentication are not implemented yet.
 
+## Architecture Gallery and EBC presentation
+
+Open **Explore the Microsoft Technology Architecture** from the industry picker,
+or **Architecture Gallery** from a workspace. Ten interactive, fixed SVG
+diagrams work without credentials in both dark and light themes. Use **Start
+EBC Presentation** for a full-screen briefing. **Current Implementation**
+separates today's demo from the target Microsoft architecture.
+See the [briefing guide](docs/ebc-presentation-guide.md) and
+[gallery maintenance guide](docs/architecture-gallery.md).
+
 ## Local API and Azure hosting
 
 [Operations guide](docs/deployment.md): connected setup, shared-machine Node
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified locally:** 22 backend tests, 31 frontend unit tests and 21 browser
+**Verified locally:** 22 backend tests, 34 frontend unit tests and 33 browser
 tests; production build, lint and type checks pass. Remote validation is tracked
 in [GitHub Actions](https://github.com/bikrade/AURORA/actions). No Azure deployment
 is claimed. See [progress](docs/progress.md) and the

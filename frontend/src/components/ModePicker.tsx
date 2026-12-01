@@ -1,4 +1,5 @@
 import { ArrowRight, Cloud, CodeXml, Factory, HeartPulse, Landmark, RadioTower, ShoppingBag, WifiOff, type LucideIcon } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useDataMode } from '../hooks/useDataMode'
 import { simulationIndustries, simulationIndustryIds, type SimulationIndustryId } from '../services/simulation-industries'
 import { AppFooter, Button } from './ui'
@@ -15,7 +16,7 @@ export function ModePicker() {
     <div className="mode-brand"><img src="/branding/aurora.svg" width="56" height="56" alt="" /><span translate="no">AURORA</span></div>
     <p className="eyebrow">Industry demo portfolio</p>
     <h1>Your agents. Your data. Your choice.</h1>
-    <p className="mode-intro">Choose the industry you want to show. Each browser-only demo has three scenarios and four levels of agent autonomy. No Azure services or credentials required.</p>
+    <p className="mode-intro">Choose the industry you want to show. Each demo has three scenarios and four levels of agent autonomy.</p>
     <fieldset className="industry-picker">
       <legend>Choose an industry</legend>
       <div className="industry-grid">{simulationIndustryIds.map((id) => {
@@ -39,6 +40,9 @@ export function ModePicker() {
       <div><h2>Connected Data</h2><p>Uses your configured Retail backend. Other industries are available in Simulation only.</p></div>
       <Button variant="secondary" onClick={() => choose('connected')}>Connect to Backend<ArrowRight size={16} aria-hidden="true" /></Button>
     </section>
+    <Link className="button button-ghost" to="/architecture" state={industryId === 'retail' ? undefined : { industryPreview: industryId }}>
+      Explore the Microsoft Technology Architecture <ArrowRight size={16} aria-hidden="true" />
+    </Link>
     <div className="mode-picker-footer"><span>Sense. Think. Collaborate. Act.</span><ResetDemoButton /></div>
     <DemoResetFeedback />
     <AppFooter />

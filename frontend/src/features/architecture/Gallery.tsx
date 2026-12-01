@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, BookOpen, Brain, Cpu, Database, GitBranch, Globe, Grid2X2, Layers3, Moon, Network, Presentation, ShieldCheck, Sun, Waypoints, Workflow, type LucideIcon } from 'lucide-react'
+import { Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { AppFooter, Badge, Button, Card, EmptyState, PageHeader } from '../../components/ui'
+import { useDataMode } from '../../hooks/useDataMode'
+import { ArchitecturePage as CurrentImplementation } from '../../pages/Operations'
+import { isSimulationIndustryId, simulationIndustries } from '../../services/simulation-industries'
+import { ArchitectureViewer } from './ArchitectureViewer'
+import { SvgArchitectureThumbnail } from './components/SvgArchitectureThumbnail'
+import { isArchitectureOutcome, type GalleryContext, type GalleryOrigin } from './context'
+import { diagrams, diagramNumber, diagramPath } from './diagrams'
+import type { Diagram } from './types'
+import './architecture.css'
+
+function useOrigin(): GalleryOrigin {
+  const { state } = useLocation()
+  if (!state || typeof state !== 'object') return {}
+  const incidentId = 'incidentId' in state ? state.incidentId : undefined
+  const industryPreview = 'industryPreview' in state ? state.industryPreview : undefined
+  return {
+    incidentId: typeof incidentId === 'string' && /^[a-z0-9-]{1,80}$/i.test(incidentId) ? incidentId : undefined,
+    industryPreview: isSimulationIndustryId(industryPreview) ? industryPreview : undefined,
+  }
+}
+
+function useIndustry(origin: GalleryOrigin) {
+  const { mode, industry, industryId } = useDataMode()
+  if (mode) return industry
+  if (isSimulationIndustryId(origin.industryPreview)) return simulationIndustries[origin.industryPreview]
+  return industryId !== 'retail' ? industry : undefined
+}
+
+const galleryIcons: Record<string, LucideIcon> = {
+  'microsoft-ecosystem': Globe, 'solution-architecture': Layers3, 'agent-harness': Cpu, 'fabric-onelake': Database,
+  'microsoft-iq': Brain, 'agent-365': Network, 'governed-connectivity': Waypoints, 'zero-trust-security': ShieldCheck,
+  'autonomous-execution': Workflow, 'github-devsecops': GitBranch,
+}
+
+function GalleryCard({ diagram, index, origin, featured = false }: { diagram: Diagram; index: number; origin: GalleryOrigin; featured?: boolean }) {
+  const Icon = galleryIcons[diagram.id] ?? Layers3
+  return <Link className={`arch-gallery-card${featured ? ' arch-featured' : ''}`} data-tone={diagram.category}
+    to={diagramPath(diagram)} state={origin} aria-label={`${diagramNumber(index)} — ${diagram.shortTitle}`}>
+    <div className="arch-card-text">
+      <div className="arch-card-index"><Icon size={20} aria-hidden="true" /><span>{diagramNumber(index)}</span></div>
+      <h2>{diagram.shortTitle}{!featured && <ArrowRight className="arch-card-arrow" size={15} aria-hidden="true" />}</h2><p>{diagram.gallerySubtitle}</p>
+      {featured && <span className="arch-explore">Explore Microsoft Ecosystem <ArrowRight size={17} aria-hidden="true" /></span>}
+    </div>
+    <SvgArchitectureThumbnail diagramId={diagram.id} />
+  </Link>
+}
+
+function Gallery() {
+  const [params] = useSearchParams()
+  const current = params.get('tab') === 'current'
+  const origin = useOrigin()
+  const industry = useIndustry(origin)
+  const { mode } = useDataMode()
+  return <>
+    <nav className="arch-tabs" aria-label="Architecture views">
+      <Link to="/architecture" state={origin} aria-current={current ? undefined : 'page'}><Grid2X2 size={16} aria-hidden="true" /> Architecture Gallery</Link>
+      <Link to="/architecture?tab=current" state={origin} aria-current={current ? 'page' : undefined}><BookOpen size={16} aria-hidden="true" /> Current Implementation</Link>
+      {origin.incidentId && <Link className="arch-origin-link" to={`/incidents/${origin.incidentId}`}><ArrowLeft size={15} aria-hidden="true" /> Return to incident</Link>}
+    </nav>
+    {current ? <>
+      <p className="arch-current-scope">Browser simulation available · Connected Retail backend is local · No verified Azure deployment.</p>
+      <CurrentImplementation />
+    </> : <>
+      <section className="arch-gallery-hero">
+        <PageHeader eyebrow="Microsoft Agentic Enterprise Platform" title="The architecture behind autonomy"
+          description="Explore the Microsoft technology ecosystem enabling intelligent, connected, secure and governed autonomous enterprises." />
+        <div className="arch-hero-meta"><Badge tone="teal">Microsoft reference architecture</Badge>
+          <span>{industry ? `AURORA ${industry.name}` : 'Enterprise overview'} · {mode ? 'Demo context preserved' : 'No demo connection required'}</span>
+        </div>
+        <div className="arch-hero-actions">
+          <Link className="button button-default" to="/architecture/presentation" state={origin}><Presentation size={17} aria-hidden="true" /> Start EBC Presentation</Link>
+          <Link className="button button-secondary" to="/architecture?tab=current" state={origin}>View Current Implementation</Link>
+        </div>
+      </section>
+      <GalleryCard diagram={diagrams[0]} index={0} origin={origin} featured />
+      <div className="arch-gallery-grid">{diagrams.slice(1).map((diagram, i) => <GalleryCard diagram={diagram} index={i + 1} origin={origin} key={diagram.id} />)}</div>
+    </>}
+  </>
+}
+
+function DiagramRoute({ presentation = false }: { presentation?: boolean }) {
+  const { diagramId } = useParams()
+  const index = diagramId ? diagrams.findIndex((diagram) => diagram.id === diagramId) : 0
+  const diagram = diagrams[index]
+  const origin = useOrigin()
+  const industry = useIndustry(origin)
+  const { simulationLevel, api, mode } = useDataMode()
+  const outcome = useQuery({
+    queryKey: ['architecture-outcome', origin.incidentId ?? 'recent'],
+    enabled: diagram?.id === 'autonomous-execution' && mode !== null,
+    queryFn: async () => {
+      const id = origin.incidentId ?? (await api.incidents()).find((incident) => isArchitectureOutcome(incident.status))?.id
+      if (!id) return null
+      const incident = await api.incident(id)
+      return isArchitectureOutcome(incident.status) ? incident : null
+    },
+  })
+  const context: GalleryContext = { industry, incident: outcome.data ?? undefined, level: outcome.data?.autonomy_level ?? simulationLevel, source: mode }
+  if (!diagram) return <Card><EmptyState title="Architecture diagram not found"><Link to="/architecture" state={origin}>Return to Architecture Gallery</Link></EmptyState></Card>
+  return <ArchitectureViewer key={diagram.id} diagram={diagram} index={index} context={context}
+    presentation={presentation} origin={origin} outcomeFailed={outcome.isError} />
+}
+
+function ArchitectureRoutes() {
+  return <Routes>
+    <Route index element={<Gallery />} />
+    <Route path="presentation" element={<DiagramRoute presentation />} />
+    <Route path="presentation/:diagramId" element={<DiagramRoute presentation />} />
+    <Route path=":diagramId" element={<DiagramRoute />} />
+    <Route path="*" element={<Card><EmptyState title="Architecture page not found"><Link to="/architecture">Return to Architecture Gallery</Link></EmptyState></Card>} />
+  </Routes>
+}
+
+export default function ArchitectureFeature() {
+  const { mode } = useDataMode()
+  const { pathname, search } = useLocation()
+  const [light, setLight] = useState(false)
+  const theater = /^\/architecture\/presentation(?:\/|$)/.test(pathname)
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname, search])
+  useEffect(() => {
+    if (mode) return
+    document.documentElement.classList.toggle('theme-light', light)
+    return () => document.documentElement.classList.remove('theme-light')
+  }, [light, mode])
+  if (mode) return <ArchitectureRoutes />
+  return <main className={`arch-guest ${theater ? 'arch-guest-presentation' : ''}`}>
+    {!theater && <header className="arch-guest-header">
+      <Link className="button button-ghost" to="/"><ArrowLeft size={16} aria-hidden="true" /> Choose industry</Link>
+      <span className="arch-ebc-brand"><img src="/branding/aurora.svg" width={28} height={28} alt="" /> AURORA</span>
+      <Button type="button" variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={() => setLight(!light)}>
+        {light ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+      </Button>
+    </header>}
+    <ArchitectureRoutes />
+    {!theater && <AppFooter note="Reference architecture. No services activated." />}
+  </main>
+}

@@ -398,8 +398,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1920, height: 108
   test(`offline pages render without viewport overflow at ${viewport.width}`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)
     for (const route of ['/', '/agents', '/incidents', '/approvals', '/enterprise', '/simulator', '/observability', '/architecture']) {
-      await page.goto(route)
+      await page.goto(route === '/architecture' ? '/' : route)
       await page.getByRole('button', { name: 'Launch Simulation' }).click()
+      if (route === '/architecture') {
+        if (viewport.width === 390) await page.getByRole('button', { name: 'Open navigation' }).click()
+        await page.getByRole('link', { name: 'Architecture Gallery', exact: true }).click()
+      }
       await expect(page.locator('main h1')).toBeVisible()
       await page.locator('.loading-state').waitFor({ state: 'hidden' })
       if (route === '/simulator') await expect(page.getByRole('button', { name: /^Run Simulation:/ })).toHaveCount(3)

@@ -96,6 +96,30 @@ timestamp and typed payload. At-least-once delivery requires unique consumer
 receipts, transactional outbox, bounded retries, observable dead letters and
 execution-time concurrency control. Local adapters must be labeled local.
 
+## Architecture Gallery and EBC presentation
+
+The browser-only [Architecture Gallery](docs/architecture-gallery.md) presents
+the ten supplied Microsoft reference SVGs without changing their composition.
+The industry picker, app navigation and completed outcomes all lead to the
+gallery. EBC presentation retains the current industry, mode, autonomy level
+and originating incident. The viewer is read-only and makes no service calls
+in guest or Simulation mode; Connected mode can read an existing outcome.
+
+The reference separates Foundry models from the Agent Framework harness and
+places Agent 365 fleet governance alongside, not in, runtime request paths.
+Fabric OneLake is an analytical foundation: use supported source-specific
+Mirroring, shortcuts, pipelines and streams, never direct writes from agents
+into analytical copies. Only deterministic policy and the transaction gateway
+can authorize consequential writes. Identity, network, data, AI runtime
+protection, audit and DevSecOps controls are distinct layers.
+
+**Current Implementation** is separate from the reference, with actual browser
+simulation, local backend behavior and explicit deployment limitations. Product
+maturity, AURORA implementation and any future verified Azure deployment are
+independent facts. Architecture walkthroughs do not activate services or
+execute business transactions. Industry labels and actual outcome evidence
+appear alongside the reference SVGs without changing their authored text.
+
 ## Data requirements
 
 Reproducible seed, fixed random seed and reference date, 180 historical days:

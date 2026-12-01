@@ -50,7 +50,7 @@ Subtle borders/shadows. CSS grid/flex, not runtime measurement.
 Persistent left sidebar with COMMAND CENTRE (Executive Overview, Agent Workforce,
 Business Incidents, Approval Centre), ENTERPRISE (Enterprise Data, Sales &
 Inventory, Suppliers & Procurement), INTELLIGENCE (Agent Observability,
-Evaluations, Architecture), DEMONSTRATION (Scenario Simulator, Demo Settings).
+Evaluations, Architecture Gallery), DEMONSTRATION (Scenario Simulator, Demo Settings).
 Only implemented pages are navigation links; roadmap is clearly separate.
 On mobile use an accessible menu with focus handling, never an overflowing rail.
 
@@ -130,6 +130,34 @@ artificial reasoning delay.
 Presentation mode: collapsible navigation, larger readable content, reduced
 technical clutter, visible policy/approval/execution stages and easy exit.
 No automatic scroll without opt-in.
+
+### Architecture Gallery
+
+Architecture Gallery presentation diagrams use fixed SVG compositions as their visual source of truth. React provides interactivity and presentation controls. Automatic graph layout must not alter approved architecture diagrams.
+
+Keep the ecosystem map featured, followed by numbered cards with one-line
+descriptions, semantic icons and miniature SVG previews. Use named layers and
+even tiles with explicit text baselines, orthogonal routes or radial spokes.
+Preserve `viewBox`, aspect ratio, typography and authored colors in both
+themes and on export. On presentation screens, fit and pan/zoom the whole SVG
+without changing portrait or landscape artwork.
+
+Use graphite for engineering, blue for Azure runtime, violet for Foundry,
+teal for Fabric, emerald for governance, amber for approval and red for denial.
+The supplied dark artwork stays dark in either theme. The surrounding
+application chrome and service details follow the selected theme. Solid
+arrows are target runtime paths; dashed lines indicate non-mandatory
+relationships. Use official, permitted assets in the service drawer and
+neutral icons otherwise. Display status and industry outcomes alongside the
+artwork; do not paint deployment badges over the original labels.
+
+Use focusable diagram controls and an equivalent services list for narrow
+screens. Service selection opens a focus-trapped drawer with implementation
+and maturity badges, a contextual example and a documentation link. EBC mode
+minimizes chrome, preserves theme and keeps zoom, slide navigation and exit
+available. Check rendered source attributes, uniform scaling and reference
+screenshot diffs in both themes. See the
+[gallery maintenance guide](docs/architecture-gallery.md).
 
 ## Components and states
 

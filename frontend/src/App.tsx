@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Activity, ArrowUpRight, Bell, Bot, ChevronRight, CircleHelp, Database, Expand, FileCheck2, Gauge, GitBranch, Menu, Moon, PanelLeftClose, Play, Siren, Sun, X } from 'lucide-react'
@@ -8,8 +8,8 @@ import { OverviewPage } from './pages/Overview'
 import { IncidentPage, IncidentsPage } from './pages/Incidents'
 import { ApprovalsPage } from './pages/Approvals'
 import { EnterprisePage } from './pages/Enterprise'
-import { ArchitecturePage, ObservabilityPage, SimulatorPage, WorkforcePage } from './pages/Operations'
-import { AppFooter, Badge, Button, Card, EmptyState } from './components/ui'
+import { ObservabilityPage, SimulatorPage, WorkforcePage } from './pages/Operations'
+import { AppFooter, Badge, Button, Card, EmptyState, Loading } from './components/ui'
 import { DataModeContext, useDataMode } from './hooks/useDataMode'
 import { ModePicker, ConnectionFailover } from './components/ModePicker'
 import { DemoResetFeedback, ResetDemoButton } from './components/SimulationControls'
@@ -19,11 +19,14 @@ import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './
 import { simulationIndustries, type SimulationIndustryId } from './services/simulation-industries'
 import './index.css'
 
+const ArchitectureFeature = lazy(() => import('./features/architecture/Gallery'))
+const architecture = <Suspense fallback={<Loading />}><ArchitectureFeature /></Suspense>
+
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } })
 const navigation = [
   { section: 'Command Centre', items: [{ path: '/', name: 'Executive Overview', icon: Gauge }, { path: '/agents', name: 'Agent Workforce', icon: Bot }, { path: '/incidents', name: 'Business Incidents', icon: Siren }, { path: '/approvals', name: 'Approval Centre', icon: FileCheck2 }] },
   { section: 'Enterprise', items: [{ path: '/enterprise', name: 'Enterprise Data', icon: Database }] },
-  { section: 'Intelligence', items: [{ path: '/observability', name: 'Agent Observability', icon: Activity }, { path: '/architecture', name: 'Architecture', icon: GitBranch }] },
+  { section: 'Intelligence', items: [{ path: '/observability', name: 'Agent Observability', icon: Activity }, { path: '/architecture', name: 'Architecture Gallery', icon: GitBranch }] },
   { section: 'Demonstration', items: [{ path: '/simulator', name: 'Scenario Simulator', icon: Play }] },
 ]
 
@@ -37,8 +40,10 @@ function Shell() {
   useEffect(() => { document.documentElement.classList.toggle('theme-light', light); return () => document.documentElement.classList.remove('theme-light') }, [light])
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 15000 })
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview, refetchInterval: 10000 })
-  const current = navigation.flatMap((group) => group.items).find((item) => item.path === location.pathname)?.name ?? 'Incident Detail'
-  return <div className={`app-shell ${light ? 'theme-light' : ''} ${presentation ? 'presentation-mode' : ''}`}>
+  const isGallery = /^\/architecture(?:\/|$)/.test(location.pathname)
+  const theater = /^\/architecture\/presentation(?:\/|$)/.test(location.pathname)
+  const current = isGallery ? 'Architecture Gallery' : navigation.flatMap((group) => group.items).find((item) => item.path === location.pathname)?.name ?? 'Incident Detail'
+  return <div className={`app-shell ${light ? 'theme-light' : ''} ${presentation ? 'presentation-mode' : ''}${theater ? ' architecture-presenting' : ''}`}>
     <a className="skip-link" href="#main-content">Skip to Main Content</a>
     <aside className={`sidebar ${menu ? 'mobile-open' : ''}`} aria-label="Main navigation">
       <Link to="/" className="brand" onClick={() => setMenu(false)}><img src="/branding/aurora.svg" width="40" height="40" alt="" /><span><strong translate="no">AURORA</strong><small>Autonomous Enterprise</small></span></Link>
@@ -65,7 +70,7 @@ function Shell() {
         <Route path="/incidents" element={<IncidentsPage />} /><Route path="/incidents/:id" element={<IncidentPage />} />
         <Route path="/approvals" element={<ApprovalsPage />} /><Route path="/enterprise" element={<EnterprisePage />} />
         <Route path="/simulator" element={<SimulatorPage />} /><Route path="/observability" element={<ObservabilityPage />} />
-        <Route path="/architecture" element={<ArchitecturePage />} />
+        <Route path="/architecture/*" element={architecture} />
         <Route path="*" element={<Card><EmptyState title="Page not found"><Link to="/">Return to Executive Overview</Link></EmptyState></Card>} />
       </Routes><AppFooter note={simulated ? 'Simulation only. No actual model calls.' : 'Connected services. Transparent decisions.'} /></main>
     </div>
@@ -79,7 +84,8 @@ export default function App() {
   const [simulationLevel, setSimulationLevel] = useState<SimulationAutonomyLevel>(defaultSimulationAutonomyLevel)
   const [demoEpoch, setDemoEpoch] = useState(0)
   const [demoResetFeedback, setDemoResetFeedback] = useState<{ success: boolean; message: string } | null>(null)
-  const base = mode === 'simulation' ? simulationBasePath(industryId) : ''
+  const base = mode === 'simulation' ? simulationBasePath(industryId) : mode === null
+    ? simulationBasePath(simulationIndustryFromPath(window.location.pathname)) : ''
   const industry = mode === 'connected' ? simulationIndustries.retail : simulationIndustries[industryId]
   const api = useMemo(() => createApi(mode === 'simulation' ? { mode, industry: industryId } : { mode: 'connected' }), [mode, industryId])
   const selectIndustry = (id: SimulationIndustryId) => {
@@ -118,7 +124,7 @@ export default function App() {
   }, [mode])
   useEffect(() => {
     const onHistory = () => {
-      if (mode !== null && isWorkspacePath(window.location.pathname, base)) return
+      if (isWorkspacePath(window.location.pathname, base)) return
       client.clear()
       setMode(null)
       setIndustryId(simulationIndustryFromPath(window.location.pathname))
@@ -130,5 +136,9 @@ export default function App() {
   return <QueryClientProvider client={client}><DataModeContext.Provider value={{
     api, industry, industryId, selectIndustry, mode, choose, connectionError, clearConnectionError: () => setConnectionError(null),
     simulationLevel, setSimulationLevel, resetDemo, demoResetFeedback,
-  }}><MotionConfig reducedMotion="user">{mode ? <BrowserRouter key={`${mode}-${base}-${demoEpoch}`} basename={base || '/'}><Shell /></BrowserRouter> : <ModePicker />}</MotionConfig></DataModeContext.Provider></QueryClientProvider>
+  }}><MotionConfig reducedMotion="user">
+    <BrowserRouter key={`${mode}-${base}-${demoEpoch}`} basename={base || '/'}>
+      {mode ? <Shell /> : <Routes><Route path="/architecture/*" element={architecture} /><Route path="*" element={<ModePicker />} /></Routes>}
+    </BrowserRouter>
+  </MotionConfig></DataModeContext.Provider></QueryClientProvider>
 }
