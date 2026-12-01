@@ -1,0 +1,114 @@
+# Implementation progress
+
+## Current milestone
+
+Local enterprise, command centre and independent dual-mode demo implemented.
+Cloud autonomous operation and Azure deployment remain separate, incomplete
+milestones. No hosted agent or deployed URL is claimed.
+
+## Implemented
+
+- Durable requirements/design, onboarding, instructions and nine ADRs.
+- 29-table SQLAlchemy schema and initial Alembic migration.
+- Reproducible enterprise: six countries, 30 stores, six warehouses, 50 suppliers,
+  500 products, 5,000 customers, 50,000 sales, 2,000 purchase orders, 50 contracts
+  and ten policies, with 180 days of synthetic history.
+- FastAPI overview/explorer/incident/proposal/approval/purchase/receipt APIs,
+  deterministic supplier economics, policy and transaction revalidation,
+  concurrency/idempotency controls, audit and persisted outbox records.
+- React command centre, workforce, incident details, approvals, enterprise
+  explorer, simulator, observability and architecture; themes/presentation mode.
+- Startup industry picker for Retail, Banking, Manufacturing, Healthcare, Telco
+  and Engineering; separate Retail Connected Data launch. Industry-specific URLs
+  restore the correct picker selection on refresh. The updated headline and
+  attribution footer are shared across the launch and app experience.
+- Browser-only simulation: four scripted roles/tools, financial stubs, approval
+  pause, purchase/budget reservation, receipt/recovery, persistence, confirmed
+  isolated reset and controlled tool failure. No model calls are claimed.
+- One engine and a typed catalog support 18 scenarios across six industries.
+  Every case supports L1 Observe, L2 Recommend, L3 Act with approval and L4 Act
+  autonomously within limits. Retail, Manufacturing and Telco scenarios are
+  unchanged. Banking now covers payment cutoff, onboarding and reporting
+  evidence; Healthcare covers operating room logistics, bed turnaround and
+  claims review; Engineering compares runbooks for checkout recovery, release
+  readiness and non-production spend. Those three profiles define specialist
+  names, responsibilities and evidence sources under the Chief Operating Agent.
+  All actions are simulated and no regulated or live system decisions are made.
+- Executive Overview and Scenario Simulator share the autonomy selector. Recent
+  runs show their stored levels. Dashboard definitions, approval links and
+  projected impact remain separate from the historical business baseline.
+- Simulation incidents show colour-coded agent handoffs and one key takeaway
+  per agent step with expandable evidence. Outcome cards explain observed stock
+  risk, the recommendation and its cost advantage, approval status, automatic
+  purchase, spending stops and changes to stock cover after receipt. The
+  simulator and simulation incidents link back to Executive Overview.
+- Browsing, approvals, budget, controls and saved runs are isolated by industry.
+  Confirmed Reset Demo restores only the active industry's stock or capacity
+  and budget, clears its history, and selects L3. Existing Retail runs remain
+  readable; revised fixtures use a new profile revision. Connected failures
+  offer explicit failover without replay or silent data mixing.
+- Node-only quickstart, VS Code launch/tasks, standalone frontend Dockerfile and
+  nginx SPA hosting configuration.
+- Private [AURORA source repository](https://github.com/bikrade/AURORA).
+  Pinned-action CI with static build artifact/container checks; see
+  [Actions](https://github.com/bikrade/AURORA/actions) for the current result.
+  The manual read-only Azure inventory workflow remains gated.
+
+## Executed validation
+
+Local validation on 2026-12-01:
+
+- Backend: Ruff check and format check, strict mypy, **22 pytest tests passed**.
+- Frontend: ESLint, TypeScript/Vite production build, **31 Vitest tests passed**.
+  The unit suite covers all 72 industry/scenario/level combinations, isolation,
+  budget exhaustion, legacy Retail data and fulfillment/reset behavior.
+- Production browser-only suite: **14 Playwright tests passed** with the
+  production bundle. The suite covers the six industry profiles on the
+  picker, Banking and Engineering execution/recovery, Healthcare observation,
+  specialist names, deep links, isolated reset, L3 approval, L4 limits,
+  keyboard disclosure, reduced motion and failure handling.
+- Connected browser suite: **7 Playwright tests passed** with an isolated seeded
+  backend, purchase/receipt flow, explorer, themes, presentation and errors.
+- Both suites capture eight main pages at 1440x900, 1920x1080, 1280x800 and
+  390x844 and assert no horizontal viewport overflow. Additional screenshots
+  capture the industry picker on desktop/mobile, Banking activation,
+  Engineering recovery, and Retail handoffs, observation, recommendation,
+  approvals and recovery. The Retail recommendation test verifies the
+  outcome is right of the timeline at 1280px.
+- `actionlint` passed both GitHub workflow definitions.
+- Runtime frontend audit: **0 vulnerabilities**. Full dev audit has an unresolved
+  Windows-only cross-spawn advisory propagated through eight package entries;
+  patched-version registry requests returned 404. See [security](security.md).
+
+Browser screenshots were inspected for desktop/mobile hierarchy and source
+distinctions. The new tinted text surfaces were checked for at least 4.5:1
+contrast in both themes. This does not claim full WCAG/keyboard acceptance or approved
+visual regression baselines. Build warnings remain for the large bundled
+chart/network dependency chunk and a dependency's `use no memo` directive.
+
+## Remaining work and explicit gates
+
+- Local Docker daemon is unavailable; container build and runtime checks are
+  part of the GitHub workflow.
+- Cloud OIDC bootstrap and the protected deployment environment still require
+  separate authorization.
+- Simulation-only Azure hosting still requires approved inventory, ingress,
+  region and verified price. No provisioning/deployment has occurred.
+- Connected cloud deployment requires Entra authentication/authorization, managed
+  identity, SQL users/drivers/concurrency tests and cloud-specific security checks.
+  Current API identity is loopback-only development Administrator.
+- Genuine four-role Agent Framework/Foundry inference and hosting are not
+  implemented; endpoint/model settings do not enable a working agent runtime.
+- Durable event worker, Service Bus delivery/outbox dispatch, cloud telemetry and
+  evaluations are not implemented. Local outbox persistence is not dispatch.
+- Actual customer data requires a schema-compatible populated database; no
+  generic enterprise data-ingestion connector is implemented.
+- `azd` is missing and Docker is unavailable locally. No Foundry project/model,
+  hosted runtime, model quota, region, price or OIDC bootstrap is verified.
+
+## Resume
+
+Use [README](../README.md) for the independent demo and
+[operations](deployment.md) for exact commands. Preserve the approved mode/source
+separation in [ADR-009](decisions/ADR-009-dual-mode-demo.md).
+Do not infer cloud completion or real inference from passing simulation tests.
