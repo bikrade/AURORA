@@ -3,7 +3,8 @@
 ## The six-act executive briefing
 
 Open **Start six-act EBC briefing** on the industry picker, or **EBC Briefing**
-in the sidebar. Choose **Next act**, **Previous act**, or any act in the
+in the sidebar. Customers see **From disruption to governed action**.
+Choose **Next act**, **Previous act**, or any act in the
 sequence. Expand **Presenter cue** for suggested narration. Use **Resume EBC
 briefing** after a demo detour and **Return to EBC briefing** from an architecture
 diagram. Existing incidents also offer **Show this outcome in the EBC briefing**.

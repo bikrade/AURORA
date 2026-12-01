@@ -126,8 +126,8 @@ export default function Briefing({ light, onToggleTheme }: { light: boolean; onT
   }, [act, incidentId, setBriefing])
 
   const content = <>
-    <PageHeader eyebrow="Executive Briefing Centre · AURORA 2.0" title="The ultimate EBC demonstration"
-      description="Tell the story in six acts. Move from a business decision to the Microsoft platform and the evidence you can verify."
+    <PageHeader eyebrow="AURORA 2.0 · Microsoft Agentic Enterprise" title="From disruption to governed action"
+      description="See how enterprise agents use business data, collaborate on a response, and act within clear limits."
       action={<Badge tone={mode === 'simulation' ? 'warning' : 'neutral'}>{mode === 'simulation' ? 'Simulation' : mode === 'connected' ? 'Local Retail rehearsal' : 'No workspace selected'}</Badge>} />
     <div className="briefing-layout">
       <nav className="briefing-rail" aria-label="Six-act briefing">

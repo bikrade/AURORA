@@ -459,7 +459,7 @@ test('the six-act EBC briefing links the same offline outcome to data, governanc
   const blockedRequests = await blockLiveRequests(page, baseURL)
   await page.goto('/')
   await page.getByRole('link', { name: 'Start six-act EBC briefing' }).click()
-  await expect(page.getByRole('heading', { name: 'The ultimate EBC demonstration' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'From disruption to governed action' })).toBeVisible()
   const acts = page.getByRole('navigation', { name: 'Six-act briefing' })
   await expect(acts.getByRole('link')).toHaveText([
     /Imagine the autonomous enterprise/,
