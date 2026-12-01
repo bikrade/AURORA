@@ -1,4 +1,4 @@
-import { getDataMode, reportConnectionFailure } from './data-source'
+import { reportConnectionFailure, type DataSource } from './data-source'
 import { simulationRequest } from './simulation'
 import { defaultSimulationScenario, type SimulationScenarioId } from './simulation-scenarios'
 import { defaultSimulationAutonomyLevel, type SimulationAutonomyLevel } from './simulation-autonomy'
@@ -67,6 +67,7 @@ export interface SupplierOption {
   lost_revenue_cents: number
   business_cost_cents: number
   eligible: boolean
+  response?: string
 }
 
 export type IncidentTimelineEvent = {
@@ -85,6 +86,7 @@ export interface IncidentDetail extends Incident {
     options: SupplierOption[]
     recommended_quote_id: number | null
     at_risk_cents: number
+    at_risk_units?: number
     methodology: string
   }
   proposal: Proposal | null
@@ -106,6 +108,8 @@ export interface Approval {
   incident_title: string
   autonomy_level?: SimulationAutonomyLevel
   policy_code?: string
+  response?: string
+  asset?: string
 }
 
 export interface AgentExecution {
@@ -134,8 +138,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
-  if (getDataMode() === 'simulation') return await simulationRequest(path, body) as T
+async function request<T>(source: DataSource, path: string, body?: unknown): Promise<T> {
+  if (source.mode === 'simulation') return await simulationRequest(source.industry, path, body) as T
   let response: Response
   try {
     response = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? '/api'}${path}`, {
@@ -161,30 +165,32 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   catch { const message = 'Backend returned an invalid response. Verify the API address or use simulation.'; reportConnectionFailure(message); throw new ApiError(message, 502) }
 }
 
-export const api = {
-  health: () => request<Health>('/health'),
-  overview: () => request<Overview>('/overview'),
-  incidents: () => request<Incident[]>('/incidents'),
-  incident: (id: string) => request<IncidentDetail>(`/incidents/${encodeURIComponent(id)}`),
-  approvals: () => request<Approval[]>('/approvals'),
-  executions: () => request<AgentExecution[]>('/agents/executions'),
-  enterprise: (resource: string, params: URLSearchParams) => request<Page>(`/enterprise/${encodeURIComponent(resource)}?${params}`),
-  start: async (scenario: SimulationScenarioId = defaultSimulationScenario, autonomyLevel?: SimulationAutonomyLevel) => {
-    const simulated = getDataMode() === 'simulation'
-    if (!simulated && (scenario !== defaultSimulationScenario || autonomyLevel !== undefined)) {
-      throw new ApiError('This scenario or autonomy level is only available in Simulation mode.', 400)
-    }
-    const event_id = crypto.randomUUID()
-    return request<Incident>(`/scenarios/${scenario}`, simulated
-      ? { event_id, autonomy_level: autonomyLevel ?? defaultSimulationAutonomyLevel }
-      : { event_id })
-  },
-  propose: (incident: string, quote: number) => request<Proposal>(`/incidents/${incident}/proposals`, { quote_id: quote }),
-  decide: (approval: Approval, decision: 'APPROVED' | 'REJECTED') => request<Approval>(
-    `/approvals/${approval.id}/decision`, { decision, digest: approval.digest },
-  ),
-  execute: (proposal: string) => request(`/proposals/${proposal}/execute`, {}),
-  receive: (incident: string) => request(`/incidents/${incident}/goods-received`, {}),
-  injectSimulatedFailure: (enabled: boolean) => request('/simulation/failure', { enabled }),
-  simulationControls: () => request<{ tool_failure: boolean }>('/simulation/controls'),
+export function createApi(source: DataSource) {
+  const call = <T>(path: string, body?: unknown) => request<T>(source, path, body)
+  return {
+    health: () => call<Health>('/health'),
+    overview: () => call<Overview>('/overview'),
+    incidents: () => call<Incident[]>('/incidents'),
+    incident: (id: string) => call<IncidentDetail>(`/incidents/${encodeURIComponent(id)}`),
+    approvals: () => call<Approval[]>('/approvals'),
+    executions: () => call<AgentExecution[]>('/agents/executions'),
+    enterprise: (resource: string, params: URLSearchParams) => call<Page>(`/enterprise/${encodeURIComponent(resource)}?${params}`),
+    start: async (scenario: SimulationScenarioId = defaultSimulationScenario, autonomyLevel?: SimulationAutonomyLevel) => {
+      if (source.mode === 'connected' && (scenario !== defaultSimulationScenario || autonomyLevel !== undefined)) {
+        throw new ApiError('This scenario or autonomy level is only available in Simulation mode.', 400)
+      }
+      const event_id = crypto.randomUUID()
+      return call<Incident>(`/scenarios/${scenario}`, source.mode === 'simulation'
+        ? { event_id, autonomy_level: autonomyLevel ?? defaultSimulationAutonomyLevel }
+        : { event_id })
+    },
+    propose: (incident: string, quote: number) => call<Proposal>(`/incidents/${incident}/proposals`, { quote_id: quote }),
+    decide: (approval: Approval, decision: 'APPROVED' | 'REJECTED') => call<Approval>(
+      `/approvals/${approval.id}/decision`, { decision, digest: approval.digest },
+    ),
+    execute: (proposal: string) => call(`/proposals/${proposal}/execute`, {}),
+    receive: (incident: string) => call(`/incidents/${incident}/goods-received`, {}),
+    injectSimulatedFailure: (enabled: boolean) => call('/simulation/failure', { enabled }),
+    simulationControls: () => call<{ tool_failure: boolean }>('/simulation/controls'),
+  }
 }

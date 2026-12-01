@@ -18,16 +18,22 @@ milestones. No hosted agent or deployed URL is claimed.
   concurrency/idempotency controls, audit and persisted outbox records.
 - React command centre, workforce, incident details, approvals, enterprise
   explorer, simulator, observability and architecture; themes/presentation mode.
-- Mandatory Simulation / Connected Data startup choice and persistent provenance.
-  Connected failures offer explicit failover; no replay or silent data mixing.
+- Startup industry picker for Retail, Banking, Manufacturing, Healthcare, Telco
+  and Engineering; separate Retail Connected Data launch. Industry-specific URLs
+  restore the correct picker selection on refresh. The updated headline and
+  attribution footer are shared across the launch and app experience.
 - Browser-only simulation: four scripted roles/tools, financial stubs, approval
   pause, purchase/budget reservation, receipt/recovery, persistence, confirmed
   isolated reset and controlled tool failure. No model calls are claimed.
-- Three runnable browser cases with separate forecasts, quotes and recovery
-  measurements. Every case can run in L1 Observe, L2 Recommend, L3 Act with
-  approval or L4 Act autonomously within limits. Approval and execution enforce
-  the selected level as well as policy; old runs retain their original workflow.
-  Connected mode retains the single supplier-disruption rehearsal.
+- One engine and a typed catalog support 18 scenarios across six industries.
+  Every case supports L1 Observe, L2 Recommend, L3 Act with approval and L4 Act
+  autonomously within limits. Retail, Manufacturing and Telco scenarios are
+  unchanged. Banking now covers payment cutoff, onboarding and reporting
+  evidence; Healthcare covers operating room logistics, bed turnaround and
+  claims review; Engineering compares runbooks for checkout recovery, release
+  readiness and non-production spend. Those three profiles define specialist
+  names, responsibilities and evidence sources under the Chief Operating Agent.
+  All actions are simulated and no regulated or live system decisions are made.
 - Executive Overview and Scenario Simulator share the autonomy selector. Recent
   runs show their stored levels. Dashboard definitions, approval links and
   projected impact remain separate from the historical business baseline.
@@ -36,9 +42,11 @@ milestones. No hosted agent or deployed URL is claimed.
   risk, the recommendation and its cost advantage, approval status, automatic
   purchase, spending stops and changes to stock cover after receipt. The
   simulator and simulation incidents link back to Executive Overview.
-- Confirmed Reset Demo returns active Simulation to Executive Overview, restores
-  original stock and budget, clears browser-only history and fault injection,
-  and selects L3 for a fresh run. It does not change connected data.
+- Browsing, approvals, budget, controls and saved runs are isolated by industry.
+  Confirmed Reset Demo restores only the active industry's stock or capacity
+  and budget, clears its history, and selects L3. Existing Retail runs remain
+  readable; revised fixtures use a new profile revision. Connected failures
+  offer explicit failover without replay or silent data mixing.
 - Node-only quickstart, VS Code launch/tasks, standalone frontend Dockerfile and
   nginx SPA hosting configuration.
 - Pinned-action CI with static build artifact/container checks and manual OIDC
@@ -49,21 +57,21 @@ milestones. No hosted agent or deployed URL is claimed.
 Local validation on 2026-12-01:
 
 - Backend: Ruff check and format check, strict mypy, **22 pytest tests passed**.
-- Frontend: ESLint, TypeScript/Vite production build, **15 Vitest tests passed**.
-  The unit suite covers all 12 scenario/level combinations, budget exhaustion,
-  older saved workflows and inventory/budget restoration.
-- Production browser-only suite: **11 Playwright tests passed**, covering all
-  four autonomy behaviors with API/external requests blocked, both L3 approval
-  roles, L4 spending limits, outcome figures, keyboard disclosure of evidence,
-  reduced motion, home navigation, persisted run data, explicit 503/404 failover,
-  and confirmed reset after an injected failure.
+- Frontend: ESLint, TypeScript/Vite production build, **31 Vitest tests passed**.
+  The unit suite covers all 72 industry/scenario/level combinations, isolation,
+  budget exhaustion, legacy Retail data and fulfillment/reset behavior.
+- Production browser-only suite: **14 Playwright tests passed** with the
+  production bundle. The suite covers the six industry profiles on the
+  picker, Banking and Engineering execution/recovery, Healthcare observation,
+  specialist names, deep links, isolated reset, L3 approval, L4 limits,
+  keyboard disclosure, reduced motion and failure handling.
 - Connected browser suite: **7 Playwright tests passed** with an isolated seeded
   backend, purchase/receipt flow, explorer, themes, presentation and errors.
 - Both suites capture eight main pages at 1440x900, 1920x1080, 1280x800 and
   390x844 and assert no horizontal viewport overflow. Additional screenshots
-  capture simulation startup, an active handoff, the mobile observation
-  outcome, the light-theme recommendation at 1280px, pending approval,
-  an autonomous order and recovery. The recommendation test verifies the
+  capture the industry picker on desktop/mobile, Banking activation,
+  Engineering recovery, and Retail handoffs, observation, recommendation,
+  approvals and recovery. The Retail recommendation test verifies the
   outcome is right of the timeline at 1280px.
 - `actionlint` passed both GitHub workflow definitions.
 - Runtime frontend audit: **0 vulnerabilities**. Full dev audit has an unresolved

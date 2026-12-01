@@ -4,21 +4,29 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Bot, X } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
 import { useQuery } from '@tanstack/react-query'
-import { api } from '../services/api'
 import { Badge, Button } from './ui'
 import { useDataMode } from '../hooks/useDataMode'
 
-const roles = [
+const roleDefinitions = [
   { id: 'chief-operating', name: 'Chief Operating Agent', role: 'Coordinates the response', tools: ['Incident context', 'Specialist findings'], x: 235, y: 0 },
   { id: 'supply-chain', name: 'Supply Chain Agent', role: 'Checks stock & demand', tools: ['Inventory', 'Demand forecasts', 'Pending orders'], x: 0, y: 160 },
   { id: 'procurement', name: 'Procurement Agent', role: 'Compares eligible suppliers', tools: ['Approved suppliers', 'Contracts', 'Supplier quotes'], x: 235, y: 160 },
   { id: 'finance', name: 'Finance Agent', role: 'Estimates cost & sales at risk', tools: ['Available budget', 'Financial scenarios', 'Product margins'], x: 470, y: 160 },
-]
+] as const
 
 export function AgentNetwork({ compact = false }: { compact?: boolean }) {
-  const { mode } = useDataMode()
+  const { api, industry, mode } = useDataMode()
   const simulated = mode === 'simulation'
-  const [selected, setSelected] = useState<(typeof roles)[number] | null>(null)
+  const capacity = industry.terms.buffer === 'capacity'
+  const roles = roleDefinitions.map((role) => {
+    const specialist = role.id !== 'chief-operating' && industry.specialists?.[role.id]
+    if (specialist) return { ...role, name: `${specialist.name} Agent`, role: specialist.responsibility, tools: specialist.tools }
+    if (role.id === 'supply-chain' && capacity) return { ...role, role: 'Checks capacity & workload', tools: ['Available capacity', 'Workload forecasts', 'Pending orders'] }
+    if (role.id === 'finance' && industry.terms.impact === 'delay cost') return { ...role, role: 'Estimates spend & delay costs', tools: ['Available budget', 'Cost estimates', 'Delivery trade-offs'] }
+    return role
+  })
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = roles.find((role) => role.id === selectedId)
   const executions = useQuery({ queryKey: ['executions'], queryFn: api.executions, refetchInterval: simulated ? 1000 : 10000 })
   const incidents = useQuery({ queryKey: ['incidents'], queryFn: api.incidents, refetchInterval: simulated ? 1000 : 5000 })
   const active = incidents.data?.find((item) => ['DETECTED', 'ASSESSING', 'PLANNING'].includes(item.status))
@@ -38,12 +46,12 @@ export function AgentNetwork({ compact = false }: { compact?: boolean }) {
   return <><div className={compact ? 'agent-canvas compact' : 'agent-canvas'} aria-label="Four-role operating model">
     <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.18 }} minZoom={0.4} maxZoom={1.5}
       nodesConnectable={false} nodesDraggable={false} panOnDrag={!compact} zoomOnScroll={false}
-      onNodeClick={(_, node) => setSelected(roles.find((role) => role.id === node.id) ?? null)}>
+      onNodeClick={(_, node) => setSelectedId(node.id)}>
       <Background gap={24} size={1} />{!compact && <Controls showInteractive={false} />}
     </ReactFlow>
   </div>
     <div className="network-caption"><Badge tone={simulated ? 'warning' : 'neutral'}>{simulated ? 'Simulated agent activity' : 'Architecture view'}</Badge><span>{simulated ? 'Run counts show scripted role steps across your saved scenarios, not real model calls or purchases.' : 'Four planned roles. This connected rehearsal does not run live agents.'}</span></div>
-    <Dialog.Root open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null) }}>
+    <Dialog.Root open={!!selected} onOpenChange={(open) => { if (!open) setSelectedId(null) }}>
       <Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="dialog-content">
         <Dialog.Title>{selected?.name}</Dialog.Title><Dialog.Description>{selected?.role}. {simulated ? 'This demo role uses labeled simulation stubs, not model inference.' : 'This is the intended role contract, not a running cloud agent.'}</Dialog.Description>
         <h3>Permitted evidence tools</h3><ul>{selected?.tools.map((tool) => <li key={tool}>{tool}</li>)}</ul>

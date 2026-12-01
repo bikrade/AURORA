@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError } from './api'
-import { setDataMode } from './data-source'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApi, ApiError } from './api'
 
-beforeEach(() => setDataMode('connected'))
+const api = createApi({ mode: 'connected' })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('transaction client', () => {

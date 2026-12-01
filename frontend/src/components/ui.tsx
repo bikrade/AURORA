@@ -4,6 +4,13 @@ import { AlertCircle, ArrowRight, Inbox, LoaderCircle, RefreshCw, ShieldCheck } 
 import { clsx } from 'clsx'
 import { label } from '../lib/format'
 
+export function AppFooter({ note }: { note?: string }) {
+  return <footer className="app-footer">
+    <span className="app-attribution">Developed by Bikramjit Debnath, Asia AI Microsoft, Copyright 2026</span>
+    {note && <span className="app-footer-note"><ShieldCheck size={13} aria-hidden="true" />{note}</span>}
+  </footer>
+}
+
 export function Button({ className, variant = 'default', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'default' | 'secondary' | 'danger' | 'ghost' }) {
   return <button className={clsx('button', `button-${variant}`, className)} {...props} />
 }

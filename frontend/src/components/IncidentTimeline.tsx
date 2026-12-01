@@ -1,8 +1,8 @@
 import { Activity, Check, ChevronDown, CircleDollarSign, Clock3, Compass, PackageSearch, ShieldCheck, Truck } from 'lucide-react'
 import { timestamp } from '../lib/format'
 import type { IncidentDetail } from '../services/api'
-import type { SimulationScenario } from '../services/simulation-scenarios'
-import { simulationAgentRoles, simulationAgentTakeaways, simulationRoleForEvent, simulationRunIsWorking } from '../services/simulation-story'
+import type { SimulationIndustry, SimulationScenario } from '../services/simulation-scenarios'
+import { simulationAgentRoster, simulationAgentTakeaways, simulationRoleForEvent, simulationRunIsWorking } from '../services/simulation-story'
 import { Badge, Card } from './ui'
 
 const agentIcons = {
@@ -12,23 +12,24 @@ const agentIcons = {
   finance: CircleDollarSign,
 }
 
-export function IncidentTimeline({ incident, scenario }: { incident: IncidentDetail; scenario?: SimulationScenario }) {
-  const entries = incident.timeline.map((event) => ({ event, role: scenario ? simulationRoleForEvent(event) : undefined }))
+export function IncidentTimeline({ incident, scenario, industry }: { incident: IncidentDetail; scenario?: SimulationScenario; industry: SimulationIndustry }) {
+  const roles = simulationAgentRoster(industry)
+  const entries = incident.timeline.map((event) => ({ event, role: scenario ? simulationRoleForEvent(event, roles) : undefined }))
   const completed = new Set(entries.flatMap(({ event, role }) => role && event.kind === 'agent' ? [role.id] : []))
   const failedRole = incident.status === 'FAILED' ? entries.find(({ event, role }) => role && event.kind === 'system')?.role?.id : undefined
   const working = simulationRunIsWorking(incident.status)
-  const activeRole = working ? simulationAgentRoles.find((role) => !completed.has(role.id))?.id : undefined
+  const activeRole = working ? roles.find((role) => !completed.has(role.id))?.id : undefined
   const firstLeadEvent = entries.find(({ role }) => role?.id === 'chief-operating')?.event.id
-  const takeaways = scenario && simulationAgentTakeaways(incident, scenario)
+  const takeaways = scenario && simulationAgentTakeaways(incident, scenario, industry.terms)
 
   return <Card title="Decision & execution timeline" note={<Badge tone="teal">Persisted evidence</Badge>}>
     {scenario ? <section className="agent-cohort" aria-label="Agent collaboration">
       <header className="agent-cohort-header"><Activity size={17} aria-hidden="true" /><div>
         <h3>Agent handoffs</h3>
-        <p>{completed.size} of {simulationAgentRoles.length} roles reported{working && !activeRole ? ' · Combining the findings' : ' · Scripted simulation'}</p>
+        <p>{completed.size} of {roles.length} roles reported{working && !activeRole ? ' · Combining the findings' : ' · Scripted simulation'}</p>
       </div></header>
       <ol className="agent-cohort-grid" aria-label="Simulation role sequence">
-        {simulationAgentRoles.map((role) => {
+        {roles.map((role) => {
           const Icon = agentIcons[role.id]
           const state = completed.has(role.id) ? 'reported' : activeRole === role.id ? 'working' : failedRole === role.id ? 'stopped' : 'queued'
           return <li key={role.id} data-agent={role.id} data-step={state} aria-current={state === 'working' ? 'step' : undefined}>

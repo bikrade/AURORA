@@ -3,13 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowDownUp, ArrowRight, CircleDollarSign, FileCheck2, ShieldCheck, Siren, TrendingUp, type LucideIcon } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { api } from '../services/api'
 import { money, number, timestamp } from '../lib/format'
 import { Badge, Card, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
 import { AgentNetwork } from '../components/AgentNetwork'
 import { AutonomySelector } from '../components/SimulationControls'
 import { useDataMode } from '../hooks/useDataMode'
 import { simulationAutonomyLabel } from '../services/simulation-autonomy'
+import type { SimulationIndustry } from '../services/simulation-scenarios'
 
 const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' })
 
@@ -23,8 +23,31 @@ function OverviewMetric({ title, value, note, icon: Icon, tone, action }: {
   </section>
 }
 
+function OperationsBaseline({ industry }: { industry: SimulationIndustry }) {
+  const buffer = industry.terms.buffer
+  const readings = Object.values(industry.scenarios).flatMap((scenario) => scenario.markets.map((market) => ({ scenario, market })))
+  return <section className="overview-section" aria-labelledby="overview-baseline-title">
+    <header className="overview-section-heading">
+      <h2 id="overview-baseline-title">Operational baseline</h2>
+      <p>These are the fixed starting conditions for each scenario, not the results of a run.</p>
+    </header>
+    <Card title={`Starting ${buffer} by site`} note={<Badge>Simulated inputs</Badge>}>
+      <div className="table-scroll"><table>
+        <thead><tr><th>Operational asset</th><th>Site</th><th>Available units</th><th>Forecast use</th></tr></thead>
+        <tbody>{readings.map(({ scenario, market }) => <tr key={`${scenario.product.id}-${market.country_id}`}>
+          <td>{scenario.product.name}</td><td>{industry.locations[market.country_id - 1].name}</td>
+          <td>{number(market.stock)}</td><td>{number(market.daily_demand)} units/{scenario.time_unit ?? 'day'}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </Card>
+  </section>
+}
+
 export function OverviewPage() {
-  const simulated = useDataMode().mode === 'simulation'
+  const { api, industry, mode } = useDataMode()
+  const simulated = mode === 'simulation'
+  const operational = simulated && industry.terms.impact === 'delay cost'
+  const mitigation = simulated && industry.terms.action === 'mitigation'
   const health = useQuery({ queryKey: ['health'], queryFn: api.health })
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview, refetchInterval: simulated ? 2000 : 10000, refetchOnMount: 'always' })
   const incidents = useQuery({ queryKey: ['incidents'], queryFn: api.incidents, refetchInterval: 5000 })
@@ -38,8 +61,8 @@ export function OverviewPage() {
     : data.gross_margin_bps < 0 ? `Product costs exceeded sales by about ${marginPerHundred} for every $100 sold. Operating expenses are not included.`
       : `About ${marginPerHundred} of every $100 in sales remained after paying for products, before operating expenses.`
   return <>
-    <PageHeader eyebrow="Executive overview" title="How AURORA responds to disruptions" description={simulated
-      ? 'Choose how much authority the simulated agents have. Run the same business scenario at different levels to see what changes.'
+    <PageHeader eyebrow={simulated ? `AURORA ${industry.name} · Executive overview` : 'Executive overview'} title="How AURORA responds to disruptions" description={simulated
+      ? `${industry.scope}. Choose how much authority the simulated agents have, then compare the same scenario at different levels.`
       : 'Follow an incident using backend records. This rehearsal is human-led and does not run live agents.'}
       action={<Link className="button button-default" to="/simulator">{simulated ? 'Choose a Scenario' : 'Open Simulator'}<ArrowRight size={16} aria-hidden="true" /></Link>} />
     {simulated && <AutonomySelector />}
@@ -52,21 +75,24 @@ export function OverviewPage() {
         <OverviewMetric title="Incidents needing follow-up" value={number(data.active_incidents)} icon={Siren} tone="amber"
           note={simulated ? 'Runs still in progress or needing attention. Finished observations, recommendations and closed cases are excluded.'
             : 'Issues still being handled or needing attention. Resolved, rejected and cancelled cases are excluded.'} />
-        <OverviewMetric title="Purchases awaiting approval" value={number(data.pending_approvals)} icon={FileCheck2} tone="primary"
-          note="Proposed purchases paused until someone approves or rejects them. No order has been placed for these proposals."
+        <OverviewMetric title={mitigation ? 'Responses awaiting approval' : 'Purchases awaiting approval'} value={number(data.pending_approvals)} icon={FileCheck2} tone="primary"
+          note={mitigation ? 'Response plans that cannot be applied until someone approves them.' : 'Proposed purchases paused until someone approves or rejects them. No order has been placed for these proposals.'}
           action={data.pending_approvals > 0 && <Link className="text-link" to="/approvals">Review pending approvals<ArrowRight size={14} aria-hidden="true" /></Link>} />
-        <OverviewMetric title="Estimated sales protected" value={money(data.estimated_protected_cents, true)} icon={ShieldCheck} tone="violet"
-          note={data.completed_actions === 0 ? 'Potential sales loss avoided by orders already placed. No purchase has been placed yet.'
-            : 'Potential sales loss avoided by orders already placed, compared with taking no action. This is an estimate, not recorded sales.'} />
+        <OverviewMetric title={operational ? 'Estimated delay cost avoided' : 'Estimated sales protected'} value={money(data.estimated_protected_cents, true)} icon={ShieldCheck} tone="violet"
+          note={`Potential ${operational ? 'delay cost' : 'sales loss'} avoided by ${mitigation ? 'applied responses' : 'orders already placed'}. ${data.completed_actions === 0
+            ? (mitigation ? 'No mitigation has been applied yet.' : 'No purchase has been placed yet.')
+            : `Compared with taking no action. This is an estimate, not ${operational ? 'realized savings' : 'recorded sales'}.`}`} />
       </div>
     </section>
     <div className="overview-primary-grid overview-work">
       <Card title="What each agent does" note={<Link className="text-link" to="/agents">Explore workforce<ArrowRight size={14} aria-hidden="true" /></Link>}>
-        <p className="card-subtitle">The Chief Operating Agent coordinates three checks: Supply Chain checks stock and demand, Procurement compares suppliers, and Finance estimates costs and sales at risk.</p>
+        <p className="card-subtitle">{industry.specialists
+          ? 'The Chief Operating Agent coordinates three specialists with responsibilities tailored to these scenarios.'
+          : `The Chief Operating Agent coordinates three checks: Supply Chain checks ${industry.terms.buffer} and demand, Procurement compares suppliers, and Finance estimates ${operational ? 'procurement and delay costs' : 'costs and sales at risk'}.`}</p>
         <AgentNetwork compact />
       </Card>
       <Card title="Recent incidents" note={<Link className="text-link" to="/incidents">View all incidents<ArrowRight size={14} aria-hidden="true" /></Link>}>
-        <p className="card-subtitle">Open an incident to see the evidence, recommended purchase, approval status and recovery.</p>
+        <p className="card-subtitle">Open an incident to see the evidence, recommended {mitigation ? 'response plan' : 'purchase'}, approval status and recovery.</p>
         {incidents.isPending ? <Loading /> : incidents.error ? <ErrorState error={incidents.error} retry={() => void incidents.refetch()} />
           : incidents.data.length === 0 ? <EmptyState title="No incidents recorded yet">{simulated ? 'Choose a scenario to see its progress here.' : 'Start a supplier disruption in the scenario simulator.'}</EmptyState>
             : <div className="incident-feed">{incidents.data.slice(0, 4).map((incident) => <Link className="incident-feed-row" key={incident.id} to={`/incidents/${incident.id}`}>
@@ -74,8 +100,10 @@ export function OverviewPage() {
             </Link>)}</div>}
       </Card>
     </div>
-    <div className="assurance-strip"><ShieldCheck size={18} aria-hidden="true" /><span>{simulated ? 'Agents act only when the selected level and spending rules allow it.' : 'The backend checks policy and any required approval before a purchase can proceed.'}</span><span>{number(data.completed_actions)} {simulated ? 'simulated ' : ''}{data.completed_actions === 1 ? 'purchase placed' : 'purchases placed'}</span></div>
-    <section className="overview-section overview-baseline" aria-labelledby="overview-baseline-title">
+    <div className="assurance-strip"><ShieldCheck size={18} aria-hidden="true" /><span>{simulated ? 'Agents act only when the selected level and spending rules allow it.' : 'The backend checks policy and any required approval before a purchase can proceed.'}</span><span>{number(data.completed_actions)} {simulated ? 'simulated ' : ''}{mitigation
+      ? (data.completed_actions === 1 ? 'mitigation applied' : 'mitigations applied')
+      : (data.completed_actions === 1 ? 'purchase placed' : 'purchases placed')}</span></div>
+    {operational ? <OperationsBaseline industry={industry} /> : <section className="overview-section overview-baseline" aria-labelledby="overview-baseline-title">
       <header className="overview-section-heading">
         <h2 id="overview-baseline-title">Business baseline</h2>
         <p>{simulated ? 'Illustrative sales history sets the scale of the simulated business. It is not revenue generated by agents.' : 'Historical backend sales provide context. These figures are not outcomes of the incident response.'}</p>
@@ -118,6 +146,6 @@ export function OverviewPage() {
             </div>)}</div>}
         </Card>
       </div>
-    </section>
+    </section>}
   </>
 }

@@ -1,10 +1,17 @@
 import { createContext, useContext } from 'react'
+import type { createApi } from '../services/api'
 import type { DataMode } from '../services/data-source'
 import type { SimulationAutonomyLevel } from '../services/simulation-autonomy'
+import type { SimulationIndustryId } from '../services/simulation-industries'
+import type { SimulationIndustry } from '../services/simulation-scenarios'
 
 interface ModeContext {
   mode: DataMode | null
   choose: (mode: DataMode | null) => void
+  industry: SimulationIndustry
+  industryId: SimulationIndustryId
+  selectIndustry: (industry: SimulationIndustryId) => void
+  api: ReturnType<typeof createApi>
   connectionError: string | null
   clearConnectionError: () => void
   simulationLevel: SimulationAutonomyLevel

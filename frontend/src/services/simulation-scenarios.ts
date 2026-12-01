@@ -1,6 +1,6 @@
 import type { IncidentDetail, SupplierOption } from './api'
 
-export const simulationMarkets = [
+const retailMarkets = [
   { country: 'Singapore', code: 'SG' },
   { country: 'Malaysia', code: 'MY' },
   { country: 'Indonesia', code: 'ID' },
@@ -9,7 +9,7 @@ export const simulationMarkets = [
   { country: 'Philippines', code: 'PH' },
 ]
 
-interface SimulationSupplier {
+export interface SimulationSupplier {
   id: number
   name: string
   country_id: number
@@ -17,7 +17,7 @@ interface SimulationSupplier {
   restricted: boolean
 }
 
-export const simulationSuppliers = {
+const retailSuppliers = {
   mekong: { id: 1, name: 'Mekong Manufacturing', country_id: 5, reliability_bps: 9500, restricted: false },
   straits: { id: 2, name: 'Straits Supply Partners', country_id: 2, reliability_bps: 9800, restricted: false },
   siam: { id: 3, name: 'Siam Distribution Group', country_id: 4, reliability_bps: 9600, restricted: false },
@@ -27,6 +27,19 @@ export const simulationSuppliers = {
 } satisfies Record<string, SimulationSupplier>
 
 type MarketStock = Pick<IncidentDetail['analysis']['markets'][number], 'country_id' | 'stock' | 'daily_demand'>
+export type SimulationReading = MarketStock & { recent_sales_per_day: number }
+export type SimulationLocation = { country: string; name: string; code: string }
+export type SimulationTimeUnit = 'day' | 'hour'
+export type SpecialistId = 'supply-chain' | 'procurement' | 'finance'
+export type SimulationSpecialist = { name: string; shortName: string; responsibility: string; tools: string[] }
+
+export interface SimulationTerms {
+  buffer: 'stock' | 'capacity'
+  locations: 'markets' | 'sites'
+  activity: 'sales' | 'usage'
+  impact: 'sales' | 'delay cost'
+  action?: 'mitigation'
+}
 
 export interface SimulationScenario {
   name: string
@@ -38,13 +51,31 @@ export interface SimulationScenario {
   days: number
   plan: string
   product: IncidentDetail['analysis']['product'] & { category: string; price_cents: number; cost_cents: number }
-  markets: (MarketStock & { recent_sales_per_day: number })[]
-  quotes: { id: number; supplier: SimulationSupplier; lead_days: number; total_cents: number }[]
+  markets: SimulationReading[]
+  quotes: { id: number; supplier: SimulationSupplier; lead_days: number; total_cents: number; response?: string }[]
+  exposure_per_unit_cents?: number
+  time_unit?: SimulationTimeUnit
+  unit_label?: string
 }
 
 export const defaultSimulationScenario = 'supplier-disruption'
+export const simulationScenarioIds = [defaultSimulationScenario, 'demand-surge', 'stock-discrepancy'] as const
+export type SimulationScenarioId = (typeof simulationScenarioIds)[number]
 
-export const simulationScenarios = {
+export interface SimulationIndustry {
+  name: string
+  description: string
+  scope: string
+  boundary?: string
+  revision?: number
+  specialists?: Record<SpecialistId, SimulationSpecialist>
+  terms: SimulationTerms
+  locations: readonly SimulationLocation[]
+  suppliers: readonly SimulationSupplier[]
+  scenarios: Record<SimulationScenarioId, SimulationScenario>
+}
+
+const retailScenarios = {
   'supplier-disruption': {
     name: 'Supplier Disruption',
     title: 'Vietnam supplier disruption',
@@ -60,10 +91,10 @@ export const simulationScenarios = {
       { country_id: 2, stock: 150, daily_demand: 50, recent_sales_per_day: 46 },
     ],
     quotes: [
-      { id: 1, supplier: simulationSuppliers.straits, lead_days: 2, total_cents: 4200000 },
-      { id: 2, supplier: simulationSuppliers.siam, lead_days: 5, total_cents: 3800000 },
-      { id: 3, supplier: simulationSuppliers.nusantara, lead_days: 8, total_cents: 3500000 },
-      { id: 4, supplier: simulationSuppliers.restricted, lead_days: 2, total_cents: 3000000 },
+      { id: 1, supplier: retailSuppliers.straits, lead_days: 2, total_cents: 4200000 },
+      { id: 2, supplier: retailSuppliers.siam, lead_days: 5, total_cents: 3800000 },
+      { id: 3, supplier: retailSuppliers.nusantara, lead_days: 8, total_cents: 3500000 },
+      { id: 4, supplier: retailSuppliers.restricted, lead_days: 2, total_cents: 3000000 },
     ],
   },
   'demand-surge': {
@@ -81,9 +112,9 @@ export const simulationScenarios = {
       { country_id: 3, stock: 120, daily_demand: 60, recent_sales_per_day: 30 },
     ],
     quotes: [
-      { id: 5, supplier: simulationSuppliers.siam, lead_days: 2, total_cents: 1470000 },
-      { id: 6, supplier: simulationSuppliers.nusantara, lead_days: 4, total_cents: 1260000 },
-      { id: 7, supplier: simulationSuppliers.straits, lead_days: 1, total_cents: 1610000 },
+      { id: 5, supplier: retailSuppliers.siam, lead_days: 2, total_cents: 1470000 },
+      { id: 6, supplier: retailSuppliers.nusantara, lead_days: 4, total_cents: 1260000 },
+      { id: 7, supplier: retailSuppliers.straits, lead_days: 1, total_cents: 1610000 },
     ],
   },
   'stock-discrepancy': {
@@ -98,35 +129,44 @@ export const simulationScenarios = {
     product: { id: 3, sku: 'AUR-0003', name: 'Aurora Rechargeable Work Light', category: 'Electronics', price_cents: 3500, cost_cents: 1800 },
     markets: [{ country_id: 6, stock: 24, daily_demand: 24, recent_sales_per_day: 22 }],
     quotes: [
-      { id: 8, supplier: simulationSuppliers.manila, lead_days: 1, total_cents: 240000 },
-      { id: 9, supplier: simulationSuppliers.straits, lead_days: 3, total_cents: 192000 },
+      { id: 8, supplier: retailSuppliers.manila, lead_days: 1, total_cents: 240000 },
+      { id: 9, supplier: retailSuppliers.straits, lead_days: 3, total_cents: 192000 },
     ],
   },
-} satisfies Record<string, SimulationScenario>
-
-export type SimulationScenarioId = keyof typeof simulationScenarios
+} satisfies SimulationIndustry['scenarios']
 
 export function isSimulationScenarioId(value: unknown): value is SimulationScenarioId {
-  return typeof value === 'string' && Object.hasOwn(simulationScenarios, value)
+  return simulationScenarioIds.some((id) => id === value)
 }
 
-export const simulationScenarioIds = Object.keys(simulationScenarios).filter(isSimulationScenarioId)
-
-export function replenishmentUnits(market: MarketStock, days: number): number {
-  return Math.max(0, days * market.daily_demand - market.stock)
+export const retailSimulation: SimulationIndustry = {
+  name: 'Retail',
+  description: 'Commerce and supply chain',
+  scope: 'Asia retail & distribution',
+  terms: { buffer: 'stock', locations: 'markets', activity: 'sales', impact: 'sales' },
+  locations: retailMarkets.map((market) => ({ ...market, name: market.country })),
+  suppliers: Object.values(retailSuppliers),
+  scenarios: retailScenarios,
 }
 
-export function analyzeSimulationScenario(scenario: SimulationScenario, includeQuotes = true): IncidentDetail['analysis'] {
+export function replenishmentUnits(market: MarketStock, periods: number): number {
+  return Math.max(0, periods * market.daily_demand - market.stock)
+}
+
+export function analyzeSimulationScenario(scenario: SimulationScenario, industry: SimulationIndustry, includeQuotes = true): IncidentDetail['analysis'] {
   const { id, name, sku, price_cents } = scenario.product
-  const uncoveredUnits = (days: number) => scenario.markets.reduce((total, market) => total + replenishmentUnits(market, days), 0)
+  const exposurePerUnit = scenario.exposure_per_unit_cents ?? price_cents
+  // The shared API keeps its day-based field names; each demo uses a single time unit.
+  const uncoveredUnits = (periods: number) => scenario.markets.reduce((total, market) => total + replenishmentUnits(market, periods), 0)
   const quantity = uncoveredUnits(scenario.days)
-  const options = includeQuotes ? scenario.quotes.map(({ id: quote_id, supplier, lead_days, total_cents }): SupplierOption => {
-    const lost_revenue_cents = uncoveredUnits(Math.min(lead_days, scenario.days)) * price_cents
+  const options = includeQuotes ? scenario.quotes.map(({ id: quote_id, supplier, lead_days, total_cents, response }): SupplierOption => {
+    const lost_revenue_cents = uncoveredUnits(Math.min(lead_days, scenario.days)) * exposurePerUnit
     return {
       quote_id, supplier_id: supplier.id, supplier: supplier.name,
-      country: simulationMarkets[supplier.country_id - 1].country, quantity, total_cents, lead_days,
+      country: industry.locations[supplier.country_id - 1].country, quantity, total_cents, lead_days,
       reliability_bps: supplier.reliability_bps, eligible: !supplier.restricted,
       lost_revenue_cents, business_cost_cents: total_cents + lost_revenue_cents,
+      ...(response && { response }),
     }
   }) : []
   const recommended = options.filter((option) => option.eligible)
@@ -134,12 +174,14 @@ export function analyzeSimulationScenario(scenario: SimulationScenario, includeQ
   return {
     product: { id, name, sku },
     markets: scenario.markets.map(({ country_id, stock, daily_demand }) => ({
-      country_id, stock, daily_demand, ...simulationMarkets[country_id - 1],
+      country_id, stock, daily_demand, country: industry.locations[country_id - 1].name,
+      code: industry.locations[country_id - 1].code,
       coverage_days: (stock / daily_demand).toFixed(2),
     })),
     options, recommended_quote_id: recommended?.quote_id ?? null,
-    at_risk_cents: quantity * price_cents,
-    methodology: includeQuotes ? 'Simulated procurement cost + forecast lost revenue before delivery. Fixed scenario inputs; not actual enterprise evidence.'
-      : 'Observed stock and forecast demand use fixed simulation inputs. Supplier quotes are not evaluated.',
+    at_risk_cents: quantity * exposurePerUnit,
+    at_risk_units: quantity,
+    methodology: includeQuotes ? `Simulated ${industry.terms.action === 'mitigation' ? 'response' : 'procurement'} cost + ${industry.terms.impact === 'sales' ? 'forecast lost revenue' : 'estimated cost for uncovered demand'} before fulfillment. Fixed scenario inputs; not actual enterprise evidence.`
+      : `Observed ${industry.terms.buffer} and forecast demand use fixed simulation inputs. Supplier quotes are not evaluated.`,
   }
 }

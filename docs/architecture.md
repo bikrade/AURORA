@@ -36,11 +36,37 @@ never a fake run.
 
 ## Independent browser simulation
 
-At launch the user chooses the source. A typed transport dispatches Simulation
-requests to a browser adapter, bypassing fetch entirely. Local storage contains
-only isolated synthetic demo state. Four scripted role steps lead to a proposal,
-approval pause, simulated purchase and idempotent receipt/recovery. Reset removes
-only that simulation key. This is not a security or concurrency boundary.
+At launch the user chooses an industry for Simulation or connects to the Retail
+backend separately. Each launch binds a typed API client to its source. That
+client keeps the same industry for the lifetime of a request, even if the user
+switches elsewhere. Simulation bypasses fetch. Switching clears cached queries
+and remounts the workspace. `/demo/<industry>/...` bookmarks preselect the right
+workspace; Retail retains its original routes and browser storage key.
+
+The [industry registry](../frontend/src/services/simulation-industries.ts)
+builds typed profiles with a high-impact disruption, a surge or service target,
+and a bounded low-value response. A profile owns the sites, assets, observed
+usage, candidate quotes or runbooks, time unit, and specialist names and tools.
+Retail's original fixtures and sales baseline remain intact. Other profiles
+model delay cost per uncovered unit and use an operational baseline. The shared
+transport retains the existing numeric fields; all durations and volumes for
+an hourly fixture use hours throughout the calculation and presentation.
+
+One [simulation engine](../frontend/src/services/simulation.ts) runs all four
+agent roles and autonomy levels. Stable role IDs keep workflow behavior,
+observability and timeline colors consistent while profiles define the display
+names. The same approval binding, spending caps, budget reservation and
+idempotent fulfillment apply across profiles. Recovery is recorded separately
+from an order or simulated mitigation. Storage and Reset Demo are scoped to
+one industry. Increment a profile's revision for incompatible fixture changes
+so saved evidence never appears under a different scenario definition. This
+is an offline demonstration, not a production security or concurrency boundary.
+
+To add another industry, add an entry to the registry with realistic typed
+fixtures and an entry icon in the [picker](../frontend/src/components/ModePicker.tsx).
+Use stable scenario slots and keep decisions in the shared engine. Extend
+the entry-page browser test with the new profile's scenario names. The
+scenario/level service tests automatically include new registered industries.
 
 Connected requests always use the configured API. Network/timeouts, server
 errors, a missing health endpoint and non-JSON responses surface an error and

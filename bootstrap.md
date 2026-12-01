@@ -3,8 +3,8 @@
 ## Mission and audience
 
 AURORA Enterprise Command Centre demonstrates **Sense. Think. Collaborate. Act.**
-to Asia enterprise executives, architects and developers. It is a miniature
-fictional retail/distribution business, not a chatbot. The user has approved a
+to Asia enterprise executives, architects and developers. It demonstrates
+fictional industry operations, not a chatbot. The user has approved a
 fully scripted browser simulation alongside connected operation. Local seed and
 simulation data are synthetic; connected operation uses the configured backend.
 Business impact is explicitly estimated or simulated, never customer ROI.
@@ -12,7 +12,11 @@ See [implementation status](docs/progress.md).
 
 ## Demo independence and source choice
 
-Offer Simulation / Connected Data at every launch. Simulation runs using only
+Offer six industry profiles for Simulation and a separate Retail Connected Data
+option at every launch. Retail, Banking, Manufacturing, Healthcare (non-clinical),
+Telco and Engineering have three industry-relevant scenarios each. Reuse the
+autonomy workflow and UI; vary typed fixture data and terminology instead of
+forking the engine. Simulation runs using only
 the hosted static frontend: no Python, database, Docker, credentials, Azure, model
 service or external CDN at runtime. Simulate all four roles, tool evidence,
 approval, purchase, receipt, recovery and controlled failure; persist isolated
@@ -25,9 +29,10 @@ with approval (always pause for a human decision), or L4 Act autonomously within
 limits (eligible purchase at or below $5,000 and within budget). L3 places the
 order after approval and revalidation; L4 places it only when policy allows.
 Out-of-limit L4 purchases stop instead of silently changing level. Goods receipt
-remains separate from purchase. Reset restores original simulation data, clears
-browser-only activity and defaults the next run to L3. Connected behavior is
-unchanged.
+remains separate from purchase; service capacity is activated in place of
+receiving physical goods. Reset restores the selected industry's original data,
+clears only that browser workspace, and defaults the next run to L3. Connected
+behavior is unchanged.
 
 Connected mode never substitutes stubs silently. Report unavailable services and
 offer an explicit switch to simulation. Clear source-specific caches and never

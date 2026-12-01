@@ -2,11 +2,13 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('radio', { name: 'AURORA Engineering' }).check()
   await page.getByRole('button', { name: 'Connect to Backend' }).click()
 })
 
 test('human-driven policy rehearsal resolves with one purchase and one receipt', async ({ page }) => {
   await expect(page.getByText('This rehearsal is human-led and does not run live agents.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Business baseline' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Agent autonomy level' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reset Demo', exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Scenario Simulator', exact: true }).click()

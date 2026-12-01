@@ -9,6 +9,11 @@ original blanket prohibition on simulated role responses.
 
 Decision:
 - Require Simulation / Connected Data selection at each launch.
+- Simulation has six typed industry profiles using one shared engine and three
+  scenario slots per profile. Profiles may rename specialist roles without
+  changing their IDs or permissions. Labels distinguish stock, service capacity,
+  purchases, simulated mitigations, sales exposure and estimated delay cost.
+  Connected Data remains Retail only.
 - Simulation uses the static frontend only: deterministic synthetic data,
   scripted four-role collaboration, approval, purchase, receipt and recovery.
   Persist browser demo records, support controlled tool failure and confirm reset.
@@ -16,8 +21,9 @@ Decision:
   L2 advises without requesting approval; L3 always pauses for approval and
   validates policy before ordering; L4 orders only within the autonomous cap and
   available budget. L4 never silently escalates. Legacy runs keep their original
-  approval and execution steps. Reset clears only the simulation data and
-  returns the active demo to Executive Overview.
+  approval and execution steps. Industry-specific storage keeps approvals,
+  purchases, budgets and controls separate. Reset clears only the selected
+  simulation industry and returns to its Executive Overview.
 - Always label simulated data, role/tool evidence, binding references and results.
   Never invent real model usage, telemetry, evaluations or actual business ROI.
 - Connected mode uses only its configured backend. Synthetic backend seed data

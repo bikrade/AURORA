@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from './api'
-import { setDataMode } from './data-source'
+import { createApi } from './api'
 import { resetSimulation } from './simulation'
+import { simulationIndustries, simulationIndustryIds } from './simulation-industries'
+import { simulationScenarioIds } from './simulation-scenarios'
 
+const api = createApi({ mode: 'simulation', industry: 'retail' })
 beforeEach(() => {
   localStorage.clear()
-  setDataMode('simulation')
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-01T08:00:00Z'))
 })
@@ -46,12 +47,11 @@ describe('self-contained simulation', () => {
     const incident = await api.start()
     vi.advanceTimersByTime(5000)
     await api.incident(incident.id)
-    setDataMode('connected')
-    setDataMode('simulation')
-    expect((await api.incident(incident.id)).status).toBe('AWAITING_APPROVAL')
-    const [approval] = await api.approvals()
+    const restored = createApi({ mode: 'simulation', industry: 'retail' })
+    expect((await restored.incident(incident.id)).status).toBe('AWAITING_APPROVAL')
+    const [approval] = await restored.approvals()
     vi.advanceTimersByTime(31 * 60000)
-    await expect(api.decide(approval, 'APPROVED')).rejects.toThrow('expired')
+    await expect(restored.decide(approval, 'APPROVED')).rejects.toThrow('expired')
   })
 
   it('keeps new scenarios, approval paths and stock movements separate', async () => {
@@ -169,10 +169,12 @@ describe('self-contained simulation', () => {
     const saved = localStorage.getItem('aurora-simulation-v1')
     if (!saved) throw new Error('Expected the simulation to persist its checkpoint.')
     const legacy = JSON.parse(saved) as {
+      industry_id?: string
       incidents: { scenario_id?: string; autonomy_level?: string }[]
       runs: { tool_failure?: boolean }[]
       received_units?: number
     }
+    delete legacy.industry_id
     delete legacy.incidents[0].scenario_id
     delete legacy.incidents[0].autonomy_level
     delete legacy.runs[0].tool_failure
@@ -237,5 +239,89 @@ describe('self-contained simulation', () => {
     await expect(api.overview()).rejects.toThrow('Saved simulation data is invalid')
     resetSimulation()
     expect((await api.overview()).completed_actions).toBe(0)
+  })
+})
+
+const industryCases = simulationIndustryIds.filter((industry) => industry !== 'retail').flatMap((industry) =>
+  simulationScenarioIds.map((scenario) => ({ industry, scenario })))
+
+describe('industry simulation profiles', () => {
+  it.each(industryCases)('$industry $scenario runs all four levels with its own inputs', async ({ industry, scenario }) => {
+    const workspace = createApi({ mode: 'simulation', industry })
+    const definition = simulationIndustries[industry].scenarios[scenario]
+    const fetch = vi.fn(() => { throw new Error('Industry simulation must not use a network') })
+    vi.stubGlobal('fetch', fetch)
+    const [observed, advised, governed, autonomous] = await Promise.all(
+      (['L1', 'L2', 'L3', 'L4'] as const).map((level) => workspace.start(scenario, level)),
+    )
+    vi.advanceTimersByTime(4250)
+    const readings = await workspace.incident(observed.id)
+    expect(readings).toMatchObject({
+      title: definition.title, status: 'OBSERVED', order: null, proposal: null,
+      analysis: { product: { name: definition.product.name }, options: [] },
+    })
+    expect(readings.analysis.at_risk_cents).toBeGreaterThan(0)
+    expect(await workspace.incident(advised.id)).toMatchObject({
+      status: 'RECOMMENDED', order: null, proposal: null, analysis: { recommended_quote_id: expect.any(Number) },
+    })
+    expect(await workspace.incident(governed.id)).toMatchObject({ status: 'AWAITING_APPROVAL', order: null })
+    const [approval, ...otherApprovals] = await workspace.approvals()
+    expect(otherApprovals).toHaveLength(0)
+    expect(approval).toMatchObject({
+      required_role: scenario === 'supplier-disruption' ? 'Executive Approver' : 'Manager Approver',
+      proposal: { incident_id: governed.id, status: 'AWAITING_APPROVAL' },
+    })
+    const auto = await workspace.incident(autonomous.id)
+    if (scenario === 'stock-discrepancy') {
+      expect(auto).toMatchObject({ status: 'MONITORING', order: { status: 'ORDERED' } })
+      expect(auto.order?.total_cents).toBeLessThanOrEqual(500000)
+    } else {
+      expect(auto).toMatchObject({ status: 'LIMIT_BLOCKED', order: null, proposal: null })
+    }
+
+    await expect(workspace.execute(approval.proposal_id)).rejects.toThrow('current approval')
+    await workspace.decide(approval, 'APPROVED')
+    const ordered = await workspace.incident(governed.id)
+    expect(ordered).toMatchObject({ status: 'MONITORING', order: { status: 'ORDERED' } })
+    expect(ordered.analysis.markets.map((market) => market.stock)).toEqual(definition.markets.map((market) => market.stock))
+    const reservedBeforeReceipt = await workspace.enterprise('budgets', new URLSearchParams())
+    await workspace.receive(governed.id)
+    await workspace.receive(governed.id)
+    const delivered = await workspace.incident(governed.id)
+    expect(delivered).toMatchObject({ status: 'RESOLVED', order: { status: 'RECEIVED' } })
+    expect(delivered.analysis.markets.reduce((units, market) => units + market.stock, 0)
+      - ordered.analysis.markets.reduce((units, market) => units + market.stock, 0)).toBe(approval.proposal.quantity)
+    expect(await workspace.enterprise('budgets', new URLSearchParams())).toEqual(reservedBeforeReceipt)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('scopes runs, approvals, budget, controls and reset to the selected industry', async () => {
+    const bank = createApi({ mode: 'simulation', industry: 'banking' })
+    const engineering = createApi({ mode: 'simulation', industry: 'engineering' })
+    const retailIssue = await api.start('supplier-disruption', 'L3')
+    const bankIssue = await bank.start('stock-discrepancy', 'L4')
+    const engineeringIssue = await engineering.start('stock-discrepancy', 'L3')
+    vi.advanceTimersByTime(4250)
+    await bank.receive(bankIssue.id)
+    await bank.injectSimulatedFailure(true)
+
+    await expect(engineering.incident(bankIssue.id)).rejects.toThrow('not found')
+    expect((await bank.incidents()).map(({ id }) => id)).toEqual([bankIssue.id])
+    expect((await engineering.incidents()).map(({ id }) => id)).toEqual([engineeringIssue.id])
+    expect((await api.incidents()).map(({ id }) => id)).toEqual([retailIssue.id])
+    expect(await bank.overview()).toMatchObject({ completed_actions: 1, pending_approvals: 0 })
+    expect(await engineering.overview()).toMatchObject({ completed_actions: 0, pending_approvals: 1 })
+    expect(await engineering.simulationControls()).toEqual({ tool_failure: false })
+    expect((await bank.enterprise('inventory', new URLSearchParams({ q: 'Evidence validation checks' }))).items)
+      .toContainEqual(expect.objectContaining({ site: 'Philippines Compliance Services', quantity: 60 }))
+
+    resetSimulation('banking')
+    expect(await bank.incidents()).toEqual([])
+    expect(await bank.simulationControls()).toEqual({ tool_failure: false })
+    expect((await bank.enterprise('budgets', new URLSearchParams())).items[0].reserved_cents).toBe(0)
+    expect((await bank.enterprise('inventory', new URLSearchParams({ q: 'Evidence validation checks' }))).items)
+      .toContainEqual(expect.objectContaining({ site: 'Philippines Compliance Services', quantity: 12 }))
+    expect(await engineering.approvals()).toHaveLength(1)
+    expect(await api.approvals()).toHaveLength(1)
   })
 })

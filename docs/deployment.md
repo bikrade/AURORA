@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 and choose **Launch Simulation**. No Python, backend,
+Open http://127.0.0.1:5173, pick an industry and choose **Launch Simulation**. No Python, backend,
 database, Docker, Azure resources or credentials are needed. Initial dependency
 installation needs network access; the running browser simulation makes no API
 or external service requests. This is not a service-worker/PWA offline install.
@@ -43,23 +43,22 @@ the Node/npm on the VS Code terminal PATH; select Node 24 first if necessary.
 
 ### Presenter journey and failover
 
-1. Launch Simulation and select L1, L2, L3 or L4 on Executive Overview.
+1. Pick an industry, launch Simulation, and select L1, L2, L3 or L4 on Executive Overview.
 2. Choose a Scenario and select Run Simulation on any scenario card.
    The selector on this page can change the next run's level before you start.
 3. Follow the colour-coded agent handoffs in the centre column. Read each
    **Key takeaway** first and expand it when asked for the evidence. Then read
    the **Simulation outcome** on the right, or use **View outcome** on narrow
-   screens. L1 closes with stock cover, recent sales and estimated sales at risk.
-   L2 closes with the recommended supplier and compared cost. Neither creates
-   approval or order records.
+   screens. L1 closes with stock or capacity cover and estimated exposure.
+   L2 closes with the recommended supplier or runbook and compared cost.
+   Neither creates an approval or executes an action.
 4. For L3, Review Approval -> Approve -> Confirm Action -> View Incident &
-   Evidence. The simulated agent places the order after policy revalidation.
-   L4 does not ask for approval; it places an order only within the $5,000 cap
-   and available budget, or shows why the proposed purchase cannot proceed.
-5. If an order was placed, Simulate Goods Received -> Confirm Action to see the
-   units received and stock cover before and after delivery. Inventory does not
-   change at order placement. **Back to Home** returns to the overview without
-   clearing your run.
+   Evidence. The simulated agent places the order or applies a response after
+   policy revalidation. L4 acts only within the $5,000 cap and available budget.
+5. After execution, select **Simulate Goods Received**, **Simulate Capacity
+   Activation**, or **Simulate Recovery Check**. Compare stock or capacity
+   before and after. **Back to Home** returns to the overview without clearing
+   your run.
 
 Try Supplier Disruption at L3 for a $42,000 executive approval or Promotion
 Demand Surge at L3 for a $14,700 manager approval. Warehouse Stock Discrepancy
@@ -67,19 +66,31 @@ at L4 shows the $2,400 automatic purchase. Use Warehouse Stock Discrepancy
 at all four levels to compare what each does with the same starting facts.
 Connected mode still provides just the human-led supplier-disruption rehearsal.
 
-Use Executive Overview to explain the autonomy levels and review demo progress.
-**Estimated sales protected** compares the expected sales loss after a purchase
-with taking no action. It changes only after execution, not on proposal or
-approval. The **Business baseline** is separate and does not change with a
-scenario purchase or receipt.
+For an executive briefing:
 
-The source ribbon remains visible. Refresh asks for the source again while
-retaining simulation records for that browser origin. **Reset Demo** is on
-the Simulation bar and the launch screen. Confirm to clear the
-`aurora-simulation-v1` key, restore the original inventory and budget, remove
-saved runs, approvals, orders and evidence, and turn off failure injection.
-An active Simulation returns to Executive Overview with L3 selected. Reset never
-changes connected data. The simulator can still inject a visible tool failure.
+- **Banking:** Run **Payment Cutoff at Risk** at L1 to quantify the exposure,
+  then L3 to show the approval and activation of standby capacity. No payment
+  is released. Use **Regulatory Evidence Deadline** for L4.
+- **Healthcare:** Run **Operating Room Readiness** at L1 to show the operational
+  risk from released-tray transfer delays, then L3 to approve logistics cover.
+  Use **Claims Backlog & Cash Flow** for L4. No clinical or claim decisions move.
+- **Engineering:** Run **Release Go/No-Go** at L2 to show the recommendation
+  to hold the rollout and verify the fix. Run **Production Checkout Recovery**
+  at L3 for approval and verification, or **Cloud Spend Guardrail** at L4 for
+  a bounded response to tagged idle preview capacity. Nothing executes live.
+
+Use Executive Overview to explain the autonomy levels and review demo progress.
+**Estimated sales protected** (Retail) and **Estimated delay cost avoided**
+(other profiles) compare estimated exposure with and without the selected
+response. These measures change on execution, not at recommendation. The
+baseline is separate and does not change with a scenario.
+
+The source ribbon shows the active industry. Refresh asks for the source again
+and preselects the industry from a saved simulation URL. **Change Industry**
+keeps progress for later. **Reset Demo** clears only the selected industry's
+records, budget, derived stock or capacity, and failure settings. An active
+Simulation returns to its Executive Overview with L3 selected. Reset never
+changes other industries or connected data.
 Do not use separate tabs as a test of production concurrency.
 
 Choose Connected Data to use the API instead. Network errors/timeouts, HTTP 5xx,

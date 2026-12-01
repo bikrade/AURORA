@@ -59,7 +59,9 @@ identity and refresh information. Notification links must point to real pending
 decisions, not a fabricated count. Local mode must always say local and identify
 the development identity; disconnected Foundry must not show a healthy AI badge.
 
-At every launch, present Simulation / Connected Data before making API requests.
+At every launch, present a keyboard-accessible industry card grid for Simulation
+and a separate Retail Connected Data action before making API requests. The
+simulation ribbon names the active industry and exposes Change Industry.
 Simulation has a persistent source ribbon, mode badge and explanatory labels:
 all business data, role/tool executions and outcomes are browser stubs. Connected
 mode identifies backend provenance (including synthetic seed data), independently
@@ -75,14 +77,17 @@ Put unresolved incidents, pending purchase approvals and estimated sales protect
 first; explain why the estimate is zero before execution, and link to decisions
 that need review. Show role responsibilities and recent incidents. Group total
 sales, gross margin, monthly sales and market totals under a separate business
-baseline. Define gross margin in dollars per $100 sold and make monthly values
-available as a table. Distinguish all historical or simulated sales from estimated
-scenario impact; do not imply that agents generated historical sales.
+baseline in Retail. Define gross margin in dollars per $100 sold and make monthly
+values available as a table. In other industry profiles, show the selected
+assets, sites, starting stock or capacity and expected use. Distinguish the
+baseline from estimated scenario impact.
 
 Workforce: React Flow supervisor above three specialists. Nodes show icon,
 name, responsibility, actual status/task/count/last run. In connected mode edges
 animate only during real task activity; simulation may animate labeled scripted
-role steps. Node selection opens accessible details with permitted tools,
+role steps. Industry-specific specialist names and evidence sources must match
+across the workforce, execution timeline and observability. Node selection opens
+accessible details with permitted tools,
 instructions summary, executions and evidence. Never expose hidden reasoning.
 
 Incidents: context/risk left, timestamped timeline centre, and decision/outcome
@@ -109,15 +114,16 @@ Observability: actual execution/model/token/latency/tool/correlation records,
 no fabricated evaluation charts. Executive summaries and technical details
 separate; unavailable evaluations show an honest empty state.
 
-Simulator: show a grid of runnable Simulation cases (supplier disruption,
-promotion demand surge and warehouse stock discrepancy), and retain the single
-supplier-disruption rehearsal in Connected Data. Use the same autonomy selector
-as the overview; every simulated case can run at every level. Make the outcome
+Simulator: show the selected industry's three runnable Simulation cases and
+retain the single supplier-disruption rehearsal in Connected Data. Use the same
+autonomy selector as the overview; every case can run at every level. Make the outcome
 visibly distinct: observations only, advisory recommendation, waiting for human
 approval, or automatic purchase within limits. Make over-limit stops explicit.
 Provide **Back to Home** on the simulator and simulation incident pages.
-Show receipt controls only after an order is placed. Keep a confirmed **Reset
-Demo** action on the mode picker and every Simulation page. Simulation uses short,
+Show receipt, capacity activation or recovery-check controls only after the
+corresponding order or response is executed. Keep
+a confirmed **Reset Demo** action on the mode picker and every Simulation page;
+the confirmation names the industry it will reset. Simulation uses short,
 labeled script steps. Connected rehearsal is human/deterministic, with no
 artificial reasoning delay.
 
