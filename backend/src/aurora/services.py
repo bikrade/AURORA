@@ -1,0 +1,519 @@
+import hashlib
+import json
+from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from aurora import models as m
+from aurora.schemas import MarketData, PolicyResult, SupplierOption
+from aurora.security import Principal, require
+
+
+def get[T: m.Base](session: Session, model: type[T], key: str | int) -> T:
+    record = session.get(model, key)
+    if record is None:
+        raise HTTPException(404, f"{model.__tablename__} record not found.")
+    return record
+
+
+def record_dict(record: m.Base) -> dict[str, Any]:
+    return {col.name: getattr(record, col.name) for col in record.__table__.columns}
+
+
+def audit(session: Session, incident_id: str, actor: str, kind: str, message: str) -> None:
+    session.add(
+        m.AuditLog(
+            incident_id=incident_id,
+            actor=actor,
+            kind=kind,
+            message=message,
+        )
+    )
+
+
+def emit(session: Session, incident: m.Incident, kind: str, payload: dict[str, Any]) -> None:
+    session.add(
+        m.OutboxEvent(
+            incident_id=incident.id,
+            correlation_id=incident.event_id,
+            event_type=kind,
+            payload=payload,
+        )
+    )
+
+
+def state(session: Session, incident: m.Incident, value: str) -> None:
+    workflow = session.scalar(select(m.Workflow).where(m.Workflow.incident_id == incident.id))
+    if workflow is None:
+        raise HTTPException(409, "Workflow state is missing.")
+    incident.status = value
+    workflow.state = value
+    workflow.version += 1
+
+
+def activate(session: Session, event_id: str, principal: Principal) -> m.Incident:
+    require(principal, "Operator")
+    existing = session.scalar(select(m.Incident).where(m.Incident.event_id == event_id))
+    if existing:
+        return existing
+    get(session, m.Product, 1)
+    event = m.BusinessEvent(
+        id=event_id,
+        event_type="SupplierDisruptionDetected",
+        correlation_id=event_id,
+        source="aurora.local.simulator",
+        payload={"scenario": "SUPPLIER_DISRUPTION_001", "supplier_id": 1, "days": 14},
+    )
+    session.add(event)
+    session.flush()
+    incident = m.Incident(
+        event_id=event_id,
+        title="Vietnam supplier disruption",
+        product_id=1,
+        disruption_days=14,
+        status="DETECTED",
+    )
+    session.add(incident)
+    session.flush()
+    session.add(m.Workflow(incident_id=incident.id, state="DETECTED"))
+    audit(
+        session, incident.id, principal.id, "human", "Synthetic supplier disruption event recorded."
+    )
+    emit(session, incident, "IncidentCreated", {"incident_id": incident.id})
+    session.commit()
+    return incident
+
+
+def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
+    product = get(session, m.Product, incident.product_id)
+    forecasts = session.scalars(select(m.Forecast).where(m.Forecast.product_id == product.id)).all()
+    markets: list[MarketData] = []
+    for forecast in forecasts:
+        country = get(session, m.Country, forecast.country_id)
+        stock = session.scalar(
+            select(func.coalesce(func.sum(m.Inventory.quantity), 0))
+            .join(m.Warehouse, m.Warehouse.id == m.Inventory.warehouse_id)
+            .where(m.Inventory.product_id == product.id, m.Warehouse.country_id == country.id)
+        )
+        coverage = Decimal(stock or 0) / Decimal(forecast.daily_quantity)
+        markets.append(
+            {
+                "country_id": country.id,
+                "country": country.name,
+                "code": country.code,
+                "stock": int(stock or 0),
+                "daily_demand": forecast.daily_quantity,
+                "coverage_days": str(coverage.quantize(Decimal("0.01"))),
+            }
+        )
+
+    def lost_revenue(days: int) -> int:
+        units = sum(
+            (
+                max(Decimal(days) - Decimal(market["coverage_days"]), Decimal(0))
+                * market["daily_demand"]
+                for market in markets
+            ),
+            Decimal(0),
+        )
+        return int((units * product.price_cents).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+    options: list[SupplierOption] = []
+    for quote in session.scalars(select(m.Quote).where(m.Quote.product_id == product.id)):
+        supplier = get(session, m.Supplier, quote.supplier_id)
+        contract = session.scalar(
+            select(m.SupplierContract).where(m.SupplierContract.supplier_id == supplier.id)
+        )
+        eligible = (
+            supplier.approved
+            and not supplier.restricted
+            and supplier.capacity >= quote.quantity
+            and contract is not None
+            and contract.valid_until > m.utcnow()
+            and quote.valid_until > m.utcnow()
+        )
+        lost = lost_revenue(quote.lead_days)
+        options.append(
+            {
+                "quote_id": quote.id,
+                "supplier_id": supplier.id,
+                "supplier": supplier.name,
+                "country": get(session, m.Country, supplier.country_id).name,
+                "total_cents": quote.total_cents,
+                "lead_days": quote.lead_days,
+                "quantity": quote.quantity,
+                "reliability_bps": supplier.reliability_bps,
+                "lost_revenue_cents": lost,
+                "business_cost_cents": quote.total_cents + lost,
+                "eligible": eligible,
+            }
+        )
+    eligible_options = [option for option in options if option["eligible"]]
+    best = min(eligible_options, key=lambda option: option["business_cost_cents"], default=None)
+    return {
+        "product": record_dict(product),
+        "markets": markets,
+        "options": options,
+        "recommended_quote_id": best["quote_id"] if best else None,
+        "at_risk_cents": lost_revenue(incident.disruption_days),
+        "methodology": (
+            "Procurement cost + forecast lost revenue before delivery; synthetic estimate."
+        ),
+    }
+
+
+def proposal_digest(proposal: m.Proposal) -> str:
+    parameters = {
+        field: getattr(proposal, field)
+        for field in (
+            "incident_id",
+            "quote_id",
+            "budget_id",
+            "supplier_id",
+            "product_id",
+            "quantity",
+            "total_cents",
+        )
+    }
+    return hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()
+
+
+def evaluate(session: Session, proposal: m.Proposal) -> PolicyResult:
+    supplier = get(session, m.Supplier, proposal.supplier_id)
+    budget = get(session, m.Budget, proposal.budget_id)
+    quote = get(session, m.Quote, proposal.quote_id)
+    contract = session.scalar(
+        select(m.SupplierContract).where(m.SupplierContract.supplier_id == supplier.id)
+    )
+    checks = [
+        ("SUPPLIER_APPROVED", supplier.approved, "Supplier must be approved."),
+        ("SUPPLIER_RESTRICTED", not supplier.restricted, "Restricted supplier is prohibited."),
+        (
+            "CONTRACT_VALID",
+            contract is not None and contract.valid_until > m.utcnow(),
+            "A current supplier contract is required.",
+        ),
+        ("CAPACITY", supplier.capacity >= proposal.quantity, "Insufficient supplier capacity."),
+        (
+            "BUDGET",
+            budget.allocated_cents - budget.reserved_cents >= proposal.total_cents,
+            "Insufficient available budget.",
+        ),
+        (
+            "QUOTE_VALID",
+            quote.valid_until > m.utcnow()
+            and (quote.supplier_id, quote.product_id, quote.quantity, quote.total_cents)
+            == (proposal.supplier_id, proposal.product_id, proposal.quantity, proposal.total_cents),
+            "Proposal must exactly match a current quote.",
+        ),
+        (
+            "POSITIVE",
+            proposal.quantity > 0 and proposal.total_cents > 0,
+            "Quantity and value must be positive.",
+        ),
+    ]
+    failed = [(code, reason) for code, valid, reason in checks if not valid]
+    if failed:
+        return PolicyResult(
+            result="DENIED",
+            policy_ids=[code for code, _ in failed],
+            reasons=[reason for _, reason in failed],
+        )
+    if proposal.total_cents > 500000:
+        executive = proposal.total_cents > 2500000
+        return PolicyResult(
+            result="APPROVAL_REQUIRED",
+            policy_ids=["EXECUTIVE_25000" if executive else "MANAGER_5000"],
+            reasons=["Human approval is required for this transaction value."],
+            required_role="Executive Approver" if executive else "Manager Approver",
+        )
+    return PolicyResult(
+        result="ALLOWED", policy_ids=["AUTO_5000"], reasons=["Within autonomous limit."]
+    )
+
+
+def propose(
+    session: Session,
+    incident_id: str,
+    quote_id: int,
+    budget_id: int,
+    principal: Principal,
+    *,
+    origin: str = "human",
+) -> m.Proposal:
+    require(principal, "Operator")
+    incident = get(session, m.Incident, incident_id)
+    if incident.status not in {"DETECTED", "FAILED", "PLANNING"}:
+        raise HTTPException(409, "The incident is not ready for a new proposal.")
+    quote = get(session, m.Quote, quote_id)
+    if quote.product_id != incident.product_id:
+        raise HTTPException(422, "Quote does not cover the affected product.")
+    if session.scalar(select(m.Proposal.id).where(m.Proposal.incident_id == incident.id)):
+        raise HTTPException(409, "This incident already has a proposal.")
+    proposal = m.Proposal(
+        incident_id=incident_id,
+        quote_id=quote.id,
+        budget_id=budget_id,
+        supplier_id=quote.supplier_id,
+        product_id=quote.product_id,
+        quantity=quote.quantity,
+        total_cents=quote.total_cents,
+        origin=origin,
+        digest="",
+        status="PROPOSED",
+    )
+    proposal.digest = proposal_digest(proposal)
+    result = evaluate(session, proposal)
+    proposal.status = (
+        "DENIED"
+        if result.result == "DENIED"
+        else "AWAITING_APPROVAL"
+        if result.result == "APPROVAL_REQUIRED"
+        else "APPROVED"
+    )
+    session.add(proposal)
+    session.flush()
+    state(session, incident, "REJECTED" if proposal.status == "DENIED" else proposal.status)
+    audit(
+        session,
+        incident.id,
+        principal.id,
+        origin,
+        f"Proposed quote {quote.id}: {proposal.quantity} units, USD cents {proposal.total_cents}.",
+    )
+    audit(
+        session,
+        incident.id,
+        "policy-engine",
+        "policy",
+        f"{result.result}: {', '.join(result.policy_ids)}. {' '.join(result.reasons)}",
+    )
+    if result.required_role:
+        session.add(
+            m.Approval(
+                proposal_id=proposal.id,
+                digest=proposal.digest,
+                required_role=result.required_role,
+                status="PENDING",
+                expires_at=m.utcnow() + timedelta(minutes=30),
+            )
+        )
+        emit(session, incident, "ApprovalRequested", {"proposal_id": proposal.id})
+    emit(
+        session,
+        incident,
+        "ActionProposed",
+        {"proposal_id": proposal.id, "policy": result.model_dump()},
+    )
+    session.commit()
+    return proposal
+
+
+def decide(
+    session: Session,
+    approval_id: str,
+    decision: str,
+    digest: str,
+    principal: Principal,
+) -> m.Approval:
+    approval = get(session, m.Approval, approval_id)
+    if approval.required_role == "Executive Approver":
+        require(principal, "Executive Approver")
+    else:
+        require(principal, "Manager Approver", "Executive Approver")
+    proposal = get(session, m.Proposal, approval.proposal_id)
+    if (
+        digest != approval.digest
+        or proposal_digest(proposal) != approval.digest
+        or proposal.digest != approval.digest
+    ):
+        raise HTTPException(409, "Proposal parameters changed; approval is invalid.")
+    claimed = session.scalar(
+        update(m.Approval)
+        .where(
+            m.Approval.id == approval.id,
+            m.Approval.status == "PENDING",
+            m.Approval.expires_at > m.utcnow(),
+        )
+        .values(status=decision, decided_by=principal.id, decided_at=m.utcnow())
+        .returning(m.Approval.id)
+    )
+    if claimed is None:
+        raise HTTPException(409, "Approval was already decided or has expired.")
+    proposal.status = decision
+    incident = get(session, m.Incident, proposal.incident_id)
+    state(session, incident, decision)
+    audit(session, incident.id, principal.id, "human", f"{decision}: exact proposal {proposal.id}.")
+    emit(
+        session,
+        incident,
+        "ApprovalGranted" if decision == "APPROVED" else "ApprovalRejected",
+        {"proposal_id": proposal.id, "digest": digest},
+    )
+    session.commit()
+    return approval
+
+
+def execute(session: Session, proposal_id: str, principal: Principal) -> m.PurchaseOrder:
+    require(principal, "Operator")
+    proposal = get(session, m.Proposal, proposal_id)
+    if proposal.digest != proposal_digest(proposal):
+        raise HTTPException(409, "Proposal parameters changed; create a new bound approval.")
+    existing = session.scalar(
+        select(m.PurchaseOrder).where(m.PurchaseOrder.proposal_id == proposal.id)
+    )
+    if existing:
+        return existing
+    result = evaluate(session, proposal)
+    if result.result == "DENIED":
+        raise HTTPException(409, "Execution denied: " + " ".join(result.reasons))
+    if result.result == "APPROVAL_REQUIRED":
+        approval = session.scalar(select(m.Approval).where(m.Approval.proposal_id == proposal.id))
+        if (
+            approval is None
+            or approval.status != "APPROVED"
+            or approval.expires_at <= m.utcnow()
+            or approval.digest != proposal.digest
+        ):
+            raise HTTPException(409, "A current, bound human approval is required.")
+    claimed = session.scalar(
+        update(m.Proposal)
+        .where(m.Proposal.id == proposal.id, m.Proposal.status == "APPROVED")
+        .values(status="EXECUTING")
+        .returning(m.Proposal.id)
+    )
+    if claimed is None:
+        raise HTTPException(409, "Proposal is not executable or is already being executed.")
+    reserved = session.scalar(
+        update(m.Budget)
+        .where(
+            m.Budget.id == proposal.budget_id,
+            m.Budget.allocated_cents - m.Budget.reserved_cents >= proposal.total_cents,
+        )
+        .values(reserved_cents=m.Budget.reserved_cents + proposal.total_cents)
+        .returning(m.Budget.id)
+    )
+    if reserved is None:
+        raise HTTPException(409, "Budget changed; reservation refused.")
+    capacity = session.scalar(
+        update(m.Supplier)
+        .where(
+            m.Supplier.id == proposal.supplier_id,
+            m.Supplier.capacity >= proposal.quantity,
+            m.Supplier.approved.is_(True),
+            m.Supplier.restricted.is_(False),
+        )
+        .values(capacity=m.Supplier.capacity - proposal.quantity)
+        .returning(m.Supplier.id)
+    )
+    if capacity is None:
+        raise HTTPException(409, "Supplier capacity or eligibility changed.")
+    order = m.PurchaseOrder(
+        proposal_id=proposal.id,
+        supplier_id=proposal.supplier_id,
+        total_cents=proposal.total_cents,
+        status="ORDERED",
+    )
+    session.add(order)
+    session.flush()
+    session.add(
+        m.OrderItem(order_id=order.id, product_id=proposal.product_id, quantity=proposal.quantity)
+    )
+    session.add(m.ExecutedAction(proposal_id=proposal.id, order_id=order.id, actor=principal.id))
+    proposal.status = "EXECUTED"
+    incident = get(session, m.Incident, proposal.incident_id)
+    state(session, incident, "MONITORING")
+    assessment = analysis(session, incident)
+    option = next(
+        option for option in assessment["options"] if option["quote_id"] == proposal.quote_id
+    )
+    session.add(
+        m.Impact(
+            incident_id=incident.id,
+            at_risk_cents=assessment["at_risk_cents"],
+            estimated_protected_cents=max(
+                0, assessment["at_risk_cents"] - option["lost_revenue_cents"]
+            ),
+        )
+    )
+    audit(
+        session,
+        incident.id,
+        principal.id,
+        "system",
+        f"Purchase order {order.id} created. Budget reserved atomically; awaiting goods.",
+    )
+    emit(session, incident, "PurchaseOrderCreated", {"order_id": order.id})
+    session.commit()
+    return order
+
+
+def receive(session: Session, incident_id: str, principal: Principal) -> m.PurchaseOrder:
+    require(principal, "Operator")
+    incident = get(session, m.Incident, incident_id)
+    proposal = session.scalar(select(m.Proposal).where(m.Proposal.incident_id == incident.id))
+    if proposal is None:
+        raise HTTPException(409, "No purchase proposal exists.")
+    order = session.scalar(
+        select(m.PurchaseOrder).where(m.PurchaseOrder.proposal_id == proposal.id)
+    )
+    if order is None:
+        raise HTTPException(409, "Purchase order has not been executed.")
+    if order.status == "RECEIVED":
+        return order
+    claimed = session.scalar(
+        update(m.PurchaseOrder)
+        .where(m.PurchaseOrder.id == order.id, m.PurchaseOrder.status == "ORDERED")
+        .values(status="RECEIVED", received_at=m.utcnow())
+        .returning(m.PurchaseOrder.id)
+    )
+    if claimed is None:
+        raise HTTPException(409, "Goods receipt is already being processed.")
+    forecasts = session.scalars(
+        select(m.Forecast)
+        .where(m.Forecast.product_id == proposal.product_id)
+        .order_by(m.Forecast.id)
+    ).all()
+    targets = []
+    for forecast in forecasts:
+        target = session.scalar(
+            select(m.Inventory)
+            .join(m.Warehouse)
+            .where(
+                m.Warehouse.country_id == forecast.country_id,
+                m.Inventory.product_id == proposal.product_id,
+            )
+            .order_by(m.Inventory.id)
+            .limit(1)
+        )
+        if target is None:
+            raise HTTPException(409, "Affected warehouse inventory record is missing.")
+        targets.append(target)
+    if not targets:
+        raise HTTPException(409, "No affected markets exist for receipt allocation.")
+    for index, target in enumerate(targets):
+        quantity = proposal.quantity // len(targets) + (index < proposal.quantity % len(targets))
+        session.execute(
+            update(m.Inventory)
+            .where(m.Inventory.id == target.id)
+            .values(quantity=m.Inventory.quantity + quantity)
+        )
+    impact = session.scalar(select(m.Impact).where(m.Impact.incident_id == incident.id))
+    if impact is None:
+        raise HTTPException(409, "Execution impact record is missing.")
+    impact.simulated_recovered_units = proposal.quantity
+    state(session, incident, "RESOLVED")
+    incident.summary = (
+        f"Simulated delivery of {proposal.quantity} units received. "
+        f"Order {order.id} recorded once; "
+        "inventory recovered. Financial protection remains an estimate from synthetic demand."
+    )
+    audit(session, incident.id, principal.id, "human", incident.summary)
+    emit(session, incident, "GoodsReceived", {"order_id": order.id, "quantity": proposal.quantity})
+    emit(session, incident, "IncidentResolved", {"incident_id": incident.id})
+    session.commit()
+    return order
