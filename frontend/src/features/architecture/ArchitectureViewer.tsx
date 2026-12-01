@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, Expand, Focus, Info, Minus, Pause, Play, Plus, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Expand, Focus, Info, Minus, Moon, Pause, Play, Plus, RotateCcw, Sun, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button } from '../../components/ui'
 import { briefingPath } from '../briefing/context'
@@ -14,8 +14,8 @@ import { ServiceDetailsDrawer } from './components/ServiceDetailsDrawer'
 import { getSvgAsset } from './svg-assets'
 import type { Diagram, Node } from './types'
 
-export function ArchitectureViewer({ diagram, index, light, presentation, context, origin, outcomeFailed }: {
-  diagram: Diagram; index: number; light: boolean; presentation: boolean; context: GalleryContext; origin: GalleryOrigin; outcomeFailed: boolean
+export function ArchitectureViewer({ diagram, index, light, onToggleTheme, presentation, context, origin, outcomeFailed }: {
+  diagram: Diagram; index: number; light: boolean; onToggleTheme: () => void; presentation: boolean; context: GalleryContext; origin: GalleryOrigin; outcomeFailed: boolean
 }) {
   const [nodes, setNodes] = useState<Node[]>([])
   const [selected, setSelected] = useState<Node>()
@@ -57,10 +57,12 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
   }, [])
 
   useEffect(() => {
-    if (!playing || walkthrough >= last) return
+    if (!playing) return
     const timer = window.setTimeout(() => {
-      setWalkthrough(walkthrough + 1)
-      if (walkthrough + 1 === last) setPlaying(false)
+      if (walkthrough >= last) {
+        setPlaying(false)
+        setWalkthrough(-1)
+      } else setWalkthrough(walkthrough + 1)
     }, 3500)
     return () => clearTimeout(timer)
   }, [playing, walkthrough, last])
@@ -81,6 +83,9 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
   }
   const returnPath = origin.briefingAct ? briefingPath(origin.briefingAct) : '/architecture'
   const returnState = origin.briefingAct ? undefined : origin
+  const themeAction = <Button type="button" variant="ghost" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={onToggleTheme}>
+    {light ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+  </Button>
   const nav = <nav className="arch-view-navigation" aria-label="Diagram navigation">
     {previous ? <Link className="button button-secondary" to={diagramPath(previous, presentation)} state={origin} aria-label="Previous diagram"><ArrowLeft size={16} aria-hidden="true" /> Previous</Link>
       : <Button type="button" disabled variant="secondary" aria-label="Previous diagram"><ArrowLeft size={16} aria-hidden="true" /> Previous</Button>}
@@ -93,7 +98,10 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
       <div>
         <div className="arch-view-badges">
           {presentation && <span className="arch-ebc-brand"><img src="/branding/aurora.svg" width={26} height={26} alt="" /> AURORA · EBC</span>}
-          <Badge tone="teal">Microsoft reference architecture</Badge>
+          <Badge tone="teal">Microsoft Reference Architecture</Badge>
+          {(presentation || fullscreen) && context.source && <Badge tone={context.source === 'simulation' ? 'warning' : 'neutral'}>
+            {context.source === 'simulation' ? 'Simulation' : 'Local Retail rehearsal'}
+          </Badge>}
           <span className="secondary">{context.industry ? `AURORA ${context.industry.name}` : 'Enterprise overview'}</span>
         </div>
         <h1 className="arch-screen-heading">{diagram.title}</h1>
@@ -110,6 +118,7 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
         <Button type="button" variant="ghost" aria-label="Zoom in" onClick={() => zoom('in')}><Plus size={17} aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" aria-label="Fit to view" onClick={() => zoom('fit')}><Focus size={17} aria-hidden="true" /> <span>Fit</span></Button>
         <Button type="button" variant="ghost" aria-label="Reset view" onClick={reset}><RotateCcw size={16} aria-hidden="true" /></Button>
+        {(presentation || fullscreen) && themeAction}
         <Button type="button" variant="secondary" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={() => void toggleFullscreen()}><Expand size={17} aria-hidden="true" /> <span>{fullscreen ? 'Exit full screen' : 'Full screen'}</span></Button>
       </div>
     </div>
@@ -152,7 +161,9 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
           {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}{playing ? 'Pause' : 'Play'}
         </Button>
         <Button type="button" variant="ghost" aria-label="Next step" disabled={walkthrough === last} onClick={() => { setPlaying(false); setWalkthrough(walkthrough + 1) }}><ArrowRight size={16} aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" onClick={() => { setPlaying(false); setWalkthrough(0) }}>Restart</Button>
+        <Button type="button" variant="ghost" onClick={() => { setPlaying(false); setWalkthrough(walkthrough === last ? -1 : 0) }}>
+          {walkthrough === last ? 'Finish walkthrough' : 'Restart'}
+        </Button>
       </div>
     </section>}
     {execution && <ExecutionEvidence context={context} failed={outcomeFailed} />}
@@ -171,8 +182,13 @@ export function ArchitectureViewer({ diagram, index, light, presentation, contex
       </Button>)}
     </div></details>
     {origin.incidentId && <Link className="button button-secondary arch-return" to={`/incidents/${origin.incidentId}`} onClick={exitFullscreen}><ArrowLeft size={16} aria-hidden="true" />Return to incident</Link>}
-    <ServiceDetailsDrawer node={selected} context={context} onClose={() => setSelected(undefined)} restoreFocus={() => {
-      if (trigger.current instanceof HTMLElement || trigger.current instanceof SVGElement) trigger.current.focus()
+    <ServiceDetailsDrawer node={selected} context={context} themeAction={themeAction} onClose={() => setSelected(undefined)} restoreFocus={() => {
+      const target = trigger.current
+      if (target?.isConnected && (target instanceof HTMLElement || target instanceof SVGElement)) target.focus()
+      else if (target instanceof SVGElement) {
+        const key = target.getAttribute('data-arch-key')
+        if (key) artwork.current?.getSvg()?.querySelector<SVGElement>(`[role="button"][data-arch-key="${CSS.escape(key)}"]`)?.focus()
+      }
     }} />
   </article>
 }

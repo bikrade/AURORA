@@ -11,8 +11,9 @@ Architecture Gallery.
 
 - Browser Simulation: all six industries, 18 scenarios and L1–L4 using the
   same fixtures, persisted state and deterministic engine. No dependencies
-  on a backend, model or tenant at runtime. The ten original Gallery canvases
-  and their visual baselines remain in place.
+  on a backend, model or tenant at runtime. The Gallery opens with the approved
+  Platform Overview pair. The ten original canvases and their visual baselines
+  remain in place.
 - Local Connected Retail: read-only readiness checks and the human-led
   Supplier Disruption scenario using real local API/database records. It
   demonstrates authorization and purchase/receipt, not inference.

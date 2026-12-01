@@ -89,7 +89,7 @@ function Shell({ light, onToggleTheme }: { light: boolean; onToggleTheme: () => 
 }
 
 export default function App() {
-  const [light, setLight] = useState(false)
+  const [light, setLight] = useState(true)
   const [mode, setMode] = useState<DataMode | null>(null)
   const [industryId, setIndustryId] = useState(() => simulationIndustryFromPath(window.location.pathname))
   const [connectionError, setConnectionError] = useState<string | null>(null)
@@ -106,8 +106,10 @@ export default function App() {
   const api = useMemo(() => createApi(mode === 'simulation' ? { mode, industry: industryId } : { mode: 'connected' }), [mode, industryId])
   const toggleTheme = () => setLight((previous) => !previous)
   useEffect(() => {
-    document.documentElement.classList.toggle('theme-light', light)
-    return () => document.documentElement.classList.remove('theme-light')
+    const root = document.documentElement
+    root.classList.toggle('theme-light', light)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--canvas').trim())
+    return () => root.classList.remove('theme-light')
   }, [light])
   const selectIndustry = (id: SimulationIndustryId) => {
     setIndustryId(id)

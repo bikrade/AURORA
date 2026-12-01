@@ -63,6 +63,7 @@ export function SvgArchitectureViewer({ ref, diagramId, title, light, selected, 
     for (const binding of controls) {
       const { target, shape, painted, node } = binding
       for (const element of painted) element.setAttribute('data-arch-key', binding.key)
+      target.setAttribute('data-arch-key', binding.key)
       target.setAttribute('role', 'button')
       target.setAttribute('tabindex', '0')
       target.setAttribute('aria-label', node ? `${node.label}: ${node.subtext}` : binding.label)
@@ -157,7 +158,7 @@ export function SvgArchitectureViewer({ ref, diagramId, title, light, selected, 
     event.stopPropagation()
     activate(group)
   }
-  return <div ref={viewport} className="arch-viewport" data-zoomed={view.scale > 1 || undefined} aria-label="Interactive diagram canvas"
+  return <div ref={viewport} className="arch-viewport" data-diagram-id={diagramId} data-zoomed={view.scale > 1 || undefined} aria-label="Interactive diagram canvas"
     onClick={onClick} onKeyDown={onKey} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onEnd}
     onPointerCancel={onEnd} onLostPointerCapture={onEnd} onPointerLeave={onLeave}>
     <div className="arch-svg-transform" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>

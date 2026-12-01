@@ -32,8 +32,9 @@ explicit choice.
    with what participated in the run; then open a reference stage and its
    related diagram. **Technical Evidence** shows recorded identifiers and
    checkpoints, not model reasoning.
-2. Select the site's light or dark theme, then open **Start EBC Presentation**
-   and **Full screen**. The artwork follows the site theme. On a conference-room
+2. The site starts in light theme. Open **Start EBC Presentation** and
+   **Full screen**. The AURORA 2.0 Platform Overview opens first and uses
+   the approved artwork for the selected theme. On a conference-room
    display, use zoom for detail and **Fit** to see the entire source composition.
    Example outcomes inside the SVG are illustrative even when a demo run exists;
    the recorded outcome appears separately below.
@@ -46,16 +47,17 @@ explicit choice.
 
 | Slide | Speaker cue |
 |---|---|
-| 01 · Ecosystem | “These are seven complementary capabilities. A request does not travel through every row.” Select a band to focus it. |
-| 02 · Solution | “Follow the event to the supervisor and specialists. Reads and consequential writes have distinct paths; governance is parallel.” |
-| 03 · Harness | “Start with the model, then reveal planning, context, memory, tools and durability. The model never gets to authorize its own action.” |
-| 04 · Fabric | “Ingest or reference each source in a supported way. Read authorized analytical context; write only to the transaction record.” |
-| 05 · IQ | “Business data, enterprise knowledge and work context answer different questions. Public information is an optional additional input, not business authority.” |
-| 06 · Agent 365 | “Admins discover and govern eligible registered agents alongside runtime. This table illustrates our roles, not live registration or telemetry.” |
-| 07 · Gateway | “Inference, tools and agent endpoints are different paths. Only a proposed write enters business policy: allow, request approval or deny.” |
-| 08 · Security | “A model safeguard is not a spending control. Apply identity, network, data and transaction checks independently.” |
-| 09 · Execution | “L1 observes and L2 advises. L3 requires approval. L4 must meet its limits. Recovery is independently verified; action value is not ROI.” |
-| 10 · DevSecOps | “GitHub is the source of truth. Reviews and checks precede approved release. Do not confuse a validation run with deployment.” |
+| 01 · AURORA 2.0 | “One command centre, two isolated modes. The connected platform here is the target; the local rehearsal is human-led.” Use **Platform walkthrough** to highlight the layers. |
+| 02 · Ecosystem | “These are seven complementary capabilities. A request does not travel through every row.” Select a band to focus it. |
+| 03 · Solution | “Follow the event to the supervisor and specialists. Reads and consequential writes have distinct paths; governance is parallel.” |
+| 04 · Harness | “Start with the model, then reveal planning, context, memory, tools and durability. The model never gets to authorize its own action.” |
+| 05 · Fabric | “Ingest or reference each source in a supported way. Read authorized analytical context; write only to the transaction record.” |
+| 06 · IQ | “Business data, enterprise knowledge and work context answer different questions. Public information is an optional additional input, not business authority.” |
+| 07 · Agent 365 | “Admins discover and govern eligible registered agents alongside runtime. This table illustrates our roles, not live registration or telemetry.” |
+| 08 · Gateway | “Inference, tools and agent endpoints are different paths. Only a proposed write enters business policy: allow, request approval or deny.” |
+| 09 · Security | “A model safeguard is not a spending control. Apply identity, network, data and transaction checks independently.” |
+| 10 · Execution | “L1 observes and L2 advises. L3 requires approval. L4 must meet its limits. Recovery is independently verified; action value is not ROI.” |
+| 11 · DevSecOps | “GitHub is the source of truth. Reviews and checks precede approved release. Do not confuse a validation run with deployment.” |
 
 Use **Previous / Next** or ← / →; **Home / End** go to the first/last slide.
 **F** toggles browser full screen, **+ / −** zoom, and **0** refits the view.

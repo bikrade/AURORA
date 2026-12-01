@@ -6,10 +6,25 @@ The [AURORA 2.0 modernization](aurora-2.0-modernization.md) builds on the
 verified 1.x handover. The landing page, Connected Readiness, three incident
 views and six-act briefing now ship alongside the independent dual-mode demo.
 The [Architecture Gallery](architecture-gallery.md) and
-[EBC presentation](ebc-presentation-guide.md) use ten authored SVGs that
-follow the site's light and dark themes.
+[EBC presentation](ebc-presentation-guide.md) open with the approved AURORA
+2.0 Platform Overview, followed by the ten unchanged reference diagrams.
+The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
+
+## Flagship Platform Overview
+
+- Featured card and slide 01 use the two [approved theme assets](architecture-gallery.md#approved-platform-overview-artwork)
+  directly for previews, detail, presentation and exports. The supplied
+  originals and runtime SVG copies match the recorded SHA-256 checksums.
+- The eleven walkthrough stages and 25 service targets use authored nodes.
+  Theme changes in presentation and the drawer preserve zoom, pan, selection
+  and progress. Existing diagram routes and visual baselines are unchanged.
+- Chromium matched the independent and application canvases pixel for pixel
+  in both themes at 1920×1080, 1440×900 and 1280×800. Inspected those app
+  screenshots, the featured preview and both full-screen themes.
+  ESLint, TypeScript/Vite, 35 Vitest tests, 33 offline Playwright tests and
+  8 Connected Playwright tests passed locally. No cloud changes were made.
 
 ## Six-act EBC briefing
 

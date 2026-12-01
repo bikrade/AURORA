@@ -1,3 +1,4 @@
+import { platformOverviewId } from './diagrams'
 import { getService, isServiceId, type ServiceId } from './services'
 import type { Node } from './types'
 
@@ -32,6 +33,14 @@ const aliases: Readonly<Record<string, ServiceId>> = {
   'agent-evaluations': 'evaluations', 'oidc-authentication': 'oidc', 'deployment-gates': 'deployGates',
   'azure-developer-cli---bicep---service-deployment-apis': 'iac', 'microsoft-foundry': 'foundryAgent',
   'microsoft-azure': 'azureTarget', 'microsoft-fabric': 'fabricTarget', 'aurora---continuously-improved-enterprise-ai': 'followup',
+  'agent-365': 'agent365', 'entra-agent-id': 'entraAgent', 'azure-api-management': 'aiGateway',
+  'container-apps': 'aca', 'durable-task': 'durable', 'service-bus': 'bus',
+}
+const platformNodeServices: Readonly<Record<string, ServiceId>> = {
+  'simulation-mode': 'simulationMode',
+  'chief-operating': 'targetAgentRole', operations: 'targetAgentRole', 'procurement-risk': 'targetAgentRole', finance: 'targetAgentRole',
+  'agent-harness': 'harness', 'agent-governance': 'lifecycle', 'business-governance': 'policy',
+  'azure-execution': 'azureTarget', 'enterprise-security': 'securityFoundation',
 }
 const specific: Readonly<Record<string, readonly [id: string, service: ServiceId]>> = {
   'identity---access': ['identity-access', 'entraAgent'],
@@ -103,18 +112,28 @@ function nodeBinding(target: SVGElement, shape: Element, painted: Element[], id:
 }
 
 export function svgBindings(svg: Element, diagram: string): SvgBinding[] {
-  const grouped = [...svg.querySelectorAll<SVGGElement>('g[data-service-id]')].map((group) => {
+  const platform = diagram === platformOverviewId
+  const grouped = [...svg.querySelectorAll<SVGGElement>(platform ? 'g[data-node-id]' : 'g[data-service-id]')].map((group) => {
     const alias = group.getAttribute('data-service-id') ?? ''
+    const authoredId = platform ? group.getAttribute('data-node-id') : null
     const role = roles.indexOf(alias.replace(/-agent$/, ''))
-    const resolved = role >= 0 ? [`agent-${role}`, 'role'] as const
+    const resolved = authoredId ? undefined : role >= 0 ? [`agent-${role}`, 'role'] as const
       : diagram === 'solution-architecture' && alias === 'microsoft-fabric' ? ['onelake', 'onelake'] as const
         : Object.hasOwn(specific, alias) ? specific[alias] : undefined
-    const service = resolved?.[1] ?? (isServiceId(alias) ? alias : Object.hasOwn(aliases, alias) ? aliases[alias] : undefined)
-    if (!service) throw new Error(`Unmapped SVG service "${alias}" on diagram ${diagram}.`)
-    const shape = group.querySelector('rect, circle')
-    if (!shape) throw new Error(`Authored node "${alias}" is missing a shape.`)
-    const [label, ...descriptions] = [...group.children].filter(isText).map(text)
-    return nodeBinding(group, shape, [group], resolved?.[0] ?? service, service, label, descriptions)
+    const service = authoredId && Object.hasOwn(platformNodeServices, authoredId) ? platformNodeServices[authoredId]
+      : resolved?.[1] ?? (isServiceId(alias) ? alias : Object.hasOwn(aliases, alias) ? aliases[alias] : undefined)
+    if (!service) throw new Error(`Unmapped SVG node "${authoredId ?? alias}" on diagram ${diagram}.`)
+    const children = [...group.children]
+    const labels = children.filter(isText)
+    const shape = platform ? children.find((element) => element.matches('rect, circle')) ?? labels[0]
+      : group.querySelector('rect, circle')
+    if (!shape) throw new Error(`Authored node "${authoredId ?? alias}" is missing a focus shape or label.`)
+    const [label, ...descriptions] = labels.map(text)
+    const nested = platform && children.some((element) => element.hasAttribute('data-node-id'))
+    // Dimming a parent group would also dim its highlighted child services.
+    const painted = nested ? children.filter((element) => !element.hasAttribute('data-node-id')) : [group]
+    const target = nested && shape instanceof SVGElement ? shape : group
+    return nodeBinding(target, shape, painted, authoredId ?? resolved?.[0] ?? service, service, label, descriptions)
   })
 
   const order = [...svg.children]

@@ -71,9 +71,10 @@ story, from scenario selection to data, governance, architecture and verified
 evidence. The briefing is separate from the sequential diagram presentation.
 
 Open **Discover the Microsoft Ecosystem** from the industry picker,
-or **Architecture Gallery** from a workspace. Ten interactive, fixed SVG
-diagrams work without credentials in both dark and light themes. Use **Start
-EBC Presentation** for a full-screen briefing. **Current Implementation**
+or **Architecture Gallery** from a workspace. The AURORA 2.0 Platform
+Overview is featured and opens as the first slide in **Start EBC Presentation**,
+followed by the ten original diagrams. The gallery works without credentials in light
+(default) and dark themes. **Current Implementation**
 separates today's demo from the target Microsoft architecture. From an
 incident, open **Microsoft Technology Lens** to see related services or
 **Technical Evidence** for recorded events and checkpoints.
@@ -86,7 +87,7 @@ See the [briefing guide](docs/ebc-presentation-guide.md) and
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified locally:** 25 backend tests, 34 frontend unit tests and 40 browser
+**Verified locally:** 25 backend tests, 35 frontend unit tests and 41 browser
 tests; production build, lint, type checks and Static Demo Bicep compilation
 passed. Remote validation is tracked
 in [GitHub Actions](https://github.com/bikrade/AURORA/actions). No Azure deployment

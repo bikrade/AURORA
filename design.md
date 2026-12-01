@@ -14,7 +14,7 @@ AI art, neon, excessive gradients, glassmorphism or oversized headings.
 
 All component colour comes from semantic CSS variables; Tailwind maps to these.
 
-| Token | Dark (default) | Light |
+| Token | Dark | Light (default) |
 |---|---|---|
 | canvas | #080F1E | #F7F9FC |
 | sidebar | #0C1424 | #FFFFFF |
@@ -169,8 +169,14 @@ operational agent network or ontology may use graph layout.
 
 Architecture Gallery presentation diagrams use fixed SVG compositions as their visual source of truth. React provides interactivity and presentation controls. Automatic graph layout must not alter approved architecture diagrams.
 
-Keep the ecosystem map featured, followed by numbered cards with one-line
-descriptions, semantic icons and miniature SVG previews. Use named layers and
+Feature the AURORA 2.0 Platform Overview and open with it in EBC Presentation.
+The AURORA 2.0 Platform Overview uses the approved dark and light SVG assets
+supplied in `AURORA-architecture-svg/diagrams/`. These assets are the
+authoritative visual source of truth. React provides navigation, presentation
+and interaction, but must never regenerate or rearrange the approved diagram.
+
+Keep the ecosystem map and the other original diagrams as numbered cards with
+one-line descriptions, semantic icons and SVG previews. Use named layers and
 even tiles with explicit text baselines, orthogonal routes or radial spokes.
 Keep connector tips on the intended box edges and route them through clear
 lanes rather than through unrelated tiles. Fit compact diagrams with a shared
@@ -179,9 +185,11 @@ Preserve the authored viewBox and aspect ratio on screen and on export.
 
 Use graphite for engineering, blue for Azure runtime, violet for Foundry,
 teal for Fabric, emerald for governance, amber for approval and red for denial.
-The dark artwork has a corresponding white-canvas palette. The viewer,
-thumbnails, and exports use the selected site theme without changing
-geometry or reflowing labels. Solid arrows are target runtime paths; dashed
+The viewer, thumbnails and exports select the authored platform SVG for the
+resolved light or dark theme. Do not recolour that pair or inherit app font
+rendering settings into it. Other diagrams retain their shared light palette.
+No theme change may change geometry, reflow labels or reset the running
+presentation. Solid arrows are target runtime paths; dashed
 lines show governance, and dotted lines show optional or conditional
 relationships. Use official, permitted assets in the service drawer and neutral
 icons otherwise. Display status and industry outcomes alongside the artwork;

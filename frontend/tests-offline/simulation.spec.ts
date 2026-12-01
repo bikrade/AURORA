@@ -194,7 +194,6 @@ test('full simulated demo works with every backend request blocked', async ({ pa
   await page.getByRole('link', { name: 'Executive Overview', exact: true }).click()
   await expect(progress.getByRole('link', { name: 'Review pending approvals' })).toBeVisible()
   await expect(progress.getByText('$0', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
   await page.screenshot({ path: testInfo.outputPath('overview-awaiting-approval-light.png'), fullPage: true })
   await progress.getByRole('link', { name: 'Review pending approvals' }).click()
   await page.screenshot({ path: testInfo.outputPath('approval-review.png'), fullPage: true })
@@ -276,7 +275,6 @@ test('the homepage selection carries through to an observe-only run and an advis
   await expect(page.getByText('Straits Supply Partners can deliver in 2 days; 1 ineligible quote excluded', { exact: true })).toBeVisible()
   await expect(page.getByText('$20,000 lower estimated total cost than the next-best quote', { exact: true })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
   const [timelineBox, outcomeBox] = await Promise.all([handoffs.boundingBox(), outcome.boundingBox()])
   if (!timelineBox || !outcomeBox) throw new Error('Expected both the agent handoffs and the simulation outcome to render.')
   expect(outcomeBox.x).toBeGreaterThan(timelineBox.x + timelineBox.width)
@@ -421,6 +419,7 @@ test('the Technology Lens preserves a completed offline run and labels evidence 
   const blockedRequests = await blockLiveRequests(page, baseURL)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/demo/banking/simulator')
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await expect(page.getByRole('list', { name: 'Banking scenarios' }).getByRole('listitem')).toHaveCount(3)
   await page.screenshot({ path: testInfo.outputPath('industry-picker-dark-1440.png'), fullPage: true })
   await page.getByRole('button', { name: 'Launch Simulation' }).click()
@@ -460,6 +459,7 @@ test('the six-act EBC briefing links the same offline outcome to data, governanc
   await page.goto('/')
   await page.getByRole('link', { name: 'Start six-act EBC briefing' }).click()
   await expect(page.getByRole('heading', { name: 'From disruption to governed action' })).toBeVisible()
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   const acts = page.getByRole('navigation', { name: 'Six-act briefing' })
   await expect(acts.getByRole('link')).toHaveText([
     /Imagine the autonomous enterprise/,

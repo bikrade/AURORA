@@ -12,16 +12,39 @@ diagram and returns to the same incident through **Return to incident**.
 
 | No. | Diagram | What it explains |
 |---|---|---|
-| 01 | Microsoft Agentic Enterprise | Seven capability bands and the security foundation, not a chain of network calls. |
-| 02 | Solution Architecture | Target Azure and Foundry boundaries, event activation, permitted reads, policy, approvals and authorized SQL writes. |
-| 03 | Agent Harness | The model at the center; eight surrounding capabilities and separately configured execution and fleet controls. |
-| 04 | Fabric & OneLake | Source-specific ingestion, OneLake and Fabric IQ, authorized read tools, and a distinct operational write/refresh loop. |
-| 05 | Microsoft IQ | Four sources of evidence converging through identity-aware retrieval. Web IQ is optional and separate from enterprise IQ. |
-| 06 | Agent 365 | An independent governance plane; the industry-specific inventory contains logical roles, not live registrations. |
-| 07 | AI Gateway & MCP | Three connectivity paths, with only consequential proposals subject to the deterministic write gate. |
-| 08 | Zero Trust & Security | Eight defensive layers, with separate, configuration-dependent controls. |
-| 09 | Autonomous Execution | Nine stages, conditional approval, independent recovery verification, and recorded or illustrative outcome cards. |
-| 10 | GitHub & DevSecOps | Code, validation, approved release targets, and a feedback loop. Security feature enablement varies. |
+| 01 | AURORA 2.0 Platform Overview | A shared command centre, isolated execution modes and target Microsoft capabilities for intelligence, data, execution and assurance. |
+| 02 | Microsoft Agentic Enterprise | Seven capability bands and the security foundation, not a chain of network calls. |
+| 03 | Solution Architecture | Target Azure and Foundry boundaries, event activation, permitted reads, policy, approvals and authorized SQL writes. |
+| 04 | Agent Harness | The model at the center; eight surrounding capabilities and separately configured execution and fleet controls. |
+| 05 | Fabric & OneLake | Source-specific ingestion, OneLake and Fabric IQ, authorized read tools, and a distinct operational write/refresh loop. |
+| 06 | Microsoft IQ | Four sources of evidence converging through identity-aware retrieval. Web IQ is optional and separate from enterprise IQ. |
+| 07 | Agent 365 | An independent governance plane; the industry-specific inventory contains logical roles, not live registrations. |
+| 08 | AI Gateway & MCP | Three connectivity paths, with only consequential proposals subject to the deterministic write gate. |
+| 09 | Zero Trust & Security | Eight defensive layers, with separate, configuration-dependent controls. |
+| 10 | Autonomous Execution | Nine stages, conditional approval, independent recovery verification, and recorded or illustrative outcome cards. |
+| 11 | GitHub & DevSecOps | Code, validation, approved release targets, and a feedback loop. Security feature enablement varies. |
+
+## Approved Platform Overview artwork
+
+The featured opening diagram has ID `aurora-2-platform-overview`. The
+authoritative pair is supplied in `AURORA-architecture-svg/diagrams/`.
+The runtime [dark](../frontend/src/features/architecture/assets/diagrams/aurora-2-platform-overview-dark.svg)
+and [light](../frontend/src/features/architecture/assets/diagrams/aurora-2-platform-overview-light.svg)
+files are byte-for-byte copies. The source checksums before and after
+integration, and the checksums of the bundled source copies, are identical:
+
+| Theme | SHA-256 |
+|---|---|
+| Dark | `216699c0ad02218e9b14df1e2808b117f229e43d16352ce1aaa180a48a786719` |
+| Light | `d631e724a8a858c3364fafe6fda6971b7ef4ea085d475a80fd39ab4757e70f70` |
+
+Light is the website default. The existing theme switch selects the exact
+SVG for the thumbnail, detail, EBC slide and exports. It does not derive a
+palette for this pair. Preserve the `0 0 800 795` viewBox, `xMidYMid meet`,
+all authored typography, paths, positions, paint and grouping. Interaction
+uses the original semantic node IDs; the eleven walkthrough stages only
+add temporary focus/highlight state. Product and implementation status remain
+outside the artwork. No SVG label implies a deployed Azure resource.
 
 ## Author or replace a diagram
 
@@ -39,15 +62,17 @@ diagram and returns to the same incident through **Return to incident**.
 3. Update [diagram metadata](../frontend/src/features/architecture/diagrams.ts)
    for navigation, walkthrough node IDs, and presenter notes. Interaction
    applies only focus, highlight, and accessibility attributes. For authored
-   routes such as those in 02, set `data-source` and `data-target` to their
+   routes such as those in Solution Architecture, use `data-source` and `data-target` for their
    endpoints so walkthroughs can highlight them without moving them. Context
    notes, industry roles, statuses and recorded outcomes appear outside the
    artwork.
 4. Keep checked-in assets free of scripts, external references and
    `foreignObject`. The viewer does not import SVG from user URLs. Use the
    existing six-digit paint values, or add an accessible counterpart to the
-   shared [SVG palette](../frontend/src/features/architecture/svg-palette.ts).
-   Light mode changes only SVG paint and does not change the viewBox or layout.
+   shared [SVG palette](../frontend/src/features/architecture/svg-palette.ts)
+   when maintaining the original single-source diagrams. Do not apply it to
+   the approved Platform Overview pair. Theme switching never changes the
+   viewBox or layout.
    The ecosystem map uses strong ink on light tiles and outlined platform bands;
    inactive walkthrough labels must remain readable.
 5. To add a diagram, add the numbered asset and metadata with the same slug,
@@ -92,15 +117,20 @@ Use **Availability not verified** rather than inferring GA or deployment.
 
 ## Present, export and validate
 
-Open **Start EBC Presentation** for slide 01; use **Full screen**, zoom and
-pan to inspect the layered ecosystem artwork on a wide display. Use the
+Open **Start EBC Presentation** for the Platform Overview on slide 01; use
+**Full screen**, zoom and pan to inspect the artwork on a wide display. The
+presentation toolbar and service drawer can switch theme without discarding the
+viewport, selection or walkthrough. Use the
 [briefing guide](ebc-presentation-guide.md) for speaker notes and shortcuts.
 **Export diagram** saves SVG or 2× PNG using the current website theme.
 Exports exclude the app chrome, walkthrough highlights and recorded evidence.
 
 From `frontend`, run `npm run lint`, `npm test` and `npm run test:offline`.
 The browser tests capture dark and light at 1920×1080, 1440×900 and 1280×800.
-They compare the 1440×900 canvases with the checked-in
+For the Platform Overview, they independently render each supplied theme at
+the same bounds, compare application and reference canvas pixels, check text
+and fit bounds, and verify both SVG exports and the 1600×1590 PNG output.
+For the ten original diagrams, they compare the 1440×900 canvases with the checked-in
 [visual baselines](../frontend/tests-offline/visual-baselines/) and check
 that rendered source attributes and text match the authored artwork with
 the selected paint. Tests also cover connector anchors and clearance,

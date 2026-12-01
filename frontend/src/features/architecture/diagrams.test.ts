@@ -2,20 +2,20 @@ import { describe, expect, it } from 'vitest'
 import type { IncidentDetail } from '../../services/api'
 import { simulationIndustries } from '../../services/simulation-industries'
 import { autonomyHighlight, executionOutcome, industryRoleName } from './context'
-import { diagrams } from './diagrams'
+import { diagrams, platformOverviewId } from './diagrams'
 import { getService, isServiceId } from './services'
 import { getSvgAsset } from './svg-assets'
 import { svgBindings } from './svg-bindings'
 
-function parse(id: string) {
-  const document = new DOMParser().parseFromString(getSvgAsset(id).markup.__html, 'image/svg+xml')
+function parse(id: string, light = false) {
+  const document = new DOMParser().parseFromString(getSvgAsset(id, light).markup.__html, 'image/svg+xml')
   expect(document.querySelector('parsererror'), id).toBeNull()
   return document.documentElement
 }
 
 describe('fixed SVG architecture registry', () => {
   it('keeps checked-in assets self-contained and links real nodes to verified metadata and walkthroughs', () => {
-    expect(new Set(diagrams.map(({ id }) => id)).size).toBe(10)
+    expect(new Set(diagrams.map(({ id }) => id)).size).toBe(diagrams.length)
     for (const diagram of diagrams) {
       const svg = parse(diagram.id)
       expect(svg.localName).toBe('svg')
@@ -38,6 +38,21 @@ describe('fixed SVG architecture registry', () => {
         else expect(ids, diagram.id).toContain(id)
       }
       for (const binding of bindings) if (binding.step !== undefined) expect(diagram.steps[binding.step]).toBeDefined()
+    }
+  })
+
+  it('uses the same authored IDs in both platform themes without making nested groups one button', () => {
+    for (const light of [false, true]) {
+      const svg = parse(platformOverviewId, light)
+      const bindings = svgBindings(svg, platformOverviewId)
+      const groups = [...svg.querySelectorAll('g[data-node-id]')]
+      expect(bindings.map(({ key }) => key)).toEqual(groups.map((group) => group.id))
+      const connected = bindings.find(({ key }) => key === 'connected-mode')
+      expect(connected?.target.localName).toBe('rect')
+      expect(connected?.painted.some((element) => element.querySelector('[data-node-id]'))).toBe(false)
+      const registry = bindings.find(({ key }) => key === 'agent-365')
+      expect(registry?.shape.localName).toBe('text')
+      expect(registry?.node?.service).toBe('agent365')
     }
   })
 

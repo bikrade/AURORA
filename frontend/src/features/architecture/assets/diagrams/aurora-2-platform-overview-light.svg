@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 795" width="800" height="795" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="diagram-title diagram-desc" font-family="Inter, Segoe UI, Arial, sans-serif">
+<title id="diagram-title">AURORA 2.0 — The Microsoft Agentic Enterprise Experience</title>
+<desc id="diagram-desc">Target capability architecture showing isolated simulation and connected modes, Foundry agents, Agent 365, Entra Agent ID, AI Gateway, business governance, Fabric, Azure and cross-cutting security. Not a verified deployment inventory.</desc>
+<rect x="0" y="0" width="800" height="795" rx="0" fill="#f7f9fc"/>
+<text x="400" y="29" text-anchor="middle" font-size="24" fill="#0f172a" font-weight="700">AURORA 2.0</text>
+<text x="400" y="48" text-anchor="middle" font-size="12" fill="#475569" font-weight="400">The Microsoft Agentic Enterprise Experience</text>
+<g id="development-plane" data-node-id="development-plane" data-service-id="github">
+<rect x="12" y="65" width="776" height="50" rx="7" fill="#e2e8f0"/>
+<text x="400" y="85" text-anchor="middle" font-size="13" fill="#0f172a" font-weight="700">GitHub Copilot · GitHub Actions · GitHub Advanced Security</text>
+<text x="400" y="102" text-anchor="middle" font-size="10.5" fill="#475569" font-weight="400">Bicep · Azure Developer CLI · OIDC · Continuous evaluation</text>
+</g>
+<g id="command-centre" data-node-id="command-centre" data-service-id="aurora">
+<rect x="12" y="131" width="776" height="67" rx="7" fill="#dbeafe"/>
+<text x="400" y="152" text-anchor="middle" font-size="14" fill="#0f172a" font-weight="700">AURORA Executive Command Centre</text>
+<rect x="24" y="163" width="182" height="24" rx="4" fill="#ffffff" fill-opacity=".72"/>
+<text x="115" y="179" text-anchor="middle" font-size="11" fill="#0f172a" font-weight="400">6 Industries</text>
+<rect x="213" y="163" width="182" height="24" rx="4" fill="#ffffff" fill-opacity=".72"/>
+<text x="304" y="179" text-anchor="middle" font-size="11" fill="#0f172a" font-weight="400">18 Scenarios</text>
+<rect x="402" y="163" width="182" height="24" rx="4" fill="#ffffff" fill-opacity=".72"/>
+<text x="493" y="179" text-anchor="middle" font-size="11" fill="#0f172a" font-weight="400">4 Autonomy Levels</text>
+<rect x="591" y="163" width="182" height="24" rx="4" fill="#ffffff" fill-opacity=".72"/>
+<text x="682" y="179" text-anchor="middle" font-size="11" fill="#0f172a" font-weight="400">EBC Experience</text>
+</g>
+<path d="M400 198 V212 H138 V226 M400 212 H534 V226" stroke="#647b99" stroke-width="1.5" fill="none"/>
+<g id="simulation-mode" data-node-id="simulation-mode">
+<rect x="12" y="226" width="250" height="166" rx="9" fill="#e9eef5" stroke="#94a3b8"/>
+<text x="137" y="248" text-anchor="middle" font-size="14" fill="#0f172a" font-weight="700">Simulation Mode</text>
+<text x="137" y="265" text-anchor="middle" font-size="10.5" fill="#475569" font-weight="400">Browser-only · No cloud dependency</text>
+<rect x="24" y="277" width="226" height="17" rx="3" fill="#d6e0ec"/>
+<text x="137" y="289" text-anchor="middle" font-size="10.5" fill="#334155" font-weight="400">Deterministic agent stubs</text>
+<rect x="24" y="297" width="226" height="17" rx="3" fill="#d6e0ec"/>
+<text x="137" y="309" text-anchor="middle" font-size="10.5" fill="#334155" font-weight="400">Synthetic enterprise fixtures</text>
+<rect x="24" y="317" width="226" height="17" rx="3" fill="#d6e0ec"/>
+<text x="137" y="329" text-anchor="middle" font-size="10.5" fill="#334155" font-weight="400">Policy &amp; approval simulation</text>
+<rect x="24" y="337" width="226" height="17" rx="3" fill="#d6e0ec"/>
+<text x="137" y="349" text-anchor="middle" font-size="10.5" fill="#334155" font-weight="400">All industry scenarios</text>
+<rect x="24" y="357" width="226" height="17" rx="3" fill="#d6e0ec"/>
+<text x="137" y="369" text-anchor="middle" font-size="10.5" fill="#334155" font-weight="400">Offline architecture gallery</text>
+</g>
+<g id="connected-mode" data-node-id="connected-mode" data-service-id="foundry-agent-service">
+<rect x="278" y="226" width="510" height="166" rx="9" fill="#ede9fe" stroke="#a78bfa"/>
+<text x="533" y="248" text-anchor="middle" font-size="14" fill="#0f172a" font-weight="700">Connected Mode — Microsoft Foundry</text>
+<text x="533" y="265" text-anchor="middle" font-size="10.5" fill="#51408d" font-weight="400">Genuine inference · Native agent harness · Independent identities</text>
+<g id="chief-operating" data-node-id="chief-operating">
+<rect x="290" y="279" width="117" height="44" rx="4" fill="#ddd6fe"/>
+<text x="348.5" y="296" text-anchor="middle" font-size="10" fill="#0f172a" font-weight="700">Chief Operating</text>
+<text x="348.5" y="312" text-anchor="middle" font-size="9.5" fill="#51408d" font-weight="400">Supervisor</text>
+</g>
+<g id="operations" data-node-id="operations">
+<rect x="413" y="279" width="117" height="44" rx="4" fill="#ddd6fe"/>
+<text x="471.5" y="296" text-anchor="middle" font-size="10" fill="#0f172a" font-weight="700">Operations</text>
+<text x="471.5" y="312" text-anchor="middle" font-size="9.5" fill="#51408d" font-weight="400">Industry specialist</text>
+</g>
+<g id="procurement-risk" data-node-id="procurement-risk">
+<rect x="536" y="279" width="117" height="44" rx="4" fill="#ddd6fe"/>
+<text x="594.5" y="296" text-anchor="middle" font-size="10" fill="#0f172a" font-weight="700">Procurement / Risk</text>
+<text x="594.5" y="312" text-anchor="middle" font-size="9.5" fill="#51408d" font-weight="400">Industry specialist</text>
+</g>
+<g id="finance" data-node-id="finance">
+<rect x="659" y="279" width="117" height="44" rx="4" fill="#ddd6fe"/>
+<text x="717.5" y="296" text-anchor="middle" font-size="10" fill="#0f172a" font-weight="700">Finance</text>
+<text x="717.5" y="312" text-anchor="middle" font-size="9.5" fill="#51408d" font-weight="400">Business impact</text>
+</g>
+<g id="agent-harness" data-node-id="agent-harness" data-service-id="agent-framework">
+<rect x="290" y="333" width="486" height="24" rx="4" fill="#c4b5fd"/>
+<text x="533" y="349" text-anchor="middle" font-size="11" fill="#3b2774" font-weight="400">Agent Framework Harness · Skills · Memory · Planning</text>
+</g>
+<text x="533" y="378" text-anchor="middle" font-size="10.5" fill="#51408d" font-weight="400">Foundry Models · Toolboxes · MCP · A2A</text>
+</g>
+<path d="M533 392 V408" stroke="#647b99" stroke-width="1.5" fill="none"/>
+<g id="agent-governance" data-node-id="agent-governance">
+<rect x="12" y="408" width="250" height="102" rx="7" fill="#d1fae5" stroke="#6cae99"/>
+<g id="agent-365" data-node-id="agent-365" data-service-id="agent-365">
+<text x="137" y="430" text-anchor="middle" font-size="13" fill="#115e59" font-weight="700">Microsoft Agent 365</text>
+<text x="137" y="448" text-anchor="middle" font-size="10.5" fill="#166534" font-weight="400">Agent registry · Lifecycle governance</text>
+</g>
+<g id="entra-agent-id" data-node-id="entra-agent-id" data-service-id="entra-agent-id">
+<text x="137" y="469" text-anchor="middle" font-size="12" fill="#115e59" font-weight="700">Microsoft Entra Agent ID</text>
+<text x="137" y="486" text-anchor="middle" font-size="10" fill="#166534" font-weight="400">Identity · Least privilege · Access</text>
+</g>
+</g>
+<path d="M262 438 H270 V369 H278" stroke="#0f766e" stroke-width="1.5" fill="none" stroke-dasharray="4 4"/>
+<g id="ai-gateway" data-node-id="ai-gateway" data-service-id="azure-api-management">
+<rect x="278" y="408" width="510" height="42" rx="6" fill="#dbeafe"/>
+<text x="533" y="425" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Azure API Management — AI Gateway</text>
+<text x="533" y="441" text-anchor="middle" font-size="10" fill="#1e40af" font-weight="400">Governed model, tool and agent access</text>
+</g>
+<g id="business-governance" data-node-id="business-governance">
+<rect x="278" y="463" width="510" height="47" rx="6" fill="#fef3c7"/>
+<text x="533" y="482" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Deterministic Business Governance</text>
+<text x="533" y="499" text-anchor="middle" font-size="10" fill="#92400e" font-weight="400">Policy engine · Human approval · Authorized transactions</text>
+</g>
+<g id="fabric-iq-layer" data-node-id="fabric-iq-layer" data-service-id="microsoft-fabric">
+<rect x="12" y="527" width="776" height="113" rx="8" fill="#ccfbf1"/>
+<text x="400" y="548" text-anchor="middle" font-size="14" fill="#0f172a" font-weight="700">Microsoft Fabric &amp; Microsoft IQ</text>
+<g id="fabric-onelake" data-node-id="fabric-onelake" data-service-id="fabric-onelake">
+<rect x="24" y="559" width="182" height="42" rx="5" fill="#a7e8df"/>
+<text x="115" y="576" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Fabric OneLake</text>
+<text x="115" y="591" text-anchor="middle" font-size="9.5" fill="#115e59" font-weight="400">Unified data foundation</text>
+</g>
+<g id="fabric-mirroring" data-node-id="fabric-mirroring" data-service-id="fabric-mirroring">
+<rect x="213" y="559" width="182" height="42" rx="5" fill="#a7e8df"/>
+<text x="304" y="576" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Fabric Mirroring</text>
+<text x="304" y="591" text-anchor="middle" font-size="9.5" fill="#115e59" font-weight="400">Source replication</text>
+</g>
+<g id="fabric-iq" data-node-id="fabric-iq" data-service-id="fabric-iq">
+<rect x="402" y="559" width="182" height="42" rx="5" fill="#a7e8df"/>
+<text x="493" y="576" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Fabric IQ</text>
+<text x="493" y="591" text-anchor="middle" font-size="9.5" fill="#115e59" font-weight="400">Business semantics</text>
+</g>
+<g id="foundry-iq" data-node-id="foundry-iq" data-service-id="foundry-iq">
+<rect x="591" y="559" width="182" height="42" rx="5" fill="#a7e8df"/>
+<text x="682" y="576" text-anchor="middle" font-size="12" fill="#0f172a" font-weight="700">Foundry IQ</text>
+<text x="682" y="591" text-anchor="middle" font-size="9.5" fill="#115e59" font-weight="400">Knowledge grounding</text>
+</g>
+<text x="400" y="623" text-anchor="middle" font-size="10.5" fill="#115e59" font-weight="400">Enterprise ontology · Data Agents · Power BI · Catalog · Purview</text>
+</g>
+<g id="azure-execution" data-node-id="azure-execution">
+<rect x="12" y="654" width="776" height="61" rx="7" fill="#dbeafe"/>
+<g id="container-apps" data-node-id="container-apps" data-service-id="container-apps">
+<rect x="24" y="665" width="182" height="38" rx="4" fill="#bfdbfe"/>
+<text x="115" y="681" text-anchor="middle" font-size="11.5" fill="#0f172a" font-weight="700">Container Apps</text>
+<text x="115" y="694" text-anchor="middle" font-size="9.5" fill="#1e40af" font-weight="400">Cloud application</text>
+</g>
+<g id="durable-task" data-node-id="durable-task" data-service-id="durable-task">
+<rect x="213" y="665" width="182" height="38" rx="4" fill="#bfdbfe"/>
+<text x="304" y="681" text-anchor="middle" font-size="11.5" fill="#0f172a" font-weight="700">Durable Task</text>
+<text x="304" y="694" text-anchor="middle" font-size="9.5" fill="#1e40af" font-weight="400">Workflow recovery</text>
+</g>
+<g id="service-bus" data-node-id="service-bus" data-service-id="service-bus">
+<rect x="402" y="665" width="182" height="38" rx="4" fill="#bfdbfe"/>
+<text x="493" y="681" text-anchor="middle" font-size="11.5" fill="#0f172a" font-weight="700">Service Bus</text>
+<text x="493" y="694" text-anchor="middle" font-size="9.5" fill="#1e40af" font-weight="400">Business events</text>
+</g>
+<g id="azure-sql" data-node-id="azure-sql" data-service-id="azure-sql">
+<rect x="591" y="665" width="182" height="38" rx="4" fill="#bfdbfe"/>
+<text x="682" y="681" text-anchor="middle" font-size="11.5" fill="#0f172a" font-weight="700">Azure SQL</text>
+<text x="682" y="694" text-anchor="middle" font-size="9.5" fill="#1e40af" font-weight="400">System of record</text>
+</g>
+</g>
+<g id="enterprise-security" data-node-id="enterprise-security">
+<rect x="12" y="730" width="776" height="55" rx="6" fill="#e8eef6" stroke="#94a3b8" stroke-dasharray="4 3"/>
+<text x="400" y="749" text-anchor="middle" font-size="11.5" fill="#0f172a" font-weight="700">ENTERPRISE SECURITY · GOVERNANCE · CONTINUOUS ASSURANCE</text>
+<text x="400" y="766" text-anchor="middle" font-size="10.5" fill="#475569" font-weight="400">Purview · Defender · Sentinel · Private Link · Azure Policy · Foundry Guardrails</text>
+<text x="400" y="779" text-anchor="middle" font-size="10" fill="#475569" font-weight="400">Application Insights · Foundry Evaluations · AI Red Teaming · Cost Management</text>
+</g>
+</svg>

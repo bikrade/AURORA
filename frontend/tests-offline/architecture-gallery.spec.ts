@@ -1,11 +1,27 @@
-import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
-import { diagrams, diagramNumber } from '../src/features/architecture/diagrams'
+import { readdir, readFile } from 'node:fs/promises'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { diagrams, platformOverviewId } from '../src/features/architecture/diagrams'
 import { lightSvg } from '../src/features/architecture/svg-palette'
 
-function authoredAsset(index: number) {
-  const filename = `${diagramNumber(index)}-${diagrams[index].id}.svg`
-  return readFile(new URL(`../src/features/architecture/assets/diagrams/${filename}`, import.meta.url), 'utf8')
+const assetDirectory = new URL('../src/features/architecture/assets/diagrams/', import.meta.url)
+
+async function authoredAsset(diagramId: string, light = false) {
+  const filename = diagramId === platformOverviewId ? `${diagramId}-${light ? 'light' : 'dark'}.svg`
+    : (await readdir(assetDirectory)).find((name) => name.endsWith(`-${diagramId}.svg`))
+  if (!filename) throw new Error(`Missing authored SVG for ${diagramId}.`)
+  return { filename, source: await readFile(new URL(filename, assetDirectory), 'utf8') }
+}
+
+function pngBackground(page: Page, bitmap: Buffer) {
+  return page.evaluate(async (source) => {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    const drawing = document.createElement('canvas').getContext('2d')
+    if (!drawing) throw new Error('Expected a canvas to inspect the exported PNG.')
+    drawing.drawImage(image, 0, 0)
+    return [...drawing.getImageData(0, 0, 1, 1).data]
+  }, `data:image/png;base64,${bitmap.toString('base64')}`)
 }
 
 async function blockServices(page: Page, baseURL?: string) {
@@ -23,19 +39,27 @@ async function blockServices(page: Page, baseURL?: string) {
 
 test('opens the gallery from the picker without a demo and supports tabs, deep links, and browser history', async ({ page, baseURL }, testInfo) => {
   const requests = await blockServices(page, baseURL)
+  await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible()
   await expect(page.getByText('Choose the industry you want to show. Each demo has three scenarios and four levels of agent autonomy.', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Discover the Microsoft Ecosystem' }).click()
   await expect(page.getByRole('heading', { name: 'The architecture behind autonomy' })).toBeVisible()
   await expect(page.getByText('No demo connection required')).toBeVisible()
-  await expect(page.locator('.arch-gallery-card')).toHaveCount(10)
+  await expect(page.locator('.arch-gallery-card')).toHaveCount(11)
+  const featured = page.locator('.arch-featured')
+  await expect(featured).toHaveAttribute('href', `/architecture/${platformOverviewId}`)
+  await expect(featured).toContainText('Platform Overview')
+  await expect(featured).toContainText('The Microsoft Agentic Enterprise Experience')
+  await expect(featured).toContainText('Explore Platform Architecture')
   await page.screenshot({ path: testInfo.outputPath('gallery.png'), fullPage: true, animations: 'disabled' })
   await page.getByRole('link', { name: 'View Current Implementation' }).click()
   await expect(page.getByRole('heading', { name: 'System Architecture' })).toBeVisible()
   await expect(page.getByText('No verified Azure deployment', { exact: false })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('current-implementation.png'), fullPage: true })
   await page.goBack()
-  await page.getByRole('link', { name: '06 — Agent 365' }).click()
+  await page.getByRole('link', { name: '07 — Agent 365' }).click()
   await expect(page).toHaveURL('/architecture/agent-365')
   await expect(page.getByRole('heading', { name: 'Microsoft Agent 365 — Enterprise Agent Control Plane' })).toBeVisible()
   await expect(page.getByText('AURORA · Illustrative governed agent inventory', { exact: true })).toBeVisible()
@@ -52,10 +76,12 @@ test('presents the architecture with accessible service details, guided highligh
   const requests = await blockServices(page, baseURL)
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/architecture')
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
   await page.getByRole('link', { name: 'Start EBC Presentation' }).click()
-  await expect(page.getByRole('heading', { name: 'The Microsoft Agentic Enterprise' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AURORA 2.0', exact: true })).toBeVisible()
   await expect(page.getByRole('progressbar', { name: 'Presentation progress' })).toHaveAttribute('value', '1')
+  await expect(page.getByRole('progressbar', { name: 'Presentation progress' })).toHaveAttribute('max', '11')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('heading', { name: 'The Microsoft Agentic Enterprise' })).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('heading', { name: 'AURORA — Solution Architecture' })).toBeVisible()
   await page.getByRole('link', { name: 'Next diagram' }).click()
@@ -63,6 +89,8 @@ test('presents the architecture with accessible service details, guided highligh
   await page.keyboard.press('End')
   await expect(page.getByRole('heading', { name: 'Built with AI. Powered by AI. Governed by Microsoft.' })).toBeVisible()
   await page.keyboard.press('Home')
+  await expect(page.getByRole('heading', { name: 'AURORA 2.0', exact: true })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
   const diagram = page.locator('[data-architecture-scene]')
   await expect(diagram.locator('[role="button"]:not([aria-pressed])')).toHaveCount(36)
   const governLayer = diagram.getByRole('button', { name: 'GOVERN — ENTERPRISE AGENT CONTROL PLANE' })
@@ -122,7 +150,7 @@ test('presents the architecture with accessible service details, guided highligh
   await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('fullscreen-presentation.png') })
   await page.getByRole('button', { name: 'Exit full screen' }).click()
-  expect(await sourceMatches(page, 0, true), 'zoom, pan, walkthrough and drawer preserve the themed SVG').toBe(true)
+  expect(await sourceMatches(page, 'microsoft-ecosystem', true), 'zoom, pan, walkthrough and drawer preserve the themed SVG').toBe(true)
   await page.setViewportSize({ width: 2560, height: 1440 })
   await expect(page.getByRole('progressbar', { name: 'Presentation progress' })).toBeInViewport()
   await page.screenshot({ path: testInfo.outputPath('presentation-2560.png') })
@@ -132,7 +160,7 @@ test('presents the architecture with accessible service details, guided highligh
   const svg = await svgDownload
   expect(svg.suggestedFilename()).toBe('microsoft-ecosystem.svg')
   const xml = await readFile(await svg.path(), 'utf8')
-  expect(xml).toBe(lightSvg(await authoredAsset(0)))
+  expect(xml).toBe(lightSvg((await authoredAsset('microsoft-ecosystem')).source))
   const pngDownload = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export PNG' }).click()
   const png = await pngDownload
@@ -141,26 +169,91 @@ test('presents the architecture with accessible service details, guided highligh
   expect(bitmap.subarray(1, 4).toString()).toBe('PNG')
   expect(bitmap.readUInt32BE(16)).toBe(1760)
   expect(bitmap.readUInt32BE(20)).toBe(1700)
-  expect(await page.evaluate(async (source) => {
-    const image = new Image()
-    image.src = source
-    await image.decode()
-    const drawing = document.createElement('canvas').getContext('2d')
-    if (!drawing) throw new Error('Expected a canvas to inspect the exported PNG.')
-    drawing.drawImage(image, 0, 0)
-    return [...drawing.getImageData(0, 0, 1, 1).data]
-  }, `data:image/png;base64,${bitmap.toString('base64')}`)).toEqual([255, 255, 255, 255])
+  expect(await pngBackground(page, bitmap)).toEqual([255, 255, 255, 255])
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: 'The architecture behind autonomy' })).toBeVisible()
+  expect(requests).toEqual([])
+})
+
+test('switches the exact platform theme in full screen without losing view, selection or walkthrough', async ({ page, baseURL }, testInfo) => {
+  const requests = await blockServices(page, baseURL)
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/architecture/presentation')
+  const scene = page.locator('[data-architecture-scene]')
+  await expect(scene).toHaveAttribute('viewBox', '0 0 800 795')
+  await expect(page.getByText('Microsoft Reference Architecture', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('platform-presentation-light.png'), animations: 'disabled' })
+
+  const transform = page.locator('.arch-svg-transform')
+  const original = await transform.evaluate((element) => getComputedStyle(element).transform)
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+  await expect(transform).not.toHaveCSS('transform', original)
+  const zoomed = await transform.evaluate((element) => getComputedStyle(element).transform)
+  const pane = await page.locator('.arch-viewport').boundingBox()
+  if (!pane) throw new Error('Expected canvas bounds to exercise pan.')
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + 110)
+  await page.mouse.down()
+  await page.mouse.move(pane.x + pane.width / 2 + 38, pane.y + 137, { steps: 4 })
+  await page.mouse.up()
+  await expect(transform).not.toHaveCSS('transform', zoomed)
+  const panned = await transform.evaluate((element) => getComputedStyle(element).transform)
+  await page.getByRole('button', { name: 'Platform walkthrough' }).click()
+  const stages = page.getByRole('combobox', { name: 'Walkthrough step' })
+  await expect(stages.getByRole('option')).toHaveCount(11)
+  await stages.selectOption({ label: 'Agent Framework Harness' })
+  await expect(scene.locator('#agent-harness > rect')).toHaveAttribute('data-arch-focus', '')
+  await expect(scene.locator('#connected-mode')).not.toHaveAttribute('data-arch-muted', '')
+  await expect(scene.locator('#connected-mode > rect')).toHaveAttribute('data-arch-muted', '')
+  const agentId = scene.getByRole('button', { name: 'Microsoft Entra Agent ID: Identity · Least privilege · Access', exact: true })
+  await agentId.press('Enter')
+  const drawer = page.getByRole('dialog', { name: 'Microsoft Entra Agent ID' })
+  await expect(drawer.getByText('Planned integration')).toBeVisible()
+  await drawer.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await expect(scene.locator(':scope > rect').first()).toHaveCSS('fill', 'rgb(8, 15, 30)')
+  await expect(drawer).toBeVisible()
+  await expect(transform).toHaveCSS('transform', panned)
+  await drawer.getByRole('button', { name: 'Close service details' }).click()
+  await expect(agentId).toBeFocused()
+  await expect(stages).toHaveValue('4')
+  await expect(page.getByRole('progressbar', { name: 'Presentation progress' })).toHaveAttribute('value', '1')
+  await expect(page).toHaveURL('/architecture/presentation')
+  await stages.selectOption({ label: 'Enterprise security and continuous assurance' })
+  await expect(scene.locator('#enterprise-security > rect')).toHaveAttribute('data-arch-focus', '')
+  await page.getByRole('button', { name: 'Finish walkthrough' }).click()
+  await expect(scene.locator('[data-arch-muted], [data-arch-focus]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Reset view' }).click()
+  await expect(transform).toHaveCSS('transform', original)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: testInfo.outputPath('platform-presentation-dark.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: 'Exit full screen' }).click()
+
+  await page.getByText('Export diagram', { exact: true }).click()
+  for (const light of [false, true]) {
+    if (light) await page.getByRole('button', { name: 'Switch to light theme' }).click()
+    const svgDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export SVG' }).click()
+    const svg = await svgDownload
+    expect(svg.suggestedFilename()).toBe(`${platformOverviewId}.svg`)
+    expect(await readFile(await svg.path(), 'utf8')).toBe((await authoredAsset(platformOverviewId, light)).source)
+    const pngDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export PNG' }).click()
+    const png = await pngDownload
+    const bitmap = await readFile(await png.path())
+    expect(png.suggestedFilename()).toBe(`${platformOverviewId}.png`)
+    expect(bitmap.readUInt32BE(16)).toBe(1600)
+    expect(bitmap.readUInt32BE(20)).toBe(1590)
+    expect(await pngBackground(page, bitmap)).toEqual(light ? [247, 249, 252, 255] : [8, 15, 30, 255])
+  }
   expect(requests).toEqual([])
 })
 
 test('switches the artwork with the workspace theme without resetting the viewport', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Launch Simulation' }).click()
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
   await page.getByRole('link', { name: 'Architecture Gallery', exact: true }).click()
-  await page.getByRole('link', { name: '05 — Microsoft IQ' }).click()
+  await page.getByRole('link', { name: '06 — Microsoft IQ' }).click()
   const background = page.locator('[data-architecture-scene] > rect').first()
   await expect(background).toHaveCSS('fill', 'rgb(255, 255, 255)')
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
@@ -178,7 +271,6 @@ test('switches the artwork with the workspace theme without resetting the viewpo
 test('keeps ecosystem labels readable and its light bands and tile outlines distinct', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/architecture/microsoft-ecosystem')
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
   const scene = page.locator('[data-architecture-scene]')
   await expect(scene.locator(':scope > rect').first()).toHaveCSS('fill', 'rgb(255, 255, 255)')
   const measure = () => scene.evaluate((svg: SVGSVGElement) => {
@@ -320,7 +412,7 @@ test('opens a flat SVG security band and exposes its service details without add
   await page.getByRole('button', { name: /^Prompt Shields/ }).click()
   await expect(page.getByRole('dialog', { name: 'Prompt Shields' })).toBeVisible()
   await page.keyboard.press('Escape')
-  expect(await sourceMatches(page, 7)).toBe(true)
+  expect(await sourceMatches(page, 'zero-trust-security', true)).toBe(true)
 })
 
 test('returns from a completed industry run without changing its state or selected level', async ({ page, baseURL }, testInfo) => {
@@ -341,7 +433,13 @@ test('returns from a completed industry run without changing its state or select
   await expect(page.getByRole('heading', { name: 'Behind the intelligence' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('completed-incident-entry.png'), fullPage: true })
   await page.getByRole('link', { name: 'Explore Architecture' }).click()
-  await page.getByRole('link', { name: '09 — Autonomous Execution' }).click()
+  await page.getByRole('link', { name: /Explore Platform Architecture$/ }).click()
+  await expect(page.locator('.arch-view-badges')).toContainText('AURORA Banking')
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await expect(page.locator('[data-architecture-scene] > rect').first()).toHaveCSS('fill', 'rgb(8, 15, 30)')
+  expect(await sourceMatches(page, platformOverviewId)).toBe(true)
+  await page.getByRole('link', { name: 'Return to gallery' }).click()
+  await page.getByRole('link', { name: '10 — Autonomous Execution' }).click()
   const evidence = page.getByRole('region', { name: 'Business execution outcomes' })
   await expect(evidence.getByText('Recorded browser simulation')).toBeVisible()
   await expect(evidence.getByText('L1 · Observe')).toBeVisible()
@@ -357,8 +455,8 @@ test('returns from a completed industry run without changing its state or select
   expect(requests).toEqual([])
 })
 
-async function sourceMatches(page: Page, index: number, light = false) {
-  const source = await authoredAsset(index)
+async function sourceMatches(page: Page, diagramId: string, light = false) {
+  const { source } = await authoredAsset(diagramId, light)
   return page.locator('[data-architecture-scene]').evaluate((scene, original) => {
     if (!(scene instanceof SVGSVGElement)) throw new Error('Expected the architecture SVG.')
     const matrix = scene.getScreenCTM()
@@ -371,7 +469,43 @@ async function sourceMatches(page: Page, index: number, light = false) {
     }
     const authored = new DOMParser().parseFromString(original, 'image/svg+xml').documentElement
     return JSON.stringify(fingerprint(authored)) === JSON.stringify(fingerprint(scene))
-  }, light ? lightSvg(source) : source)
+  }, light && diagramId !== platformOverviewId ? lightSvg(source) : source)
+}
+
+async function compareStandalonePlatform(page: Page, source: string, testInfo: TestInfo) {
+  const scene = page.locator('[data-architecture-scene]')
+  const actual = await scene.screenshot({ path: testInfo.outputPath('platform-app-canvas.png'), animations: 'disabled' })
+  const bounds = await scene.boundingBox()
+  const viewport = page.viewportSize()
+  if (!bounds || !viewport) throw new Error('Expected rendered platform canvas and viewport bounds.')
+  const backgrounds = await scene.evaluate((svg: SVGSVGElement) => {
+    const container = svg.closest('.arch-viewport')?.getBoundingClientRect()
+    const frame = svg.closest('.arch-canvas-frame')
+    const { width, height } = svg.viewBox.baseVal
+    const background = svg.querySelector('rect')?.getBoundingClientRect()
+    if (!container || !background || !frame) throw new Error('Expected the authored canvas to fit the viewer.')
+    const fits = background.left >= container.left - 1 && background.right <= container.right + 1
+      && background.top >= container.top - 1 && background.bottom <= container.bottom + 1
+    const labelsFit = [...svg.querySelectorAll('text')].every((label) => {
+      const box = label.getBBox()
+      return box.width > 0 && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height
+    })
+    return { fits, labelsFit, paint: getComputedStyle(frame).backgroundColor }
+  })
+  expect(backgrounds.fits).toBe(true)
+  expect(backgrounds.labelsFit).toBe(true)
+  const reference = await page.context().newPage()
+  try {
+    await reference.setViewportSize(viewport)
+    // Equal placement at the same scale; no application stylesheet enters the reference page.
+    await reference.setContent(`<!doctype html><style>
+      body { margin: 0; background: ${backgrounds.paint}; }
+      svg { position: absolute; left: ${bounds.x}px; top: ${bounds.y}px; width: ${bounds.width}px; height: ${bounds.height}px; }
+    </style>${source}`)
+    await reference.screenshot({ path: testInfo.outputPath('platform-standalone.png'), animations: 'disabled' })
+    const standalone = await reference.locator('svg').screenshot({ path: testInfo.outputPath('platform-reference-canvas.png'), animations: 'disabled' })
+    expect(actual.equals(standalone), 'The unhighlighted application SVG matches independent rendering pixel for pixel').toBe(true)
+  } finally { await reference.close() }
 }
 
 for (const theme of ['dark', 'light']) {
@@ -380,11 +514,9 @@ for (const theme of ['dark', 'light']) {
       await blockServices(page, baseURL)
       await page.setViewportSize(viewport)
       await page.goto('/architecture')
-      if (theme === 'light') {
-        await page.getByRole('button', { name: 'Switch to light theme' }).click()
-        await expect(page.locator('.arch-featured')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-      }
-      await expect(page.locator('.arch-gallery-card')).toHaveCount(10)
+      if (theme === 'dark') await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+      await expect(page.locator('html')).toHaveCSS('color-scheme', theme)
+      await expect(page.locator('.arch-gallery-card')).toHaveCount(diagrams.length)
       if (viewport.width === 1440) {
         const thumbPaint = await page.locator('.arch-card-preview img').evaluateAll(async (images: HTMLImageElement[]) => {
           const drawing = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
@@ -396,10 +528,11 @@ for (const theme of ['dark', 'light']) {
             return [...drawing.getImageData(8, 8, 1, 1).data]
           }))
         })
-        expect(thumbPaint).toEqual(Array.from({ length: 10 }, () => theme === 'light' ? [255, 255, 255, 255] : [8, 15, 30, 255]))
+        expect(thumbPaint).toEqual(diagrams.map(({ id }) =>
+          theme === 'light' ? id === platformOverviewId ? [247, 249, 252, 255] : [255, 255, 255, 255] : [8, 15, 30, 255]))
       }
       await page.screenshot({ path: testInfo.outputPath('gallery.png'), fullPage: true })
-      await page.getByRole('link', { name: '01 — The Microsoft Agentic Enterprise' }).click()
+      await page.getByRole('link', { name: /Explore Platform Architecture$/ }).click()
       const scales: number[] = []
       for (const [index, diagram] of diagrams.entries()) {
         await expect(page).toHaveURL(`/architecture/${diagram.id}`)
@@ -407,13 +540,17 @@ for (const theme of ['dark', 'light']) {
         const canvas = page.locator('[data-architecture-scene]')
         await expect(canvas.locator('[role="button"]').first()).toBeVisible()
         await page.mouse.move(0, 0)
-        expect(await sourceMatches(page, index, theme === 'light'), `${diagram.id} authored SVG geometry and palette`).toBe(true)
-        await expect(canvas.locator(':scope > rect').first()).toHaveCSS('fill', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(8, 15, 30)')
-        if (index > 0) scales.push(await canvas.evaluate((svg: SVGSVGElement) => svg.getScreenCTM()?.a ?? 0))
+        expect(await sourceMatches(page, diagram.id, theme === 'light'), `${diagram.id} authored SVG geometry and palette`).toBe(true)
+        const platform = diagram.id === platformOverviewId
+        const lightFill = platform ? 'rgb(247, 249, 252)' : 'rgb(255, 255, 255)'
+        await expect(canvas.locator(':scope > rect').first()).toHaveCSS('fill', theme === 'light' ? lightFill : 'rgb(8, 15, 30)')
+        if (!platform && diagram.id !== 'microsoft-ecosystem') scales.push(await canvas.evaluate((svg: SVGSVGElement) => svg.getScreenCTM()?.a ?? 0))
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
-        const shot = `${diagramNumber(index)}-${diagram.id}-${theme}.png`
-        await page.screenshot({ path: testInfo.outputPath(shot), fullPage: true, animations: 'disabled' })
-        if (viewport.width === 1440) {
+        const { filename, source } = await authoredAsset(diagram.id, theme === 'light')
+        const shot = platform ? `${filename.slice(0, -4)}.png` : `${filename.slice(0, -4)}-${theme}.png`
+        await page.screenshot({ path: testInfo.outputPath(shot), fullPage: !platform, animations: 'disabled' })
+        if (platform) await compareStandalonePlatform(page, source, testInfo)
+        else if (viewport.width === 1440) {
           await expect.soft(canvas).toHaveScreenshot(shot, { animations: 'disabled', threshold: 0.3, maxDiffPixelRatio: 0.012 })
         }
         if (index < diagrams.length - 1) await page.getByRole('link', { name: 'Next diagram' }).click()
@@ -428,7 +565,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
     await blockServices(page, baseURL)
     await page.setViewportSize(viewport)
     await page.goto('/architecture')
-    await page.getByRole('link', { name: '04 — Fabric & OneLake' }).click()
+    await page.getByRole('link', { name: '05 — Fabric & OneLake' }).click()
     await page.getByText('Browse diagram services', { exact: true }).click()
     await page.getByRole('button', { name: /^OneLake Unified logical data lake/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()

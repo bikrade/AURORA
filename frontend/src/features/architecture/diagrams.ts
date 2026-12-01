@@ -2,8 +2,32 @@ import type { Diagram, WalkthroughStep } from './types'
 
 const step = (title: string, message: string, ...nodes: string[]): WalkthroughStep => ({ title, message, nodes })
 const roles = ['agent-0', 'agent-1', 'agent-2', 'agent-3']
+export const platformOverviewId = 'aurora-2-platform-overview'
 
 export const diagrams: readonly Diagram[] = [
+  {
+    id: platformOverviewId, shortTitle: 'AURORA 2.0', title: 'AURORA 2.0',
+    subtitle: 'The Microsoft Agentic Enterprise Experience', category: 'experience',
+    gallerySubtitle: 'One integrated Microsoft platform for building, connecting, operating and governing autonomous enterprise agents.',
+    featured: { category: 'Platform Overview', action: 'Explore Platform Architecture' },
+    walkthroughLabel: 'Platform walkthrough',
+    takeaway: 'AURORA separates a guaranteed browser demo from the target connected experience, with business authority independent of agent reasoning.',
+    talkingPoints: ['Start from one Command Centre and explicitly select the execution mode.', 'Foundry, Agent 365, Fabric and Azure describe the target; the local Retail rehearsal does not use them.', 'Only deterministic checks and authorized approvals can commit a business action.'],
+    transition: 'Step into the wider Microsoft Agentic Enterprise ecosystem.',
+    steps: [
+      step('GitHub and agentic software development', 'Develop and review with GitHub Copilot and test with GitHub Actions. Azure deployment and advanced security need separate verification.', 'development-plane'),
+      step('AURORA Executive Command Centre', 'Choose an industry, business scenario and autonomy level in the same experience.', 'command-centre'),
+      step('Simulation Mode', 'The browser uses synthetic data and scripted roles without Azure or a backend.', 'simulation-mode'),
+      step('Connected Mode and Microsoft Foundry', 'Live inference and independent agent identities are target capabilities. The working local Retail rehearsal is human-led.', 'connected-mode', 'chief-operating', 'operations', 'procurement-risk', 'finance', 'agent-harness'),
+      step('Agent Framework Harness', 'The intended harness composes bounded planning, skills, memory and tool calls around the model.', 'agent-harness'),
+      step('Microsoft Agent 365 and Entra Agent ID', 'Govern and identify independently published agents. No tenant registration is verified.', 'agent-governance', 'agent-365', 'entra-agent-id'),
+      step('Azure API Management AI Gateway', 'Govern supported model, tool and agent calls separately from business spending authority.', 'ai-gateway'),
+      step('Deterministic Business Governance', 'Validate policy, bind the required human decision and recheck authority before transactions.', 'business-governance'),
+      step('Microsoft Fabric and Microsoft IQ', 'Use authorized analytical and knowledge context. The transactional record stays outside the analytical copy.', 'fabric-iq-layer', 'fabric-onelake', 'fabric-mirroring', 'fabric-iq', 'foundry-iq'),
+      step('Azure execution services', 'The target places application hosting, event delivery, workflow recovery and authoritative data in separate Azure services.', 'azure-execution', 'container-apps', 'durable-task', 'service-bus', 'azure-sql'),
+      step('Enterprise security and continuous assurance', 'Apply identity, data protection, AI controls, observability and evaluations across the platform.', 'enterprise-security'),
+    ],
+  },
   {
     id: 'microsoft-ecosystem', shortTitle: 'The Microsoft Agentic Enterprise', title: 'The Microsoft Agentic Enterprise',
     gallerySubtitle: 'One connected ecosystem — from software development to autonomous business outcomes.',

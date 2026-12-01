@@ -1,13 +1,14 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowUpRight, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Badge, Button } from '../../../components/ui'
 import { serviceIcon } from '../artwork-model'
 import { industryRoleName, serviceExample, type GalleryContext } from '../context'
 import { getService, isServiceId, verificationDate } from '../services'
 import type { Node } from '../types'
 
-export function ServiceDetailsDrawer({ node, context, onClose, restoreFocus }: {
-  node?: Node; context: GalleryContext; onClose: () => void; restoreFocus: () => void
+export function ServiceDetailsDrawer({ node, context, themeAction, onClose, restoreFocus }: {
+  node?: Node; context: GalleryContext; themeAction: ReactNode; onClose: () => void; restoreFocus: () => void
 }) {
   const service = node && getService(node.service)
   const icon = node && serviceIcon(node)
@@ -22,7 +23,10 @@ export function ServiceDetailsDrawer({ node, context, onClose, restoreFocus }: {
           <div className="arch-service-icon" data-tone={service.category}>
             {icon.src ? <img src={icon.src} width={30} height={30} alt="" /> : <icon.Icon size={25} aria-hidden="true" />}
           </div>
-          <Dialog.Close asChild><Button variant="ghost" aria-label="Close service details"><X size={20} aria-hidden="true" /></Button></Dialog.Close>
+          <div className="arch-view-tools">
+            {themeAction}
+            <Dialog.Close asChild><Button variant="ghost" aria-label="Close service details"><X size={20} aria-hidden="true" /></Button></Dialog.Close>
+          </div>
         </header>
         <p className="eyebrow">Capability details</p>
         <Dialog.Title className="arch-drawer-title">{contextualRole ?? node.label}</Dialog.Title>

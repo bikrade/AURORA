@@ -46,4 +46,5 @@ export interface Diagram {
   transition: string
   steps: readonly WalkthroughStep[]
   walkthroughLabel?: string
+  featured?: { category: string; action: string }
 }

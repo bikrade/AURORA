@@ -111,9 +111,15 @@ execution-time concurrency control. Local adapters must be labeled local.
 
 ## Architecture Gallery and EBC presentation
 
-The browser-only [Architecture Gallery](docs/architecture-gallery.md) presents
-ten authored Microsoft reference SVGs with dark and light artwork. Theme
-switching changes paint, not the composition.
+The [Architecture Gallery](docs/architecture-gallery.md) opens with the
+AURORA 2.0 Platform Overview, followed by the ten existing reference diagrams.
+The overview is also the first EBC slide. Light is the website default;
+dark remains selectable in the same workspace and presentation.
+
+The AURORA 2.0 Platform Overview uses the approved dark and light SVG assets
+supplied in `AURORA-architecture-svg/diagrams/`. These assets are the
+authoritative visual source of truth. React provides navigation, presentation
+and interaction, but must never regenerate or rearrange the approved diagram.
 The industry picker, app navigation and completed outcomes all lead to the
 gallery. EBC presentation retains the current industry, mode, autonomy level
 and originating incident. The viewer is read-only and makes no service calls
