@@ -1,0 +1,143 @@
+# AURORA design system
+
+Authoritative frontend specification. Product: AURORA. Subtitle: Autonomous
+Enterprise Intelligence. Tagline: Sense. Think. Collaborate. Act.
+
+## Direction
+
+Premium executive SaaS: intelligence, trust, precision, calm sophistication.
+Inspiration: Azure Portal, Foundry, Linear and financial intelligence products;
+do not copy a brand or layout. Original orbital/node SVG mark. No decorative
+AI art, neon, excessive gradients, glassmorphism or oversized headings.
+
+## Tokens
+
+All component colour comes from semantic CSS variables; Tailwind maps to these.
+
+| Token | Dark (default) | Light |
+|---|---|---|
+| canvas | #080F1E | #F7F9FC |
+| sidebar | #0C1424 | #FFFFFF |
+| surface | #111C30 | #FFFFFF |
+| elevated | #17253B | #F0F4FA |
+| border | #26364E | #E2E8F0 |
+| text | #F1F5F9 | #0F172A |
+| secondary | #94A3B8 | #475569 |
+| muted | #64748B | #475569 |
+| primary | #3B82F6 | #2563EB |
+| primary-light | #60A5FA | #2563EB |
+| intelligence | #8B5CF6 | #6D28D9 |
+| collaboration | #14B8A6 | #0F766E |
+| success | #34D399 | #047857 |
+| warning | #FBBF24 | #B45309 |
+| error | #F87171 | #B91C1C |
+
+Muted is for nonessential decoration; body copy uses secondary for contrast.
+Accessible intelligence text uses a lighter violet in dark mode. Validate text
+contrast; never rely on colour alone. Status always has visible text.
+
+Typography: Inter when self-hosted, system sans fallback; no runtime font CDN.
+Monospace for technical IDs; tabular financial numerals. KPIs 32-40px,
+page headings 28-32px, sections 18-22px, cards 14-16px, body 14px, metadata 12px.
+Normal/medium weights; strong but restrained hierarchy.
+
+Spacing: 8px base, 4px subdivisions. 12-column desktop grid. Sidebar 240px,
+collapsed 72px, header 64px, main padding 24px, cards 20-24px, radii 10-12px.
+Subtle borders/shadows. CSS grid/flex, not runtime measurement.
+
+## Layout and navigation
+
+Persistent left sidebar with COMMAND CENTRE (Executive Overview, Agent Workforce,
+Business Incidents, Approval Centre), ENTERPRISE (Enterprise Data, Sales &
+Inventory, Suppliers & Procurement), INTELLIGENCE (Agent Observability,
+Evaluations, Architecture), DEMONSTRATION (Scenario Simulator, Demo Settings).
+Only implemented pages are navigation links; roadmap is clearly separate.
+On mobile use an accessible menu with focus handling, never an overflowing rail.
+
+Header: page title, visible environment, actual connectivity, theme toggle,
+identity and refresh information. Notification links must point to real pending
+decisions, not a fabricated count. Local mode must always say local and identify
+the development identity; disconnected Foundry must not show a healthy AI badge.
+
+At every launch, present Simulation / Connected Data before making API requests.
+Simulation has a persistent source ribbon, mode badge and explanatory labels:
+all business data, role/tool executions and outcomes are browser stubs. Connected
+mode identifies backend provenance (including synthetic seed data), independently
+of AI availability. Failure offers an explicit switch, never silent substitution
+or replay. See [ADR-009](docs/decisions/ADR-009-dual-mode-demo.md).
+
+## Page contracts
+
+Overview: revenue, margin, estimated protected revenue, active incidents,
+completed actions, pending approvals and workforce availability from backend.
+Document every formula. Revenue trend and market comparison use actual seeded
+sales; distinguish synthetic history, estimated impact and simulated receipts.
+Use balanced KPI cards, market performance, incident feed and executive decisions.
+
+Workforce: React Flow supervisor above three specialists. Nodes show icon,
+name, responsibility, actual status/task/count/last run. In connected mode edges
+animate only during real task activity; simulation may animate labeled scripted
+role steps. Node selection opens accessible details with permitted tools,
+instructions summary, executions and evidence. Never expose hidden reasoning.
+
+Incidents: three-region desktop layout: context/risk left, real timestamped
+timeline centre, supplier economics/proposal/approval right. On mobile stack in
+that order. Distinguish system, agent, policy and human entries. Supplier table:
+name/country, cost, lead time, reliability, estimated lost revenue, total cost;
+subtle recommendation with a deterministic explanation and evidence links.
+
+Approval Centre: exact supplier, product, quantity, value, policy, evidence,
+required role, expiry, incident and justification. Approve/Reject use Radix
+confirmation dialog; disable submissions while pending; server is authoritative.
+No native alerts or optimistic financial execution.
+
+Enterprise: server search, pagination, sorting; friendly headers, USD formatting,
+responsive horizontally scrollable tables, empty/error states, evidence IDs.
+Do not render all 50,000 sales in the browser.
+
+Observability: actual execution/model/token/latency/tool/correlation records,
+no fabricated evaluation charts. Executive summaries and technical details
+separate; unavailable evaluations show an honest empty state.
+
+Simulator: prominent Run Scenario, real asynchronous status, receipt control
+only when an order is monitoring, isolated reset with confirmation when supported.
+Supplier disruption first. Demand surge remains roadmap. No artificial
+reasoning delay in connected mode. Simulation intentionally advances through
+short scripted steps, labeled as stubs rather than actual inference. Any manual
+connected policy rehearsal is labeled human/deterministic.
+
+Presentation mode: collapsible navigation, larger readable content, reduced
+technical clutter, visible policy/approval/execution stages and easy exit.
+No automatic scroll without opt-in.
+
+## Components and states
+
+AppShell, Sidebar, Header, PageHeader, KpiCard, StatusIndicator, AgentNetwork,
+AgentDetailPanel, IncidentTimeline, SupplierComparisonTable, ApprovalPanel,
+DataTable, ChartCard, EmptyState, ErrorState, LoadingSkeleton, ScenarioCard.
+Keep connected business calculations in backend; isolated simulation uses fixed
+scenario stubs. TanStack Query handles source-specific state, polling and
+invalidation; clear it on source changes. Typed API contracts; no frontend credentials.
+
+Every page: loading skeleton/status, meaningful empty state, actionable error
+with retry, accessible controls, responsive layout and clear mutation feedback.
+Use semantic links/buttons/labels/tables, skip link, visible keyboard focus,
+ARIA live status and accessible dialogs. Icon-only controls require names.
+No raw exceptions, lorem ipsum or nonfunctional buttons. Illustrative trends and
+role activity are permitted only in visibly labeled Simulation mode.
+
+Recharts axes include units and readable tooltips; do not truncate axes to
+mislead. Provide text/table alternatives. Locale dates/currency use Intl.
+
+## Motion, accessibility and validation
+
+150-250ms purposeful opacity/transform transitions; reduced-motion disables
+nonessential activity. No decorative loops, `transition: all` or flashing.
+Dark native controls use `color-scheme`. Check WCAG AA text contrast.
+Keyboard-only navigation, labeled form fields and touch-sized controls.
+
+Validate all major pages at 1440x900, 1920x1080, 1280x800 and mobile; inspect
+screenshots for hierarchy, overflow, alignment, typography and consistency.
+Playwright covers navigation, server errors, proposal/approval/receipt and themes.
+Keep a small visual regression baseline after a rendered design is approved.
+Do not claim all visual acceptance gates are met before screenshot inspection.

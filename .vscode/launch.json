@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "AURORA: Browser demo (no backend required)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev -- --host 127.0.0.1 --port 5173 --strictPort --open",
+      "cwd": "${workspaceFolder}/frontend"
+    }
+  ]
+}

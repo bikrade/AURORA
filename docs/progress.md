@@ -1,0 +1,80 @@
+# Implementation progress
+
+## Current milestone
+
+Local enterprise, command centre and independent dual-mode demo implemented.
+Cloud autonomous operation and Azure deployment remain separate, incomplete
+milestones. No hosted agent or deployed URL is claimed.
+
+## Implemented
+
+- Durable requirements/design, onboarding, instructions and nine ADRs.
+- 29-table SQLAlchemy schema and initial Alembic migration.
+- Reproducible enterprise: six countries, 30 stores, six warehouses, 50 suppliers,
+  500 products, 5,000 customers, 50,000 sales, 2,000 purchase orders, 50 contracts
+  and ten policies, with 180 days of synthetic history.
+- FastAPI overview/explorer/incident/proposal/approval/purchase/receipt APIs,
+  deterministic supplier economics, policy and transaction revalidation,
+  concurrency/idempotency controls, audit and persisted outbox records.
+- React command centre, workforce, incident details, approvals, enterprise
+  explorer, simulator, observability and architecture; themes/presentation mode.
+- Mandatory Simulation / Connected Data startup choice and persistent provenance.
+  Connected failures offer explicit failover; no replay or silent data mixing.
+- Browser-only simulation: four scripted roles/tools, financial stubs, approval
+  pause, purchase/budget reservation, receipt/recovery, persistence, confirmed
+  isolated reset and controlled tool failure. No model calls are claimed.
+- Node-only quickstart, VS Code launch/tasks, standalone frontend Dockerfile and
+  nginx SPA hosting configuration.
+- Pinned-action CI with static build artifact/container checks and manual OIDC
+  read-only Azure inventory workflow. Workflows are prepared, not remotely run.
+
+## Executed validation
+
+Local validation on 2026-12-01:
+
+- Backend: Ruff check and format check, strict mypy, **22 pytest tests passed**.
+- Frontend: ESLint, TypeScript/Vite production build, **7 Vitest tests passed**.
+- Production browser-only suite: **8 Playwright tests passed**, including a
+  complete scenario with all API/external requests blocked, reload persistence,
+  explicit 503/404 failover and injected failure/reset.
+- Connected browser suite: **7 Playwright tests passed** with an isolated seeded
+  backend, purchase/receipt flow, explorer, themes, presentation and errors.
+- Both suites capture eight main pages at 1440x900, 1920x1080, 1280x800 and
+  390x844 and assert no horizontal viewport overflow. Additional screenshots
+  capture simulation startup, pending incident/approval and recovery.
+- `actionlint` passed both GitHub workflow definitions.
+- Runtime frontend audit: **0 vulnerabilities**. Full dev audit has an unresolved
+  Windows-only cross-spawn advisory propagated through eight package entries;
+  patched-version registry requests returned 404. See [security](security.md).
+
+Browser screenshots were inspected for desktop/mobile hierarchy and source
+distinctions. This does not claim full WCAG/keyboard acceptance or approved
+visual regression baselines. Build warnings remain for the large bundled
+chart/network dependency chunk and a dependency's `use no memo` directive.
+
+## Remaining work and explicit gates
+
+- Local Docker daemon is unavailable: container build/runtime verification has
+  not run here. CI contains real checks but cannot be claimed until remote runs.
+- User approval of private repository/account is required before creation/push;
+  no GitHub remote or observed CI run exists.
+- Simulation-only Azure hosting still requires approved inventory, ingress,
+  region and verified price. No provisioning/deployment has occurred.
+- Connected cloud deployment requires Entra authentication/authorization, managed
+  identity, SQL users/drivers/concurrency tests and cloud-specific security checks.
+  Current API identity is loopback-only development Administrator.
+- Genuine four-role Agent Framework/Foundry inference and hosting are not
+  implemented; endpoint/model settings do not enable a working agent runtime.
+- Durable event worker, Service Bus delivery/outbox dispatch, cloud telemetry and
+  evaluations are not implemented. Local outbox persistence is not dispatch.
+- Actual customer data requires a schema-compatible populated database; no
+  generic enterprise data-ingestion connector is implemented.
+- `azd` is missing and Docker is unavailable locally. No Foundry project/model,
+  hosted runtime, model quota, region, price or OIDC bootstrap is verified.
+
+## Resume
+
+Use [README](../README.md) for the independent demo and
+[operations](deployment.md) for exact commands. Preserve the approved mode/source
+separation in [ADR-009](decisions/ADR-009-dual-mode-demo.md).
+Do not infer cloud completion or real inference from passing simulation tests.

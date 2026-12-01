@@ -1,0 +1,75 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { Activity, ArrowRight, Bot, CloudOff, Play, ShieldCheck } from 'lucide-react'
+import { api } from '../services/api'
+import { timestamp } from '../lib/format'
+import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Status } from '../components/ui'
+import { AgentNetwork } from '../components/AgentNetwork'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDataMode } from '../hooks/useDataMode'
+import { resetSimulation } from '../services/simulation'
+import { Confirm } from '../components/ui'
+import { useOperation } from '../hooks/useOperation'
+
+export function WorkforcePage() {
+  const simulated = useDataMode().mode === 'simulation'
+  return <><PageHeader eyebrow="Enterprise operating model" title="Agent Workforce" description="Distinct responsibilities. Shared evidence. Independent governance." />
+    <div className="notice"><CloudOff size={18} /><span>{simulated ? 'All role activity is a browser simulation with scripted data/tool stubs. No model service is called.' : 'Foundry is not connected. This is the planned architecture, not simulated agent activity.'}</span></div>
+    <Card title="One coordinated workforce" note={<Badge>4 planned roles</Badge>}><AgentNetwork /></Card>
+    <div className="principle-grid">{[
+      ['Grounded in evidence', 'Read-only typed tools retrieve enterprise records, not invented facts.'],
+      ['Bounded by design', 'Explicit permissions, timeouts, token limits and durable checkpoints.'],
+      ['Governed independently', 'No agent can approve a restricted purchase or override a deterministic denial.'],
+    ].map(([title, content]) => <Card title={title} key={title}><p className="secondary">{content}</p></Card>)}</div>
+  </>
+}
+
+export function SimulatorPage() {
+  const simulated = useDataMode().mode === 'simulation'
+  const navigate = useNavigate()
+  const client = useQueryClient()
+  const controls = useQuery({ queryKey: ['simulation-controls'], queryFn: api.simulationControls, enabled: simulated })
+  const [pendingFailure, setPendingFailure] = useState<boolean | null>(null)
+  const controlOperation = useOperation()
+  const start = useMutation({ mutationFn: api.start, onSuccess: async (incident) => { await client.invalidateQueries(); navigate(`/incidents/${incident.id}`) } })
+  return <><PageHeader eyebrow="Demonstration control" title="Scenario Simulator" description="Turn an operational signal into a visible, governed response." />
+    <div className="scenario-hero"><div><Badge tone="teal">Flagship scenario</Badge><h2>A disruption in Vietnam.<br />A decision across Asia.</h2><p>A major supplier faces a 14-day interruption. Singapore and Malaysia have three days of inventory. Compare alternatives, apply policy and verify recovery.</p>
+      <div className="scenario-stages"><span>Sense</span><ArrowRight size={14} /><span>Assess</span><ArrowRight size={14} /><span>Govern</span><ArrowRight size={14} /><span>Recover</span></div>
+      <Button disabled={start.isPending || controlOperation.isPending || (simulated && (controls.isPending || !!controls.error))} onClick={() => start.mutate()}><Play size={16} />{start.isPending ? 'Creating Incident...' : simulated ? 'Run Simulated Scenario' : 'Create Local Incident'}</Button>
+      <p className="text-xs">{simulated ? 'Complete browser simulation · four scripted roles · no infrastructure required' : 'Human-driven connected rehearsal · backend enterprise records'}</p>
+    </div><div className="scenario-orbit" aria-hidden="true"><img src="/branding/aurora.svg" width="160" height="160" alt="" /><span>SUPPLIER_DISRUPTION_001</span></div></div>
+    {start.error && <p className="mutation-error" role="alert">{start.error.message}</p>}
+    {controlOperation.error && <p className="mutation-error" role="alert">{controlOperation.error.message}</p>}
+    {controls.error && <p className="mutation-error" role="alert">{controls.error.message}</p>}
+    <div className="principle-grid"><Card title={simulated ? 'Complete simulated journey' : 'What works locally'}><ul className="guardrail-list"><li><ShieldCheck size={16} />{simulated ? 'Scripted four-agent collaboration' : 'Database-grounded supplier comparison'}</li><li><ShieldCheck size={16} />Policy, approval & transaction gateway</li><li><ShieldCheck size={16} />Idempotent receipt & inventory recovery</li></ul></Card>
+      <Card title={simulated ? 'Resilience rehearsal' : 'AI execution is not connected'}><p className="secondary">{simulated ? 'Inject a tool failure before starting the next scenario. The simulated workflow stops visibly without creating an order.' : 'The connected local flow does not invoke models or pretend to be autonomous. Foundry hosting, four-role execution and Service Bus are release gates.'}</p>
+        {simulated ? <><label className="failure-control"><input type="checkbox" checked={pendingFailure ?? controls.data?.tool_failure ?? false} disabled={controls.isPending || controlOperation.isPending || !!controls.error} onChange={(event) => { const enabled = event.target.checked; setPendingFailure(enabled); controlOperation.mutate(() => api.injectSimulatedFailure(enabled), { onSettled: () => setPendingFailure(null) }) }} />Inject Simulated Tool Failure</label><Confirm destructive confirmLabel="Confirm Reset" title="Reset Browser Simulation?" description="Remove only browser simulation records, not connected enterprise data."
+          trigger={<Button variant="secondary">Reset Simulation</Button>} onConfirm={() => { resetSimulation(); setPendingFailure(null); void client.invalidateQueries() }} /></> : <Badge tone="warning">Cloud setup required</Badge>}</Card>
+      <Card title="On the roadmap"><p className="secondary">Demand surge, automated failure recovery, authenticated MCP and cloud evaluations will appear only when implemented and validated.</p><Badge>Not yet operational</Badge></Card></div>
+  </>
+}
+
+export function ObservabilityPage() {
+  const simulated = useDataMode().mode === 'simulation'
+  const query = useQuery({ queryKey: ['executions'], queryFn: api.executions, refetchInterval: 10000 })
+  return <><PageHeader eyebrow="Intelligence operations" title="Agent Observability" description="Inspect recorded executions without exposing private model reasoning." />
+    {query.isPending ? <Loading /> : query.error ? <ErrorState error={query.error} retry={() => void query.refetch()} /> : <Card title="Recorded model executions" note={<Activity size={18} />}>
+      {query.data.length === 0 ? <EmptyState title={simulated ? 'No simulated executions yet' : 'No model executions recorded'}>{simulated ? 'Run a simulated scenario to inspect the four scripted role records. No model tokens or inference cost are claimed.' : 'Foundry is not connected. Token consumption, latency and evaluation scores are intentionally not fabricated.'}</EmptyState> :
+        <div className="table-scroll"><table><thead><tr><th>Agent</th><th>Status</th><th>Model</th><th>Timestamp</th><th>Incident</th></tr></thead><tbody>{query.data.map((execution) => <tr key={execution.id}><td>{execution.agent_id}</td><td><Status value={execution.status} /></td><td>{execution.model}</td><td>{timestamp(execution.created_at)}</td><td className="mono">{execution.incident_id}</td></tr>)}</tbody></table></div>}
+    </Card>}
+  </>
+}
+
+export function ArchitecturePage() {
+  return <><PageHeader eyebrow="Trust through transparency" title="System Architecture" description="A clear separation between reasoning, authority and durable business state." />
+    <div className="architecture-layers">{[
+      { icon: Activity, title: 'Presentation', text: 'React command centre, typed APIs, live polling and accessible approval review.', status: 'Local implementation', tone: 'success' },
+      { icon: ShieldCheck, title: 'Business & governance', text: 'FastAPI, deterministic finance and policy, bound approvals, atomic transactions and audit evidence.', status: 'Local implementation', tone: 'success' },
+      { icon: Activity, title: 'Durable enterprise state', text: '29 relational tables, Alembic migrations, synthetic history and transactional outbox records.', status: 'SQLite local', tone: 'success' },
+      { icon: Bot, title: 'Intelligence & events', text: 'Four-role Foundry hosted application, Agent Framework tools, Azure SQL and Service Bus.', status: 'Not deployed', tone: 'warning' },
+      { icon: ShieldCheck, title: 'Identity & delivery', text: 'Entra ID, managed identity, GitHub Actions OIDC and protected cloud deployment.', status: 'Approval & setup required', tone: 'warning' },
+    ].map(({ icon: Icon, title, text, status, tone }) => <Card key={title}><div className="architecture-layer"><span className="agent-symbol"><Icon size={22} /></span><div><h2>{title}</h2><p className="secondary">{text}</p></div><Badge tone={tone}>{status}</Badge></div></Card>)}</div>
+    <Card title="The central invariant"><p className="invariant">Agents may recommend.<br /><span>Only deterministic controls authorize.</span></p><p className="secondary">The supervisor never approves its own restricted action. SQL owns workflow and transaction state, not an LLM conversation.</p></Card>
+  </>
+}

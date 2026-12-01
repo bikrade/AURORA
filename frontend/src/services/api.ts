@@ -1,0 +1,164 @@
+export interface Health {
+  status: string
+  environment: string
+  database: string
+  foundry_configured: boolean
+  foundry_verified: boolean
+  service_bus: string
+  data: string
+}
+
+export interface Overview {
+  revenue_cents: number
+  gross_profit_cents: number
+  gross_margin_bps: number
+  estimated_protected_cents: number
+  active_incidents: number
+  pending_approvals: number
+  completed_actions: number
+  period: string
+  refreshed_at: string
+  markets: { name: string; code: string; revenue_cents: number }[]
+  trend: { year: number; month: number; revenue_cents: number }[]
+  formulas: Record<string, string>
+}
+
+export interface Incident {
+  id: string
+  title: string
+  event_id: string
+  product_id: number
+  disruption_days: number
+  status: string
+  created_at: string
+  summary: string
+}
+
+export interface Proposal {
+  id: string
+  incident_id: string
+  quote_id: number
+  supplier_id: number
+  product_id: number
+  quantity: number
+  total_cents: number
+  digest: string
+  status: string
+  origin: string
+}
+
+export interface SupplierOption {
+  quote_id: number
+  supplier_id: number
+  supplier: string
+  country: string
+  total_cents: number
+  lead_days: number
+  quantity: number
+  reliability_bps: number
+  lost_revenue_cents: number
+  business_cost_cents: number
+  eligible: boolean
+}
+
+export interface IncidentDetail extends Incident {
+  analysis: {
+    product: { id: number; name: string; sku: string }
+    markets: { country_id: number; country: string; code: string; stock: number; daily_demand: number; coverage_days: string }[]
+    options: SupplierOption[]
+    recommended_quote_id: number | null
+    at_risk_cents: number
+    methodology: string
+  }
+  proposal: Proposal | null
+  order: { id: string; status: string; total_cents: number } | null
+  workflow: { state: string; version: number; error: string } | null
+  timeline: { id: string; actor: string; kind: string; message: string; created_at: string }[]
+}
+
+export interface Approval {
+  id: string
+  proposal_id: string
+  digest: string
+  required_role: string
+  status: string
+  expires_at: string
+  decided_by: string | null
+  proposal: Proposal
+  supplier: string
+  incident_title: string
+}
+
+export interface AgentExecution {
+  id: string
+  incident_id: string
+  agent_id: string
+  status: string
+  model: string
+  result: Record<string, unknown>
+  created_at: string
+}
+
+export type Cell = string | number | boolean | null | Record<string, unknown>
+export interface Page {
+  items: Record<string, Cell>[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  if (getDataMode() === 'simulation') return await simulationRequest(path, body) as T
+  let response: Response
+  try {
+    response = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? '/api'}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch (error) {
+    const message = error instanceof Error ? `Backend connection failed: ${error.message}` : 'Backend connection failed.'
+    reportConnectionFailure(message)
+    throw new ApiError(message, 503)
+  }
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null)
+    const detail = typeof data === 'object' && data !== null && 'detail' in data ? data.detail : null
+    const missingBackend = path === '/health' && response.status === 404
+    const message = missingBackend ? 'The backend health endpoint is missing. Configure the API address or use simulation.' : typeof detail === 'string' ? detail : `Request failed (${response.status}). Refresh and retry.`
+    if (response.status >= 500 || missingBackend) reportConnectionFailure(message)
+    throw new ApiError(message, response.status)
+  }
+  try { return await response.json() as T }
+  catch { const message = 'Backend returned an invalid response. Verify the API address or use simulation.'; reportConnectionFailure(message); throw new ApiError(message, 502) }
+}
+
+export const api = {
+  health: () => request<Health>('/health'),
+  overview: () => request<Overview>('/overview'),
+  incidents: () => request<Incident[]>('/incidents'),
+  incident: (id: string) => request<IncidentDetail>(`/incidents/${encodeURIComponent(id)}`),
+  approvals: () => request<Approval[]>('/approvals'),
+  executions: () => request<AgentExecution[]>('/agents/executions'),
+  enterprise: (resource: string, params: URLSearchParams) => request<Page>(`/enterprise/${encodeURIComponent(resource)}?${params}`),
+  start: () => request<Incident>('/scenarios/supplier-disruption', { event_id: crypto.randomUUID() }),
+  propose: (incident: string, quote: number) => request<Proposal>(`/incidents/${incident}/proposals`, { quote_id: quote }),
+  decide: (approval: Approval, decision: 'APPROVED' | 'REJECTED') => request<Approval>(
+    `/approvals/${approval.id}/decision`, { decision, digest: approval.digest },
+  ),
+  execute: (proposal: string) => request(`/proposals/${proposal}/execute`, {}),
+  receive: (incident: string) => request(`/incidents/${incident}/goods-received`, {}),
+  injectSimulatedFailure: (enabled: boolean) => request('/simulation/failure', { enabled }),
+  simulationControls: () => request<{ tool_failure: boolean }>('/simulation/controls'),
+}
+import { getDataMode, reportConnectionFailure } from './data-source'
+import { simulationRequest } from './simulation'
