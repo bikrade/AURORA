@@ -93,8 +93,17 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    authorization failure, another active root deployment or a change outside
    the separate scope. No local deploy as a workaround.
 5. Before runtime deployment, establish the reviewed Foundry child rollout and
-   strictly scoped registry pull/push, project invocation, broker, scheduler
-   and telemetry grants. Keep the existing Kimi and project unchanged.
+   strictly scoped grants. Use the separate registry and the new child project,
+   not the Static Demo registry or pre-existing Foundry project.
+   The deployer needs `AcrPush` on the Connected registry and the exact
+   project-scoped permission to publish hosted versions; the pull identity
+   and child project identity need pull on that registry only. The worker
+   needs Service Bus send/receive on the specified topics/subscriptions,
+   Durable Task Data Contributor on the task hub, and Foundry Agent Consumer
+   on the four workload endpoints. Use Monitoring Metrics Publisher scoped
+   to `appi-aurora-connected` for the exporting identities; link only the new
+   Foundry project to this isolated telemetry destination. Keep the existing
+   Kimi, project and monitoring configuration unchanged.
    The role containers run bounded native inference against the approved
    model and do not have SQL access. Validate real published endpoints and
    version identities; no local inference substitution.
@@ -106,12 +115,23 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    migrations to shared data. Populate the actual SPA `/redirect.html` URI
    and assign approved test principals only after the Connected origin exists.
 
-The isolated runtime and release-history endpoint are implemented, but no
-Connected origin, hosted roles or verified release row exist. The remaining
-release work must publish immutable images, verify actual Azure-ready revision
-and traffic, run signed-in cloud/browser workflows, and record a verified
-activation with the artifact build ID, serving frontend revision, all digests,
-Azure timestamp and successful deployment run. Do not record failed attempts.
+The [first-candidate workflow](../.github/workflows/connected-candidate.yml)
+on the runtime follow-up uses the successful foundation commit, a separate
+human gate, the owned registry, and the approved regional Foundry child project.
+It publishes immutable images and invokes the isolated migration job before
+deployment. It refuses to overwrite an existing activation or retry unknown
+SQL jobs. After rollout it compares actual Azure-ready revisions and traffic,
+the artifact and runtime metadata served at HTTPS, and anonymous API 401.
+The uploaded candidate manifest is **not** release acceptance.
+
+The read-only `aurora.connected.acceptance` job checks two real L3 incident
+IDs from the same commit: human approval plus one received order and exact
+budget accounting, and rejection with no order. It checks all four hosted
+execution results/tool evidence plus SQL broker receipts. It does not replace
+real Entra browser, Azure SQL concurrency, pause/restart, dependency failure,
+telemetry or rollback acceptance. Those checks must succeed before publishing
+an activation with the build ID, serving revision, all digests, Azure timestamp
+and successful workflow run. No verified Connected release row exists.
 For rollback, reactivate the last verified digest set and matching role versions
 in a protected job, preserve the forward-compatible schema, re-run the browser
 and cloud checks, and record a new verification timestamp/run for the older

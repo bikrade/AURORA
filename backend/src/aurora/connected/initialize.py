@@ -101,6 +101,22 @@ def grant_user(
     elif existing.lower() != sid:
         raise RuntimeError(f"SQL user {name} already belongs to a different Entra object.")
     if purpose == "release":
+        for table in (
+            "incidents",
+            "workflow_runs",
+            "agent_executions",
+            "tool_executions",
+            "proposed_actions",
+            "approval_requests",
+            "purchase_orders",
+            "executed_actions",
+            "purchase_order_items",
+            "procurement_budgets",
+            "business_impact",
+            "outbox_events",
+            "connected_consumer_receipts",
+        ):
+            connection.execute(text(f"GRANT SELECT ON OBJECT::[{table}] TO [{name}]"))
         connection.execute(
             text(f"GRANT SELECT, INSERT ON OBJECT::[connected_verified_releases] TO [{name}]")
         )

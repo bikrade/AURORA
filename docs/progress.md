@@ -15,12 +15,22 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 40% overall; 60% of the first Retail Core release.**
+**Progress estimate: 48% overall; 70% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
-still **0 of 18 scenarios**. The next gate is a reviewed PR and protected
-foundation deployment. Actual cloud acceptance and the wider diagram remain
-separate milestones.
+still **0 of 18 scenarios**. [PR #4](https://github.com/bikrade/AURORA/pull/4)
+is open at `e616e14424fe2e566738073f585e0b41b1fa8758`, pending human review
+and merge. The [preceding PR CI](https://github.com/bikrade/AURORA/actions/runs/46870511009)
+passed including all three container entrypoints; the parallel branch run
+found a timing-dependent polling test. Corrected it and observed **10/10**
+consecutive local browser runs on the affected case. The latest exact SHA
+passed [Connected PR CI](https://github.com/bikrade/AURORA/actions/runs/46871585415),
+[Connected branch CI](https://github.com/bikrade/AURORA/actions/runs/46871577149),
+and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46871585439).
+All ten GitHub checks are green. An actual owner review and merge are still
+required, followed by separate approval on the `connected` provisioning job.
+Runtime candidate work is tracked on `feat/connected-runtime-release`, separate
+from the foundation PR.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -116,6 +126,22 @@ separate milestones.
   cannot use `dev` credentials. An authorized operator separately compares
   the original ARM revision/digest on every rollout. The recheck passed after
   initialization work; no Simulation changes were made.
+- The runtime follow-up prepares a protected first-candidate workflow,
+  immutable hosted role publication, a serialized in-network SQL bootstrap
+  job, actual Azure revision/build checks, and a read-only SQL acceptance
+  job for approval, denial, delivery, purchase, reservation and recovery.
+  The candidate workflow refuses replacing an existing activation and does
+  not write verified history. It still needs the protected foundation,
+  approved Foundry children and post-foundation data-plane role grants.
+  No candidate deployment, real cloud acceptance or rollback has been run.
+- Follow-up validation passed: **123 Python tests**, strict mypy, Ruff,
+  actionlint, and all four Connected Bicep templates compiled. This includes
+  local replay at the approval wait and refusal on timeout, plus detection
+  of a duplicate reservation or missing event receipt in test data. These
+  are not Azure SQL, broker or Durable Task Scheduler acceptance. The
+  public Simulation ARM/digest and HTML/asset hash checks passed again;
+  three focused public browser journeys also passed after a transient HTTPS
+  read timeout. No rollout occurred between the checks.
 
 ### Diagram capability evidence
 
