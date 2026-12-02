@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import HTTPException, Query, Response
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from aurora import models as m
@@ -67,17 +67,16 @@ def runtime(db: DB, _: User, response: Response) -> dict[str, Any]:
     if config.environment != "azure":
         raise HTTPException(503, "This API is a local rehearsal, not Azure Connected Core.")
     db.execute(text("SELECT 1"))
-    completed = db.scalars(
-        select(m.AgentExecution)
+    completed = db.execute(
+        select(func.count())
+        .select_from(m.AgentExecution)
         .where(m.AgentExecution.status == "COMPLETED")
-        .order_by(m.AgentExecution.created_at.desc())
-        .limit(4)
-    ).all()
-    quarantined = db.scalars(
-        select(OutboxDelivery.event_id)
+    ).scalar_one()
+    quarantined = db.execute(
+        select(func.count())
+        .select_from(OutboxDelivery)
         .where(OutboxDelivery.dead_lettered_at.is_not(None))
-        .limit(20)
-    ).all()
+    ).scalar_one()
     return {
         "profile": "connected-core",
         "status": "acceptance-required",
@@ -85,8 +84,8 @@ def runtime(db: DB, _: User, response: Response) -> dict[str, Any]:
         "data_source": config.data_source,
         "database": db.bind.dialect.name if db.bind else "",
         "foundry_configured": bool(config.foundry_project_endpoint and config.foundry_model),
-        "recorded_role_executions": [record.id for record in completed],
-        "quarantined_outbox_events": list(quarantined),
+        "recorded_role_executions": completed,
+        "quarantined_outbox_events": quarantined,
         "available_scenarios": [{"industry_id": "retail", "scenario_id": "supplier-disruption"}],
         "detail": (
             "Authenticated runtime access is not cloud acceptance. Inspect actual incident, "

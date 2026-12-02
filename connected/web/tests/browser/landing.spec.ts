@@ -3,13 +3,21 @@ import type { BuildMetadata } from '../../src/contracts/build'
 import { oldRelease, releaseHistory } from '../fixtures/records'
 import { noHorizontalOverflow } from './helpers'
 
-test('production preview honestly exposes its immutable local artifact and unavailable sign-in', async ({ page, request }) => {
+const ciArtifact = process.env.GITHUB_ACTIONS === 'true'
+
+test('production preview honestly exposes its immutable artifact and unavailable sign-in', async ({ page, request }) => {
   const apiCalls: string[] = []
   page.on('request', (entry) => { if (new URL(entry.url()).pathname.startsWith('/api/')) apiCalls.push(entry.url()) })
   const build = await (await request.get('/build.json')).json() as BuildMetadata
   expect(build.version).toBe('2.1.0')
-  expect(build.verification).toMatch(/local|unverified/)
-  expect(build.build_id).toMatch(/^local-/)
+  if (ciArtifact) {
+    expect(build.verification).toBe('github-actions')
+    expect(build.commit).toBe(process.env.GITHUB_SHA)
+    expect(build.build_id).toBe(`gha-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`)
+  } else {
+    expect(build.verification).toMatch(/local|unverified/)
+    expect(build.build_id).toMatch(/^local-/)
+  }
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Sign in with Microsoft', exact: true })).toBeDisabled()
   await expect(page.getByRole('alert')).toContainText('Sign-in unavailable')
@@ -56,7 +64,7 @@ test('history outage preserves artifact version and offers a same-origin retry w
   await expect(dialog.getByRole('heading', { name: 'Current deployment' })).toBeVisible()
   await expect(dialog.getByRole('alert')).toContainText('artifact version above has not changed')
   await expect(dialog.locator('.artifact-version')).toContainText('v2.1.0')
-  await expect(dialog).toContainText('Local / unverified')
+  await expect(dialog).toContainText(ciArtifact ? 'Deployment not verified' : 'Local / unverified')
   await dialog.getByRole('button', { name: 'Retry reads' }).click()
   await expect(dialog.getByRole('heading', { name: 'v2.2.0', exact: true })).toBeVisible()
   await expect(dialog.locator('.artifact-version')).toContainText('v2.1.0')

@@ -1,6 +1,7 @@
 import argparse
 import logging
 import os
+from typing import Literal
 from uuid import UUID
 
 from alembic import command
@@ -82,16 +83,13 @@ def seed_empty(db: Session) -> bool:
     return True
 
 
-def grant_user(connection: Connection, name: str, object_id: str, purpose: str) -> None:
-    if name not in {
-        "aurora-connected-api",
-        "aurora-connected-worker",
-        "aurora-connected-release",
-        "aurora-chief-operating",
-        "aurora-supply-chain",
-        "aurora-procurement",
-        "aurora-finance",
-    }:
+def grant_user(
+    connection: Connection,
+    name: str,
+    object_id: str,
+    purpose: Literal["api", "worker", "release"],
+) -> None:
+    if purpose not in {"api", "worker", "release"} or name != f"aurora-connected-{purpose}":
         raise ValueError("SQL users must be explicit, allowlisted Connected workloads.")
     sid = UUID(object_id).bytes_le.hex()
     existing = connection.execute(
@@ -124,13 +122,28 @@ def grant_user(connection: Connection, name: str, object_id: str, purpose: str) 
         }
     for table in sorted(reads):
         connection.execute(text(f"GRANT SELECT ON OBJECT::[{table}] TO [{name}]"))
-    writes = (
-        set(DOMAIN_WRITES) | {"suppliers", "inventory", "procurement_budgets"}
-        if purpose in {"api", "worker"}
-        else {"agent_executions", "tool_executions", "audit_logs"}
-    )
-    if purpose == "worker":
-        writes |= {"connected_outbox_delivery", "connected_consumer_receipts"}
+    if purpose == "api":
+        writes = {
+            "business_events",
+            "incidents",
+            "workflow_runs",
+            "proposed_actions",
+            "approval_requests",
+            "purchase_orders",
+            "audit_logs",
+            "business_impact",
+            "inventory",
+            "outbox_events",
+        }
+    else:
+        writes = set(DOMAIN_WRITES) | {
+            "suppliers",
+            "procurement_budgets",
+            "agent_executions",
+            "tool_executions",
+            "connected_outbox_delivery",
+            "connected_consumer_receipts",
+        }
     for table in sorted(writes):
         connection.execute(text(f"GRANT INSERT, UPDATE ON OBJECT::[{table}] TO [{name}]"))
 
@@ -185,7 +198,8 @@ def main() -> None:
             if args.seed_empty:
                 with Session(connection, join_transaction_mode="rollback_only") as db:
                     seed_empty(db)
-            for purpose in ("api", "worker", "release"):
+            purposes: tuple[Literal["api", "worker", "release"], ...] = ("api", "worker", "release")
+            for purpose in purposes:
                 identity = os.environ.get(f"AURORA_CONNECTED_SQL_{purpose.upper()}_OBJECT_ID")
                 if identity is None:
                     raise RuntimeError(f"The approved SQL {purpose} identity is missing.")
