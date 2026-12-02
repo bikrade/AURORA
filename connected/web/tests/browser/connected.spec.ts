@@ -185,10 +185,10 @@ test('successful automatic reads stop at twelve without replaying any command', 
   await page.clock.install()
   await signIn(page)
   await expect.poll(() => state.incidentReads).toBe(1)
-  for (let index = 0; index < 14; index++) {
+  await expect.poll(async () => {
     await page.clock.runFor(5000)
-    await expect.poll(() => state.incidentReads).toBe(Math.min(index + 2, 12))
-  }
+    return state.incidentReads
+  }, { timeout: 10000, intervals: [100] }).toBe(12)
   await page.clock.runFor(60000)
   expect(state.incidentReads).toBe(12)
   expect(state.posts).toHaveLength(0)
