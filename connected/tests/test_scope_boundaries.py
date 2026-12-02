@@ -1,8 +1,11 @@
+import json
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
-from connected.bootstrap import SCOPE
+from connected import publish_roles
+from connected.bootstrap import LOCATION, SCOPE, TAGS
 from connected.demo_access import check_test_pair, redirect_uri
 from connected.foundry_children import checked_preview
 from connected.grants import ACR_PULL, BUS_RECEIVE, PROJECT, plan
@@ -62,6 +65,63 @@ def test_child_preview_refuses_existing_changes_and_unrelated_creates() -> None:
         checked_preview(
             [{"resourceId": PROJECT.replace("aurora-connected", "other"), "changeType": "Create"}]
         )
+
+
+@pytest.mark.parametrize("existing", ["missing", "owned", "other-target", "key-auth"])
+def test_foundry_trace_connection_is_create_only_and_bound_to_owned_insights(
+    monkeypatch: pytest.MonkeyPatch, existing: str
+) -> None:
+    target = publish_roles.TRACE_INSIGHTS_ID
+    address = "InstrumentationKey=synthetic-test;IngestionEndpoint=https://example.invalid"
+    properties = {
+        "category": "AppInsights",
+        "target": target,
+        "authType": "ProjectManagedIdentity",
+        "isSharedToAll": False,
+        "metadata": {"ResourceId": target, "ApplicationInsightsConnectionString": address},
+    }
+    if existing == "key-auth":
+        properties["authType"] = "ApiKey"
+    if existing == "other-target":
+        properties["target"] = target.replace("connected", "other")
+    connection = {"id": publish_roles.TRACE_CONNECTION_ID, "properties": properties}
+    attached = [] if existing == "missing" else [connection]
+    writes: list[dict] = []
+
+    def command(*args: str) -> object:
+        if args[:4] == ("az", "resource", "show", "--ids"):
+            assert args[4] == target
+            return {
+                "id": target,
+                "location": LOCATION,
+                "tags": TAGS,
+                "properties": {"DisableLocalAuth": True, "ConnectionString": address},
+            }
+        if args[:4] == ("az", "rest", "--method", "get"):
+            assert args[5].startswith(f"{publish_roles.TRACE_CONNECTIONS_URL}?")
+            return {"value": attached}
+        assert args[:4] == ("az", "rest", "--method", "put")
+        assert existing == "missing" and not writes
+        assert args[5].startswith(f"https://management.azure.com{connection['id']}?")
+        assert "If-None-Match=*" in args and address not in "".join(args)
+        body = json.loads(Path(args[args.index("--body") + 1][1:]).read_text())
+        writes.append(body["properties"])
+        attached.append({**connection, **body})
+        return None
+
+    monkeypatch.setattr(publish_roles, "command", command)
+    if existing in {"other-target", "key-auth"}:
+        with pytest.raises(RuntimeError, match="do not replace"):
+            publish_roles.ensure_trace_connection()
+        assert not writes
+        return
+    publish_roles.ensure_trace_connection()
+    if existing == "missing":
+        assert writes == [
+            {**properties, "metadata": {**properties["metadata"], "ApiType": "Azure"}}
+        ]
+    else:
+        assert not writes
 
 
 def test_demo_access_does_not_redirect_simulation_or_reuse_an_approver() -> None:

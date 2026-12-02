@@ -4,6 +4,7 @@ import json
 import re
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import UUID
 
 from aurora.agents.contracts import ROLES
@@ -19,12 +20,17 @@ from azure.ai.projects.models import (
 from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import AzureCliCredential
 
-from connected.bootstrap import SUBSCRIPTION, command
+from connected.bootstrap import LOCATION, SCOPE, SUBSCRIPTION, TAGS, CommandError, command
 
 ACCOUNT = (
     f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg-aurora-dev"
     "/providers/Microsoft.CognitiveServices/accounts/bd-ai-foundry-resource"
 )
+PROJECT_ID = f"{ACCOUNT}/projects/aurora-connected"
+TRACE_INSIGHTS_ID = f"{SCOPE}/providers/Microsoft.Insights/components/appi-aurora-connected"
+TRACE_CONNECTION_ID = f"{PROJECT_ID}/connections/aurora-connected-insights"
+TRACE_CONNECTIONS_URL = f"https://management.azure.com{PROJECT_ID}/connections"
+TRACE_CONNECTION_API = "2025-06-01"
 
 
 def verify_adopted_project() -> None:
@@ -33,7 +39,7 @@ def verify_adopted_project() -> None:
         "resource",
         "show",
         "--ids",
-        f"{ACCOUNT}/projects/aurora-connected",
+        PROJECT_ID,
         "--api-version",
         "2026-09-01",
         "--output",
@@ -66,6 +72,101 @@ def verify_adopted_project() -> None:
         raise RuntimeError("The approved regional Foundry model is absent; no substitute allowed.")
 
 
+def has_trace_connection(connection_string: str) -> bool:
+    response = command(
+        "az",
+        "rest",
+        "--method",
+        "get",
+        "--url",
+        f"{TRACE_CONNECTIONS_URL}?api-version={TRACE_CONNECTION_API}",
+        "--output",
+        "json",
+    )
+    if response.get("nextLink"):
+        raise RuntimeError("The Connected project connections could not be fully verified.")
+    relevant = [
+        item
+        for item in response["value"]
+        if item["properties"]["category"] == "AppInsights"
+        or item["id"].lower() == TRACE_CONNECTION_ID.lower()
+    ]
+    if not relevant:
+        return False
+    item = relevant[0]
+    properties = item["properties"]
+    if (
+        len(relevant) != 1
+        or item["id"].lower() != TRACE_CONNECTION_ID.lower()
+        or properties["category"] != "AppInsights"
+        or properties["authType"] != "ProjectManagedIdentity"
+        or properties["target"].lower() != TRACE_INSIGHTS_ID.lower()
+        or properties.get("isSharedToAll") is True
+        or properties["metadata"].get("ResourceId", "").lower() != TRACE_INSIGHTS_ID.lower()
+        or properties["metadata"].get("ApplicationInsightsConnectionString") != connection_string
+    ):
+        raise RuntimeError("A different trace connection exists; do not replace or share it.")
+    return True
+
+
+def ensure_trace_connection() -> None:
+    insights = command("az", "resource", "show", "--ids", TRACE_INSIGHTS_ID, "--output", "json")
+    if (
+        insights["id"].lower() != TRACE_INSIGHTS_ID.lower()
+        or insights["location"] != LOCATION
+        or any((insights.get("tags") or {}).get(key) != value for key, value in TAGS.items())
+        or insights["properties"].get("DisableLocalAuth") is not True
+    ):
+        raise RuntimeError("Trace ingestion requires the owned Entra-only Insights component.")
+    connection_string = insights["properties"].get("ConnectionString")
+    if not isinstance(connection_string, str) or not connection_string.strip():
+        raise RuntimeError("Azure did not return the isolated Insights ingestion configuration.")
+    if has_trace_connection(connection_string):
+        return
+    with TemporaryDirectory() as work:
+        payload = Path(work) / "trace-connection.json"
+        payload.write_text(
+            json.dumps(
+                {
+                    "properties": {
+                        "category": "AppInsights",
+                        "authType": "ProjectManagedIdentity",
+                        "target": TRACE_INSIGHTS_ID,
+                        "isSharedToAll": False,
+                        "metadata": {
+                            "ApiType": "Azure",
+                            "ResourceId": TRACE_INSIGHTS_ID,
+                            "ApplicationInsightsConnectionString": connection_string,
+                        },
+                    }
+                }
+            )
+        )
+        try:
+            command(
+                "az",
+                "rest",
+                "--method",
+                "put",
+                "--url",
+                f"https://management.azure.com{TRACE_CONNECTION_ID}"
+                f"?api-version={TRACE_CONNECTION_API}",
+                "--headers",
+                "If-None-Match=*",
+                "--body",
+                f"@{payload}",
+                "--output",
+                "none",
+            )
+        except CommandError as error:
+            raise RuntimeError(str(error).replace(connection_string, "[redacted]")) from None
+    for _ in range(6):
+        if has_trace_connection(connection_string):
+            return
+        time.sleep(5)
+    raise RuntimeError("Foundry did not verify the new managed-identity trace connection.")
+
+
 def publish(image: str, build: dict, output: Path) -> dict:
     from connected.azure import require_workflow
 
@@ -75,6 +176,7 @@ def publish(image: str, build: dict, output: Path) -> dict:
     ):
         raise RuntimeError("Role publication requires the exact reviewed Connected image digest.")
     verify_adopted_project()
+    ensure_trace_connection()
     versions = {}
     principals: set[str] = set()
     with (

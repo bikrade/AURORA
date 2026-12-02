@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 63% overall; 88% of the first Retail Core release.**
+**Progress estimate: 67% overall; 92% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -84,9 +84,55 @@ Azure reports `Microsoft.AlertsManagement` as `Registered`. On explicit
 owner instruction, both SQL reads were added and verified on the existing
 group-scoped role, assigned only to the Connected GitHub identity. No
 other action, role assignment or scope changed. All 158 local Python tests,
-Ruff and strict mypy passed. Public Simulation still matched the ARM and
-HTTPS baseline before and after the role repair. The retry needs the
-reviewed merge, exact CI and fresh protected Azure OIDC login.
+Ruff and strict mypy passed. The failed run passed all 34 original browser
+tests both before and after ARM; live Simulation also matched the revision,
+image and HTTPS baseline before and after the role repair.
+
+[PR #8](https://github.com/bikrade/AURORA/pull/8) has the exact owner review
+and merged at `19108433c09fdf4b43fad13c692e68e4e9a1076d`.
+[CI on that exact commit](https://github.com/bikrade/AURORA/actions/runs/46893699508)
+passed. [Foundation retry 46894877385](https://github.com/bikrade/AURORA/actions/runs/46894877385)
+succeeded after a new human `connected` approval and fresh Azure OIDC login.
+ARM recorded `Succeeded` at 13:54:45 UTC with no active deployment left.
+Live checks confirmed the owned Basic registry (no admin or anonymous
+pull), SQL Standard S0 online at 10 DTUs and `268435456000` bytes with local
+backup redundancy, SQL public access disabled, Entra-only authentication
+and an approved private endpoint. The workflow uploaded its exact-commit
+foundation receipt. All 34 original browser tests passed both before and
+after the rollout, and live ARM and HTTPS fingerprints still matched
+Simulation. The Container Apps environment does not serve a Connected app
+yet. No SQL seed, inference, or signed-in acceptance has run.
+
+The scoped post-foundation role plan was applied and all 13 bindings were
+read back from Azure. It includes temporary setup on the adopted Foundry
+account and ARM preview only on its group, with no group deployment-write
+grant. The existing Kimi deployment and public Simulation still matched.
+[Protected Foundry run 46898593772](https://github.com/bikrade/AURORA/actions/runs/46898593772)
+completed after separate approval and OIDC login. Azure confirmed the
+`aurora-connected` child project and `aurora-connected-reasoning`:
+`gpt-4.1-mini` version `2025-04-14`, regional Standard, capacity 50.
+The existing Kimi deployment remained `Succeeded`. The original Simulation
+public fingerprints and all 34 browser cases passed before and after the
+Foundry rollout; its ARM revision and digest also matched independently.
+Both temporary Foundry setup assignments were removed and their absence
+verified. No hosted versions, inference, or application deployment have run.
+
+The child project initially had no App Insights connection. The candidate
+follow-up can create or verify only its managed-identity connection to the
+owned `appi-aurora-connected` component. It refuses to modify a different
+connection, share it, or use key authentication. Local verification passed
+162 Python tests, Ruff, strict mypy and the frozen-source check. The link
+and traces remain unverified until the protected candidate runs.
+
+[PR #9](https://github.com/bikrade/AURORA/pull/9) proposes two Playwright
+workers for isolated Connected validation only. The 30-case browser phase
+took 14.7 and 16.0 seconds on one-worker GitHub baselines versus
+[14.5 seconds on the branch](https://github.com/bikrade/AURORA/actions/runs/46896316931/job/143513558503)
+and [13.6 seconds on the PR](https://github.com/bikrade/AURORA/actions/runs/46896331273/job/143513611535)
+with two workers. All 30 cases passed in each run, no retries, and all ten
+PR checks passed. Four shards are not justified for this duration.
+Simulation CI, local defaults, required checks and serialized Azure jobs
+stay unchanged.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -262,7 +308,7 @@ reviewed merge, exact CI and fresh protected Azure OIDC login.
 
 | Diagram layer | Evidence and remaining gate |
 |---|---|
-| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Existing Static release and CI run are verified. Connected runner OIDC login succeeded, but source review stopped the first job before ARM changes. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
+| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Static release and Connected foundation succeeded through separate human-protected OIDC workflows. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
 | Command Centre: six industries, 18 scenarios, four autonomy levels, EBC | All 18 are available only in the independently verified Simulation. Retail Supplier Disruption is the one local Connected Core candidate; Retail Promotion Demand Surge and Warehouse Stock Discrepancy plus all three each in Banking, Manufacturing, Healthcare, Telco and Engineering have **no Connected acceptance**. EBC is verified in Simulation, not the new Connected origin. |
 | Simulation: deterministic roles, synthetic fixtures, policy/approval, all cases and offline Gallery | Public 34-test browser baseline plus ARM and content fingerprints; no shared deployment configuration or data with Connected. |
 | Connected Foundry: Chief Operating, Operations, Procurement/Risk, Finance | Four fixed-role adapters, typed outputs and evidence allowlists tested offline. Hosted support and Standard model quota checked; no published versions or actual model response IDs yet. Existing GlobalStandard model is preserved. |
@@ -272,8 +318,8 @@ reviewed merge, exact CI and fresh protected Azure OIDC login.
 | Deterministic business governance | Offline policy limits, L1/L2 refusal, L3 exact approval/policy digest, expiry, retry idempotency, L4 boundary, budget and receipt tests. Azure SQL concurrency, governed purchase and restart during an actual approval pause are unverified. |
 | Fabric OneLake, Mirroring, ontology, IQ, data agents, Power BI and catalog | No dedicated Sweden Fabric capacity found. The accessible existing capacity is in West US 3 and is not authorized/isolated for AURORA. SQL S0 does not support Mirroring. Need separately reviewed supported tier, Sweden capacity, item permissions, lineage, freshness and grounded answers. |
 | Foundry IQ | Needs supported Search/retrieval, authorized versioned synthetic contracts and policies, and reproducible grounding evidence. Not configured. |
-| Container Apps, Durable Task, Service Bus, Azure SQL | Static Container Apps only is live. Core Bicep/What-If and focused tests passed. No Connected workloads, broker/DTS delivery, cloud seed, managed SQL connection, or verified rollbacks yet. |
-| Enterprise security, governance and continuous assurance | Entra-only private SQL/VNet, SAS-disabled Service Bus, managed identity and App Insights/OTel are prepared. Need live network validation and traces, Azure Policy checks, Purview, Defender, Sentinel, Foundry Guardrails, defensive evaluations and cost alert evidence. Provider subscription registration is not verified protection or deployment. |
+| Container Apps, Durable Task, Service Bus, Azure SQL | Isolated Connected foundation deployed successfully; SQL is online and the Container Apps environment, broker and task hub were created. No Connected app, broker/DTS delivery, cloud seed, managed SQL application connection, or verified rollback yet. |
+| Enterprise security, governance and continuous assurance | Live SQL has Entra-only authentication, public access disabled and approved Private Link. Service Bus and telemetry resources were created. Need runtime network and trace evidence, Azure Policy checks, Purview, Defender, Sentinel, Foundry Guardrails, defensive evaluations and cost alert evidence. Provider registration alone does not prove protection. |
 
 ## Verified Static Demo release (2026-12-02)
 
