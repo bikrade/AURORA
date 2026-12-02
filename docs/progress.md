@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 59% overall; 84% of the first Retail Core release.**
+**Progress estimate: 60% overall; 85% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -192,6 +192,15 @@ It is ready for human review but is not merged.
   passed; the config refused execution without deliberate opt-in, in CI,
   or against a Simulation receipt. No live sign-in, model call, approval,
   denial, purchase or receipt was run.
+- Added a protected restart exercise for the exact serving Connected worker.
+  SQL fences new writes only when a specific L3 bound approval is pending,
+  no purchase exists and other active work and broker deliveries are drained.
+  The fence reopens only after observing a different worker process on the
+  same serving revision and the same approval checkpoint. No automated
+  approval is issued. **140 Python tests**, Ruff, strict mypy and workflow
+  actionlint passed, including denial of an unsafe restart and detection of a
+  changed checkpoint. A local CLI invocation was refused. Azure restart and
+  post-restart purchase/receipt have not run.
 
 ### Diagram capability evidence
 

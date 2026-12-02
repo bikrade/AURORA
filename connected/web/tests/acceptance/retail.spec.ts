@@ -100,7 +100,7 @@ async function humanDecision(
   expect(pending.proposal.quantity).toBe(proposal.quantity)
   const result = await observe(
     approver, `/api/approvals/${id}/decision`, 'POST', parseApprovalDecision,
-    () => prompt(approver, `Review incident ${incident.id}; manually ${decision === 'APPROVED' ? 'approve' : 'reject'} its exact server proposal.`),
+    () => prompt(approver, `Review incident ${incident.id}, approval ${id}; manually ${decision === 'APPROVED' ? 'approve' : 'reject'} its exact server proposal.`),
     humanTimeout,
   )
   expect(object(result.request.postDataJSON())).toEqual({ decision, digest: pending.digest })

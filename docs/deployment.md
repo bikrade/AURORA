@@ -160,7 +160,21 @@ actions themselves. No CI secret, credential fixture, token export, recorded
 browser session, screenshot or trace is used. Use the resulting approved and
 rejected incident IDs to run SQL release acceptance. Do not rerun after an
 uncertain transaction until its original event or order has been reconciled.
-This harness does not establish worker restart, concurrency or rollback.
+To exercise restart at the approval pause, use the protected
+[worker restart workflow](../.github/workflows/connected-restart-check.yml)
+from reviewed source **included in the candidate build**. Submit the activation
+run, incident ID and pending approval ID shown by the acceptance harness.
+Keep that approval undecided until the exercise succeeds. It takes a SQL
+write fence only if the exact L3 proposal is pending with at least eight
+minutes before expiry, no order, all four executions, and no unrelated
+active incident or undelivered outbox event. It then verifies a replacement
+process on the **same Connected worker revision** and the same SQL checkpoint
+before reopening writes. If the run is interrupted after the fence, keep its
+operation ID and inspect the reconciliation artifact; do not retry an uncertain
+restart or force the gate open. Use the same incident for subsequent human
+approval and receipt; check purchase and reservation separately in SQL.
+Neither browser nor restart observations establish Azure SQL concurrency or
+an Azure rollback.
 
 The `aurora.connected.acceptance` job checks two real L3 incident
 IDs from the same commit: human approval plus one received order and exact

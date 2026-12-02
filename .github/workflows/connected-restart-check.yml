@@ -1,0 +1,100 @@
+name: Exercise Connected worker restart at human approval
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_reference:
+        description: Reviewed isolated Retail restart exercise reference
+        type: string
+        required: true
+      activation_run:
+        description: Successful Connected activation currently serving
+        type: string
+        required: true
+      activation_kind:
+        description: Type of the serving activation
+        type: choice
+        options: [candidate, rollback]
+        default: candidate
+      incident_id:
+        description: Exact synthetic L3 incident ID with a pending approval
+        type: string
+        required: true
+      approval_id:
+        description: Exact pending approval request ID for that incident
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-connected
+  cancel-in-progress: false
+
+jobs:
+  simulation-before:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/connected-simulation-check.yml
+
+  restart:
+    needs: simulation-before
+    runs-on: ubuntu-latest
+    environment: connected
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+      ACTIVATION_RUN: ${{ inputs.activation_run }}
+      ACTIVATION_KIND: ${{ inputs.activation_kind }}
+      INCIDENT_ID: ${{ inputs.incident_id }}
+      APPROVAL_ID: ${{ inputs.approval_id }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AURORA_DEPLOYMENT_PROFILE: ${{ vars.AURORA_DEPLOYMENT_PROFILE }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Observe the same pending approval across an actual worker restart
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.lock
+          .venv/bin/python -m pip install --no-deps -e .
+          .venv/bin/python -m connected.restart_check --current-run "$ACTIVATION_RUN" \
+            --current-kind "$ACTIVATION_KIND" --incident-id "$INCIDENT_ID" \
+            --approval-id "$APPROVAL_ID" --output-dir "$RUNNER_TEMP/connected-restart"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: connected-restart-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/connected-restart/restart-verified.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: failure()
+        with:
+          name: connected-restart-reconcile-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/connected-restart/restart-request.json
+          if-no-files-found: ignore
+
+  simulation-after:
+    if: always() && needs.simulation-before.result == 'success'
+    needs: [simulation-before, restart]
+    uses: ./.github/workflows/connected-simulation-check.yml
