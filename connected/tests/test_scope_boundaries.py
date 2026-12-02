@@ -3,8 +3,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from azure.ai.projects.models import AgentVersionDetails
 
-from connected import publish_roles
+from connected import candidate, publish_roles
 from connected.bootstrap import LOCATION, SCOPE, TAGS
 from connected.demo_access import check_test_pair, redirect_uri
 from connected.foundry_children import checked_preview
@@ -65,6 +66,94 @@ def test_child_preview_refuses_existing_changes_and_unrelated_creates() -> None:
         checked_preview(
             [{"resourceId": PROJECT.replace("aurora-connected", "other"), "changeType": "Create"}]
         )
+
+
+def test_recovery_keeps_only_the_confirmed_previous_build_and_accepts_one_new_version() -> None:
+    retained = ("gha-123-1", "a" * 40)
+    repaired = ("gha-124-1", "b" * 40)
+
+    def version(number: str, build: tuple[str, str]) -> AgentVersionDetails:
+        return AgentVersionDetails(
+            {
+                "version": number,
+                "status": "active",
+                "metadata": {"aurora_build_id": build[0], "aurora_commit": build[1]},
+            }
+        )
+
+    old, new = version("1", retained), version("2", repaired)
+    assert publish_roles.candidate_version("aurora-finance", [old], repaired, retained) is None
+    assert publish_roles.candidate_version("aurora-finance", [old, new], repaired, retained) is new
+    with pytest.raises(RuntimeError, match="unexpected"):
+        publish_roles.candidate_version("aurora-finance", [old], repaired, None)
+    with pytest.raises(RuntimeError, match="ambiguous"):
+        publish_roles.candidate_version("aurora-finance", [old, new, new], repaired, retained)
+
+
+@pytest.mark.parametrize(
+    "preserved,provider_code",
+    [(True, "InvalidTemplate"), (False, ""), (True, "AuthorizationFailed")],
+)
+def test_recovery_requires_preservation_and_the_known_pre_seed_failure(
+    monkeypatch: pytest.MonkeyPatch, preserved: bool, provider_code: str
+) -> None:
+    sha = "a" * 40
+
+    def gh(path: str) -> object:
+        if path.endswith("/runs/123"):
+            return {
+                "workflow_id": 45,
+                "head_branch": "main",
+                "event": "workflow_dispatch",
+                "status": "completed",
+                "conclusion": "failure",
+                "run_attempt": 1,
+                "head_sha": sha,
+            }
+        if path.endswith("connected-candidate.yml"):
+            return {"id": 45}
+        if path.endswith("/approvals"):
+            return [
+                {
+                    "state": "approved",
+                    "user": {"login": "bikrade"},
+                    "environments": [{"name": "connected"}],
+                }
+            ]
+        assert path.endswith("/attempts/1/jobs")
+        return {
+            "jobs": [
+                {"name": "simulation-before", "conclusion": "success"},
+                {"name": "simulation-after", "conclusion": "success" if preserved else "failure"},
+                {"name": "candidate", "conclusion": "failure"},
+            ]
+        }
+
+    def command(*args: str) -> object:
+        assert preserved and args[:4] == ("az", "deployment", "group", "show")
+        assert "aurora-connected-operations-r123-1" in args
+        error = {"code": provider_code, "message": "'containers[0].resources.cpu' was Float"}
+        return {
+            "properties": {
+                "provisioningState": "Failed",
+                "error": {"details": [error, error]},
+            }
+        }
+
+    reviewed = []
+    monkeypatch.setattr(candidate, "gh", gh)
+    monkeypatch.setattr(candidate, "command", command)
+    monkeypatch.setattr(candidate, "require_reviewed_source", reviewed.append)
+    if not preserved:
+        with pytest.raises(RuntimeError, match="preservation evidence"):
+            candidate.failed_operations_build("123")
+        assert not reviewed
+    elif provider_code != "InvalidTemplate":
+        with pytest.raises(RuntimeError, match="pre-migration"):
+            candidate.failed_operations_build("123")
+    else:
+        assert candidate.failed_operations_build("123") == ("gha-123-1", sha)
+        assert reviewed == [sha]
 
 
 @pytest.mark.parametrize("existing", ["missing", "owned", "other-target", "key-auth"])

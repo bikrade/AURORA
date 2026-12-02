@@ -11,11 +11,15 @@ from aurora.agents.contracts import ROLES
 from aurora.connected.config import MODEL_DEPLOYMENT, PROJECT_ENDPOINT
 from azure.ai.projects import AIProjectClient
 from azure.ai.projects.models import (
+    AgentEndpointConfig,
     AgentEndpointProtocol,
+    AgentVersionDetails,
     ContainerConfiguration,
+    FixedRatioVersionSelectionRule,
     HostedAgentDefinition,
     ProtocolVersionRecord,
     SessionConfiguration,
+    VersionSelector,
 )
 from azure.core.exceptions import ResourceNotFoundError
 from azure.identity import AzureCliCredential
@@ -167,7 +171,58 @@ def ensure_trace_connection() -> None:
     raise RuntimeError("Foundry did not verify the new managed-identity trace connection.")
 
 
-def publish(image: str, build: dict, output: Path) -> dict:
+def candidate_version(
+    name: str,
+    versions: list[AgentVersionDetails],
+    current: tuple[str, str],
+    retained: tuple[str, str] | None,
+) -> AgentVersionDetails | None:
+    matched: dict[tuple[str, str], AgentVersionDetails] = {}
+    for version in versions:
+        metadata = version.metadata or {}
+        binding = (metadata.get("aurora_build_id", ""), metadata.get("aurora_commit", ""))
+        if binding not in (current, retained) or binding in matched:
+            raise RuntimeError(f"{name} has unexpected or ambiguous hosted versions.")
+        matched[binding] = version
+    if retained is not None and (
+        retained not in matched or matched[retained].get("status") != "active"
+    ):
+        raise RuntimeError(f"{name} does not have the confirmed active version to retain.")
+    return matched.get(current)
+
+
+def pin_role_version(
+    project: AIProjectClient, name: str, endpoint: AgentEndpointConfig | None, version: str
+) -> None:
+    if endpoint is None or endpoint.protocol_configuration is None:
+        raise RuntimeError("Refusing to replace missing or unknown endpoint settings.")
+    if endpoint.protocol_configuration.invocations is None:
+        raise RuntimeError("Role endpoint has no verified Invocations protocol.")
+    routing = VersionSelector(
+        version_selection_rules=[
+            FixedRatioVersionSelectionRule(agent_version=version, traffic_percentage=100)
+        ]
+    )
+    restored = AgentEndpointConfig(
+        version_selector=routing,
+        protocol_configuration=endpoint.protocol_configuration,
+        authorization_schemes=endpoint.authorization_schemes,
+    )
+    project.agents.update_details(agent_name=name, agent_endpoint=restored)
+    active = project.agents.get(agent_name=name).agent_endpoint
+    if (
+        active is None
+        or active.version_selector is None
+        or active.version_selector.as_dict() != routing.as_dict()
+        or active.protocol_configuration != endpoint.protocol_configuration
+        or active.authorization_schemes != endpoint.authorization_schemes
+    ):
+        raise RuntimeError(f"The pinned role routing was not observed for {name}.")
+
+
+def publish(
+    image: str, build: dict, output: Path, *, recovered_from: tuple[str, str] | None = None
+) -> dict:
     from connected.azure import require_workflow
 
     if require_workflow() != build["commit"] or not re.fullmatch(
@@ -183,6 +238,16 @@ def publish(image: str, build: dict, output: Path) -> dict:
         AzureCliCredential() as credential,
         AIProjectClient(endpoint=PROJECT_ENDPOINT, credential=credential) as project,
     ):
+        existing: dict[str, AgentVersionDetails | None] = {}
+        for role in ROLES:
+            name = f"aurora-{role}"
+            try:
+                previous = list(project.agents.list_versions(agent_name=name))
+            except ResourceNotFoundError:
+                previous = []
+            existing[role] = candidate_version(
+                name, previous, (build["build_id"], build["commit"]), recovered_from
+            )
         for role in ROLES:
             name, label = f"aurora-{role}", f"{build['version']}-{build['build_id']}"
             definition = HostedAgentDefinition(
@@ -203,23 +268,9 @@ def publish(image: str, build: dict, output: Path) -> dict:
                     "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "false",
                 },
             )
-            try:
-                previous = list(project.agents.list_versions(agent_name=name))
-            except ResourceNotFoundError:
-                previous = []
-            if any(
-                (item.metadata or {}).get("aurora_build_id") != build["build_id"]
-                for item in previous
-            ):
-                raise RuntimeError(
-                    f"{name} already has a different release; first activation cannot replace it."
-                )
-            if len(previous) > 1:
-                raise RuntimeError(f"{name} has ambiguous versions; do not create another.")
-            version = (
-                previous[0]
-                if previous
-                else project.agents.create_version(
+            version = existing[role]
+            if version is None:
+                version = project.agents.create_version(
                     agent_name=name,
                     definition=definition,
                     metadata={
@@ -227,7 +278,6 @@ def publish(image: str, build: dict, output: Path) -> dict:
                         "aurora_commit": build["commit"],
                     },
                 )
-            )
             deadline = time.monotonic() + 600
             while time.monotonic() < deadline:
                 current = project.agents.get_version(agent_name=name, agent_version=version.version)
@@ -262,5 +312,10 @@ def publish(image: str, build: dict, output: Path) -> dict:
                 "status": "active",
                 "agent_identity": principal,
             }
+        if recovered_from is not None:
+            for role, info in versions.items():
+                name = f"aurora-{role}"
+                endpoint = project.agents.get(agent_name=name).agent_endpoint
+                pin_role_version(project, name, endpoint, info["platform_version"])
     (output / "foundry-candidate-versions.json").write_text(json.dumps(versions, indent=2))
     return versions

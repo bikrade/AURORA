@@ -170,6 +170,18 @@ Simulation check succeed. Only interrupted Simulation downloads are retried;
 a complete response with a different hash still stops the rollout. This
 candidate evidence is **not** signed-in Retail acceptance or a verified release.
 
+For the [known first-candidate job template failure](https://github.com/bikrade/AURORA/actions/runs/46912601606),
+the recovery uses the same protected candidate workflow with
+`recover_prior_run=46912601606`. It requires the exact failed reviewed and
+approved run, both successful Simulation checks, the recorded pre-migration
+CPU template failure, and no existing app or job. The corrected template
+uses the native jobs resource schema so Azure receives numeric CPU sizes;
+the CPU and memory limits do not change. Recovery preserves the four previously
+created versions, publishes and pins a new verified build on the same
+four agent names, and never starts another migration if one already ran.
+If a later operation has an uncertain outcome, reconcile it before any
+retry; this recovery does not cover it.
+
 After the candidate is verified, use `python -m connected.demo_access` with
 the candidate receipt and two distinct approved Entra Member object IDs.
 It previews the exact SPA redirect and direct app assignments. Its explicit

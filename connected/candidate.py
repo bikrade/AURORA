@@ -10,8 +10,8 @@ from pathlib import Path
 from uuid import UUID
 
 from connected.activation import APPLICATIONS, same_origin_json, verify_candidate
-from connected.azure import compile_templates, require_workflow
-from connected.bootstrap import GROUP, LOCATION, SCOPE, TAGS, TENANT, command
+from connected.azure import compile_templates, require_reviewed_source, require_workflow
+from connected.bootstrap import GROUP, LOCATION, REPO, SCOPE, TAGS, TENANT, command, gh
 from connected.preserve_simulation import ROOT, check_public
 from connected.publish_roles import publish, verify_adopted_project
 
@@ -230,7 +230,68 @@ def run_migration(expected_image: str) -> str:
     raise TimeoutError(f"Inspect migration execution {execution}; do not start a duplicate.")
 
 
-def first_candidate(output: Path, foundation_commit: str) -> None:
+def failed_operations_build(run_id: str) -> tuple[str, str]:
+    if not re.fullmatch(r"[1-9][0-9]{0,20}", run_id):
+        raise ValueError("Provide the original failed Connected candidate run ID.")
+    run_path = f"repos/{REPO}/actions/runs/{run_id}"
+    run = gh(run_path)
+    workflow = gh(f"repos/{REPO}/actions/workflows/connected-candidate.yml")
+    if (
+        run["workflow_id"] != workflow["id"]
+        or run["head_branch"] != "main"
+        or run["event"] != "workflow_dispatch"
+        or run["status"] != "completed"
+        or run["conclusion"] != "failure"
+    ):
+        raise RuntimeError("Recovery requires a completed, failed protected candidate run.")
+    approvals = gh(f"{run_path}/approvals")
+    if not any(
+        entry["state"] == "approved"
+        and entry["user"]["login"] == "bikrade"
+        and any(env["name"] == "connected" for env in entry["environments"])
+        for entry in approvals
+    ):
+        raise RuntimeError("The failed candidate has no verified owner deployment approval.")
+    attempt = run["run_attempt"]
+    jobs = {
+        item["name"]: item["conclusion"]
+        for item in gh(f"{run_path}/attempts/{attempt}/jobs")["jobs"]
+    }
+    if (
+        jobs.get("simulation-before") != "success"
+        or jobs.get("simulation-after") != "success"
+        or jobs.get("candidate") != "failure"
+    ):
+        raise RuntimeError("The failed candidate has incomplete preservation evidence.")
+    require_reviewed_source(run["head_sha"])
+    deployment = command(
+        "az",
+        "deployment",
+        "group",
+        "show",
+        "--resource-group",
+        GROUP,
+        "--name",
+        f"aurora-connected-operations-r{run_id}-{attempt}",
+        "--output",
+        "json",
+    )["properties"]
+    errors = (deployment.get("error") or {}).get("details") or []
+    if (
+        deployment["provisioningState"] != "Failed"
+        or len(errors) != 2
+        or not all(
+            error["code"] == "InvalidTemplate"
+            and "'containers[0].resources.cpu'" in error["message"]
+            and "Float" in error["message"]
+            for error in errors
+        )
+    ):
+        raise RuntimeError("Recovery is limited to the known pre-migration CPU validation failure.")
+    return f"gha-{run_id}-{attempt}", run["head_sha"]
+
+
+def first_candidate(output: Path, foundation_commit: str, prior_run: str | None = None) -> None:
     sha = require_workflow()
     check_public()
     foundation = validate_owned_foundation(foundation_commit)
@@ -252,9 +313,10 @@ def first_candidate(output: Path, foundation_commit: str) -> None:
         )
     audience = str(UUID(os.environ["ENTRA_API_APP_ID"]))
     spa = str(UUID(os.environ["ENTRA_SPA_CLIENT_ID"]))
+    recovered_from = failed_operations_build(prior_run) if prior_run else None
     compile_templates(output)
     build, images = build_images(foundation, sha)
-    versions = publish(images["role"], build, output)
+    versions = publish(images["role"], build, output, recovered_from=recovered_from)
     suffix = "r" + build["build_id"].removeprefix("gha-")
     deploy_template(
         output,
@@ -339,9 +401,10 @@ def wait_ready_revisions(suffix: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--foundation-commit", required=True)
+    parser.add_argument("--recover-prior-run")
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
-    first_candidate(args.output_dir, args.foundation_commit)
+    first_candidate(args.output_dir, args.foundation_commit, args.recover_prior_run or None)
 
 
 if __name__ == "__main__":
