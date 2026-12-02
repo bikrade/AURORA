@@ -23,6 +23,7 @@ jobs:
           persist-credentials: false
       - run: |
           bash -n scripts/azure-static.sh
+          bash scripts/tests/azure-static.test.sh
           ./scripts/azure-static.sh compile
           if GITHUB_ACTIONS=false ./scripts/azure-static.sh provision; then
             echo 'Provisioning accepted a non-workflow invocation.' >&2
