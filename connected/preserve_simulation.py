@@ -4,11 +4,15 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
+from http.client import IncompleteRead
 from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "connected/simulation-baseline.json"
+MAX_PUBLIC_BYTES = 4 * 1024 * 1024
+DOWNLOAD_ATTEMPTS = 3
 
 
 def check_source() -> None:
@@ -30,23 +34,44 @@ def check_source() -> None:
     )
 
 
+def read_public_bytes(url: str) -> bytes:
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        try:
+            with urlopen(url, timeout=30) as response:
+                if response.geturl() != url:
+                    raise RuntimeError(f"STOP: Simulation redirected away from {url}.")
+                body = response.read(MAX_PUBLIC_BYTES + 1)
+                if len(body) > MAX_PUBLIC_BYTES:
+                    raise RuntimeError(f"STOP: Simulation response exceeds the size limit: {url}.")
+                length = response.headers.get("Content-Length")
+                if length is not None:
+                    expected = int(length)
+                    if len(body) < expected:
+                        raise IncompleteRead(body, expected - len(body))
+                    if len(body) != expected:
+                        raise RuntimeError(f"STOP: Simulation returned an invalid size: {url}.")
+                return body
+        except (IncompleteRead, TimeoutError) as error:
+            print(
+                f"Simulation download interrupted for {url} "
+                f"(attempt {attempt}/{DOWNLOAD_ATTEMPTS}): {error}",
+                file=sys.stderr,
+                flush=True,
+            )
+    raise RuntimeError(f"STOP: Could not verify a complete Simulation response at {url}.")
+
+
 def check_public() -> dict[str, str]:
     baseline = json.loads(BASELINE.read_text())
     origin = baseline["browser_baseline"]["origin"]
     for path, digest in baseline["public_sha256"].items():
-        url = origin + path
-        with urlopen(url, timeout=30) as response:
-            if (
-                response.geturl() != url
-                or hashlib.sha256(response.read(4 * 1024 * 1024)).hexdigest() != digest
-            ):
-                raise RuntimeError(f"STOP: Simulation public content differs at {path}.")
-    with urlopen(f"{origin}/healthz", timeout=30) as response:
-        if response.geturl() != f"{origin}/healthz" or json.load(response) != {
-            "status": "ok",
-            "component": "frontend",
-        }:
-            raise RuntimeError("STOP: Simulation process health no longer matches the baseline.")
+        if hashlib.sha256(read_public_bytes(origin + path)).hexdigest() != digest:
+            raise RuntimeError(f"STOP: Simulation public content differs at {path}.")
+    if json.loads(read_public_bytes(f"{origin}/healthz")) != {
+        "status": "ok",
+        "component": "frontend",
+    }:
+        raise RuntimeError("STOP: Simulation process health no longer matches the baseline.")
     return {"origin": origin, "public_content": "matches"}
 
 

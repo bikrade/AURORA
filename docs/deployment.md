@@ -157,15 +157,18 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    migrations to shared data.
 
 The [first-candidate workflow](../.github/workflows/connected-candidate.yml)
-on the runtime follow-up uses the successful foundation commit, a separate
-human gate, the owned registry, and the approved regional Foundry child project.
-It publishes immutable images and invokes the isolated migration job before
-deployment. It refuses to overwrite an existing activation or retry unknown
-SQL jobs. After rollout it compares actual Azure-ready revisions and traffic,
-the artifact and runtime metadata served at HTTPS, and anonymous API 401.
-The browser job checks the real origin, exact build/revision, theme, mobile,
-keyboard and anonymous access. The uploaded candidate manifest is **not**
-release acceptance.
+uses one dispatch of the reviewed, exact-CI-passing `main` commit and one
+`connected` deployment approval. The unprivileged precheck verifies the
+source review, exact CI and original Simulation before asking for approval.
+After approval, the same run publishes immutable images and hosted versions,
+initializes the isolated database, and deploys the separate app. It
+refuses to overwrite an existing activation or retry unknown SQL jobs.
+It then verifies the serving revisions, artifact metadata, anonymous API
+401, and real HTTPS browser journeys (theme, mobile and keyboard). The
+run summary shows the verified URL only after those checks and the second
+Simulation check succeed. Only interrupted Simulation downloads are retried;
+a complete response with a different hash still stops the rollout. This
+candidate evidence is **not** signed-in Retail acceptance or a verified release.
 
 After the candidate is verified, use `python -m connected.demo_access` with
 the candidate receipt and two distinct approved Entra Member object IDs.
