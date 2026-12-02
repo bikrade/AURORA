@@ -51,15 +51,43 @@ for provider in Microsoft.App Microsoft.ContainerRegistry Microsoft.ManagedIdent
 done
 
 scope=(--subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$AZURE_RESOURCE_GROUP" --only-show-errors)
+foundation_name=aurora-static-foundation
 foundation=("${scope[@]}" --template-file infra/main.bicep --parameters "location=$AZURE_LOCATION" "owner=$AURORA_OWNER")
 
 check_plan() {
+  printf 'Validating the ARM template.\n'
   az deployment group validate "$@" --output none
+  printf 'Previewing the incremental ARM deployment.\n'
   local plan
   plan=$(az deployment group what-if "$@" --no-pretty-print --result-format ResourceIdOnly --output json)
   jq -e '(.changes | type == "array") and (.changes | all(.changeType != "Delete" and .changeType != "Unsupported"))' \
     <<<"$plan" >/dev/null || die "The deployment preview contains unsupported or destructive changes."
   jq '.changes | group_by(.changeType) | map({change: .[0].changeType, count: length})' <<<"$plan"
+}
+
+wait_for_foundation() {
+  local deadline=$((SECONDS + 45 * 60)) state operations
+  while (( SECONDS < deadline )); do
+    state=$(az deployment group show "${scope[@]}" --name "$foundation_name" --query properties.provisioningState --output tsv)
+    operations=$(az deployment operation group list "${scope[@]}" --name "$foundation_name" --output json)
+    printf '[%s] %s: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$foundation_name" "$state"
+    jq -r '.[] | .properties | [
+      (.targetResource.resourceName // "-"), .provisioningOperation, .provisioningState,
+      (.statusCode // "-"), ((.statusMessage | objects | .error.code) // "-")
+    ] | @tsv' <<<"$operations"
+    case "$state" in
+      Succeeded) return 0 ;;
+      Accepted | Running | Creating | Updating) ;;
+      Failed | Canceled) die "ARM foundation deployment ended in $state. Check its deployment operations." ;;
+      *) die "Unexpected ARM foundation state: $state." ;;
+    esac
+    if jq -e 'any(.[] | .properties; .statusCode == "Forbidden" or (.statusMessage | objects | .error.code == "AuthorizationFailed"))' \
+      <<<"$operations" >/dev/null; then
+      die "ARM reported a forbidden foundation operation. Fix the missing permission and inspect the existing deployment before retrying."
+    fi
+    sleep 30
+  done
+  die "Stopped waiting after 45 minutes. Azure may still be running; inspect the existing deployment before retrying."
 }
 
 smoke_static_url() {
@@ -73,21 +101,40 @@ smoke_static_url() {
   [[ "$api_status" == 503 ]] || die "Static hosting must refuse backend calls."
 }
 
-if [[ "$operation" == preflight || "$operation" == provision ]]; then
+if [[ "$operation" == preflight ]]; then
   check_plan "${foundation[@]}"
-  if [[ "$operation" == provision ]]; then
-    az deployment group create "${foundation[@]}" --name aurora-static-foundation --mode Incremental --output none
-    printf 'Static foundation was created or updated. Verify the pull identity role before deploying the app.\n'
-  else
-    printf 'Read-only ARM preview completed for the Static Demo foundation. No resources created.\n'
-  fi
+  printf 'Read-only ARM preview completed for the Static Demo foundation. No resources created.\n'
+  exit 0
+fi
+
+if [[ "$operation" == provision ]]; then
+  previous=$(az deployment group list "${scope[@]}" --query "[?name=='$foundation_name'].properties" --output json)
+  previous_state=$(jq -er 'if length == 0 then "NotStarted" else .[0].provisioningState | strings end' <<<"$previous")
+  case "$previous_state" in
+    Accepted | Running | Creating | Updating)
+      jq -e --arg location "$AZURE_LOCATION" --arg owner "$AURORA_OWNER" \
+        '.[0].parameters | .location.value == $location and .owner.value == $owner' <<<"$previous" >/dev/null \
+        || die "An active foundation deployment does not match the approved parameters."
+      printf 'Watching the existing ARM deployment; no new deployment submitted.\n'
+      ;;
+    NotStarted | Succeeded | Failed | Canceled)
+      check_plan "${foundation[@]}"
+      printf 'Submitting the incremental foundation deployment (previous state: %s).\n' "$previous_state"
+      az deployment group create "${foundation[@]}" --name "$foundation_name" --mode Incremental --no-wait --output none
+      ;;
+    *) die "Unexpected previous ARM foundation state: $previous_state." ;;
+  esac
+  wait_for_foundation
+  printf 'ARM reports the static foundation succeeded. Verify the registry and identity grants before deploying the app.\n'
   exit 0
 fi
 
 [[ "${AURORA_PUBLIC_STATIC_INGRESS:-}" == approved ]] || die "Public HTTPS ingress for synthetic demo content requires explicit approval."
 [[ "${GITHUB_SHA:-}" =~ ^[[:xdigit:]]{40}$ && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] \
   || die "The checked-out source does not match the requested release commit."
-outputs=$(az deployment group show "${scope[@]}" --name aurora-static-foundation --query properties.outputs --output json)
+foundation_status=$(az deployment group show "${scope[@]}" --name "$foundation_name" --query properties --output json)
+outputs=$(jq -e 'select(.provisioningState == "Succeeded") | .outputs | objects' <<<"$foundation_status") \
+  || die "The static foundation must succeed and publish deployment outputs before app deployment."
 registry=$(jq -er '.registryName.value | select(test("^acraurora[a-z0-9]+$"))' <<<"$outputs")
 registry_id=$(jq -er '.registryId.value | select(length > 0)' <<<"$outputs")
 registry_host=$(jq -er '.registryLoginServer.value | select(test("^[a-z0-9-]+\\.azurecr\\.io$"))' <<<"$outputs")

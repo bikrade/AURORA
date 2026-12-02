@@ -2,10 +2,11 @@
 
 ## Current boundary
 
-Source control is hosted in the private
-[AURORA repository](https://github.com/bikrade/AURORA). This is not an application
-deployment. No Static Demo workload provisioning or OIDC bootstrap has occurred. Interactive
-authentication is not proof of GitHub Actions OIDC. Never change shared resources.
+Source control is hosted in the [AURORA repository](https://github.com/bikrade/AURORA),
+which the owner made public on 2026-12-02. This is not an application deployment.
+Static Demo OIDC and foundation resources exist; the application is not
+deployed. Interactive authentication is not proof of GitHub Actions OIDC.
+Never change shared resources.
 
 Initial read-only discovery found no dedicated AURORA resource group or Foundry
 project. The [2026-12-02 live gate check](progress.md#cloud-deployment-gate-check-2026-12-02)
@@ -17,16 +18,15 @@ resource configurations and tags were preserved. The local Foundry prerequisite
 check did not pass; existing resource metadata does not verify AURORA model
 deployment, hosting, quota or pricing.
 
-GitHub partially created `dev` before rejecting required reviewers with
-HTTP 422. Its selected-branch policy now has no allowed branches or tags,
-disabling deployments. Do not configure federation, credentials or Azure
-deployment roles against this placeholder. The release readiness audit
-reconfirmed there is no required reviewer, allowed branch or configured Azure
-client. Resolve the [private-repository reviewer entitlement](deployment-profiles.md#adopted-regional-target-static-demo-scope-remains-gated)
-before enabling it.
+The private-repository reviewer restriction has been resolved. `dev` requires
+`bikrade`, permits only the `main` branch, and disallows admin bypass. The
+[protected preflight](https://github.com/bikrade/AURORA/actions/runs/46824192920)
+passed after human approval. The [first foundation run](https://github.com/bikrade/AURORA/actions/runs/46825691797)
+timed out because the deployer could not read the registry's async operation
+status. Azure created the foundation resources. Release still requires a
+successful ARM foundation record and verified registry and identity grants.
 
-The following non-secret target coordinates are persisted in the disabled
-`dev` environment:
+The following non-secret target coordinates are persisted in `dev`:
 
 ```text
 AZURE_SUBSCRIPTION_ID=f4174c61-23f2-4e12-b3dd-b449020a99e3
@@ -223,8 +223,9 @@ Apps and a dedicated registry. Foundry, SQL, Service Bus, a worker and backend A
 for it. Retain the startup choice. Configure ingress access controls before
 sharing; do not attach the loopback development identity to cloud ingress.
 
-**Not deployed:** no Static Demo workload, billable service or OIDC identity has
-been created by these workflows. The existing Foundry resources are not a
+**App not deployed:** the workflow created the Basic registry (which can
+incur charges), the Consumption environment and the pull identity. The
+existing Foundry resources are not a
 Static Demo deployment. The local Docker daemon is unavailable. GitHub CI includes
 a container build, HTTP checks and a browser suite against the running
 standalone image. See [Actions](https://github.com/bikrade/AURORA/actions)
@@ -285,7 +286,7 @@ bash -n scripts/azure-static.sh
 
 ## GitHub-first release gates
 
-1. Publish the initial reviewed source to the authorized private repository.
+1. Publish reviewed source to the authorized repository.
 2. Observe CI on the exact release commit on `main`; use pull requests for
    follow-up changes. Once supported, verify required human review and a
    `main`-only allowlist on `dev` before enabling Azure trust. Disable admin
@@ -296,13 +297,14 @@ bash -n scripts/azure-static.sh
    Configure non-secret `dev` variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
    `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME=aurora-dev`,
    `AZURE_LOCATION=swedencentral`, `AZURE_RESOURCE_GROUP=rg-aurora-dev`, `AURORA_OWNER`, and
-   `AURORA_DEPLOYMENT_PROFILE=static-demo`. Do not bypass reviewer restrictions
-   if the private repository plan does not support them.
+   `AURORA_DEPLOYMENT_PROFILE=static-demo`. Stop if GitHub cannot enforce the
+   required review.
 5. Run read-only preflight. Compare its preview with the recorded approval.
 6. Only after approval, set `AURORA_STATIC_APPROVAL` in the protected
    environment. Dispatch [Provision Azure](../.github/workflows/provision-azure.yml)
    from `main` with that specific change reference. Review the scoped pull and
-   push role assignments on the new registry separately.
+   push role assignments on the new registry separately and grant the
+   release identity permission to attach only the dedicated pull identity.
 7. Approve public HTTPS for synthetic data explicitly before setting
    `AURORA_PUBLIC_STATIC_INGRESS=approved`. Dispatch
    [Deploy App](../.github/workflows/deploy-app.yml) from `main` with the same
@@ -319,6 +321,24 @@ its manifest and keep its image digest in ACR. If a later release fails,
 do not publish its URL as verified. Restore the last healthy source via a
 reviewed revert and redeploy through the same protected workflow; an
 exact-digest rollback needs its own approved operation and smoke checks.
+
+### Recover a timed-out foundation run
+
+A cancelled or timed-out runner does not cancel ARM. Check the named
+`aurora-static-foundation` deployment and its operation states with
+`az deployment group show` and `az deployment operation group list` in the
+approved resource group. Verify the registry, managed environment and identity
+separately. Do not rerun or delete resources just to clear a GitHub error.
+
+The foundation job reports ARM operation progress every 30 seconds, stops on
+terminal failure or `Forbidden`, and ends its wait after 45 minutes (the job
+allows 60 minutes). A retry finding the named deployment active monitors it
+without submitting a new one. On `Succeeded`, verify the outputs and move on.
+If the ARM record is terminally failed or cancelled, recheck What-If and use
+the protected incremental workflow against the same resource names. A frozen
+orchestration can be cancelled by an administrator only after confirming the
+underlying operations are no longer changing resources; cancellation does
+not roll back resources already created.
 
 ## Future deployment commands (GitHub runner only, not yet enabled)
 

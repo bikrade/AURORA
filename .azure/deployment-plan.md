@@ -1,6 +1,6 @@
 # AURORA deployment plan
 
-Status: Approved scope - Connected Core implementation and validation pending; cloud release blocked by GitHub reviewer protections.
+Status: Static Demo foundation resources created; recovering the ARM deployment record. Connected Core implementation and validation pending.
 
 ## Boundaries
 
@@ -19,7 +19,7 @@ Status: Approved scope - Connected Core implementation and validation pending; c
 - Foundry hosting support, model quota, regional pricing and OIDC identity remain
   discovery items, not assumed capabilities.
 
-## Latest deployment attempt (2026-12-02)
+## Initial cloud readiness check (2026-12-02)
 
 - The user explicitly selected the subscription and requested creation of
   missing AURORA prerequisites. Live ARM confirms Enabled; local CLI
@@ -102,9 +102,22 @@ incomplete. Do not mark the plan `Validated` or deploy the development adapter.
 - An isolated SQLite schema upgraded, checked, downgraded and re-upgraded.
   Running the seed CLI twice preserved cardinality on the disposable
   synthetic database. The CLI now rejects Azure and enterprise targets.
-- The `dev` environment still has no required reviewer, allowed deployment
-  branch or client ID. Bootstrap grants and both OIDC and public runtime
-  checks remain unverified. A human must resolve the private repository's
-  reviewer entitlement before the authorized pipeline can proceed.
+- The owner changed the repository to public and enabled required review.
+  Verified `bikrade` as reviewer, `main` as the only deployment branch and
+  no admin bypass. `id-aurora-static-gha` has exact immutable federation for
+  `dev` and a custom deployment role scoped only to the adopted group.
+  The non-secret client ID and `static-demo` profile are configured in `dev`.
+- The [protected preflight](https://github.com/bikrade/AURORA/actions/runs/46824192920)
+  for `1ff066d` passed after human review. The runner signed in using OIDC
+  and previewed three foundation creates with no changes or deletions.
+  The approved [foundation run](https://github.com/bikrade/AURORA/actions/runs/46825691797)
+  reached the 30-minute runner timeout. The Container Apps environment,
+  registry and pull identity were created. ARM had no outputs because the
+  deployer could not read the registry's asynchronous operation status.
+- Added the registry operation-status read action to the existing group
+  role. The workflow now logs ARM state and resource operations, detects
+  `Forbidden`, and avoids overlapping an active deployment. Mocked new
+  submission, resume and permission failure tests, Bicep compilation and
+  workflow syntax validation passed.
 
-No Azure workload deployment has been executed.
+The Static Demo application has not been deployed.

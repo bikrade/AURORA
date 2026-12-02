@@ -12,6 +12,32 @@ The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
+## Static Demo foundation recovery (2026-12-02)
+
+- The owner made the repository public and enabled `bikrade` as the required
+  reviewer. Verified that `dev` allows only the `main` branch and does not
+  permit admin bypass.
+- Bootstrapped `id-aurora-static-gha` in the adopted Sweden group. Its single
+  federation trusts GitHub's immutable repository subject for `dev` only.
+  The deployment role is assigned only at `rg-aurora-dev`, with no deletion,
+  role assignment writes or subscription-wide role. No client secret exists.
+- Configured the non-secret `dev` client ID and selected `static-demo`. The
+  [protected OIDC preflight](https://github.com/bikrade/AURORA/actions/runs/46824192920)
+  passed for CI-verified `1ff066d` after human review. OIDC login succeeded;
+  Azure proposed three foundation creates and no modifications or deletes.
+- The [foundation provisioning run](https://github.com/bikrade/AURORA/actions/runs/46825691797)
+  was approved and timed out after 30 minutes. Azure created the Basic registry,
+  the Consumption environment and the image-pull identity; the environment
+  succeeded in under two minutes. ARM was still `Running` without outputs:
+  the registry operation failed its async status read with `AuthorizationFailed`.
+- Added only `Microsoft.ContainerRegistry/registries/operationStatuses/read`
+  to the existing group-scoped role. No scope or write privileges changed.
+  Provisioning now logs the state and per-resource result every 30 seconds,
+  surfaces `Forbidden` immediately, and watches an existing active deployment
+  without submitting another. The job allows 60 minutes, with a 45-minute ARM
+  wait. The application still requires successful foundation outputs and
+  separate human approval; no public app URL exists.
+
 ## Static Demo release readiness (2026-12-02)
 
 - Verified the adopted Sweden group and live subscription state; confirmed
