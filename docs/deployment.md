@@ -137,9 +137,12 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    needs Service Bus send/receive on the specified topics/subscriptions,
    Durable Task Data Contributor on the task hub, and Foundry Agent Consumer
    scoped to the new child project, reserved for the four workloads.
-   [Link the new project](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/trace-ingestion-entra-authentication)
-   to `appi-aurora-connected` using Project Managed Identity, before starting
-   the candidate. Verify Monitoring Metrics Publisher at that Insights
+   The protected candidate uses the project-scoped publisher role to create
+   or verify the [managed-identity trace connection](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/trace-ingestion-entra-authentication)
+   from the Connected project to `appi-aurora-connected` before publishing
+   hosted versions. It refuses to overwrite a different App Insights
+   connection, use key-based ingestion, or share the connection. Verify
+   Monitoring Metrics Publisher at that Insights
    component for the project and each platform-created hosting identity
    before claiming trace ingestion. Keep the existing Kimi, project and
    monitoring configuration unchanged.

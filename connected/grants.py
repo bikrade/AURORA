@@ -6,12 +6,22 @@ import re
 from dataclasses import asdict, dataclass
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from connected.bootstrap import GROUP, LOCATION, SCOPE, SUBSCRIPTION, TAGS, TENANT, az, ensure_role
+from connected.bootstrap import (
+    GROUP,
+    LOCATION,
+    SCOPE,
+    SUBSCRIPTION,
+    TAGS,
+    TENANT,
+    az,
+    ensure_role,
+    normalized_role_permissions,
+)
 from connected.candidate import validate_owned_foundation
 from connected.preserve_simulation import check_live, check_source
-from connected.publish_roles import ACCOUNT, MODEL_DEPLOYMENT, verify_adopted_project
+from connected.publish_roles import ACCOUNT, MODEL_DEPLOYMENT, PROJECT_ID, verify_adopted_project
 
-PROJECT = f"{ACCOUNT}/projects/aurora-connected"
+PROJECT = PROJECT_ID
 MODEL = f"{ACCOUNT}/deployments/{MODEL_DEPLOYMENT}"
 PUBLISHER_ROLE = str(uuid5(NAMESPACE_URL, PROJECT.lower() + "/version-publisher"))
 FOUNDRY_SETUP_ROLE = str(uuid5(NAMESPACE_URL, ACCOUNT.lower() + "/connected-child-setup"))
@@ -110,8 +120,10 @@ def ensure_custom_role(
     }
     found = az("role", "definition", "list", "--name", role_id)
     if found:
-        if len(found) != 1 or any(
-            found[0][key] != role[key] for key in ("roleName", "assignableScopes", "permissions")
+        if (
+            len(found) != 1
+            or any(found[0][key] != role[key] for key in ("roleName", "assignableScopes"))
+            or normalized_role_permissions(found[0]["permissions"]) != role["permissions"]
         ):
             raise RuntimeError("The existing Foundry role differs from the reviewed scope.")
         return
@@ -132,8 +144,12 @@ def make_publisher_role() -> None:
     ensure_custom_role(
         PUBLISHER_ROLE,
         "AURORA Connected hosted version publisher",
-        "Publish hosted role versions only in the AURORA Connected child project.",
-        ["Microsoft.CognitiveServices/accounts/projects/read"],
+        "Publish hosted role versions and configure traces only in the Connected child project.",
+        [
+            "Microsoft.CognitiveServices/accounts/projects/read",
+            "Microsoft.CognitiveServices/accounts/projects/connections/read",
+            "Microsoft.CognitiveServices/accounts/projects/connections/write",
+        ],
         [
             "Microsoft.CognitiveServices/accounts/AIServices/agents/read",
             "Microsoft.CognitiveServices/accounts/AIServices/agents/write",
