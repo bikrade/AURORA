@@ -24,11 +24,19 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Confirm source approval and exact CI before requesting deployment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m connected.azure source-check --commit "$GITHUB_SHA"
       - run: python3 -m connected.preserve_simulation --public
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -139,3 +147,32 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.offline.config.ts
+
+  candidate-summary:
+    needs: [smoke-candidate, simulation-after]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Report the verified candidate URL and release evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/connected-receipt"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "connected-candidate-$GITHUB_SHA" --dir "$receipt"
+          origin=$(jq -er --arg sha "$GITHUB_SHA" '
+            select(.commit == $sha and .verified == "artifact-routing-anonymous-refusal"
+              and .cloud_business_acceptance == false)
+            | .origin
+            | select(test("^https://ca-aurora-connected-web\\.[a-z0-9-]+\\.swedencentral\\.azurecontainerapps\\.io$"))
+          ' "$receipt/candidate-activation.json")
+          {
+            printf '## Connected candidate: deployed and smoke-tested\n\n'
+            printf -- '- Verified HTTPS: <%s>\n- Commit: `%s`\n' "$origin" "$GITHUB_SHA"
+            printf -- '- Both Connected HTTPS smoke and frozen Simulation checks passed.\n'
+            printf '\nSee the candidate artifact for serving revisions and image digests.\n'
+            printf 'Signed-in Retail acceptance and verified release publication are still pending.\n'
+          } >> "$GITHUB_STEP_SUMMARY"

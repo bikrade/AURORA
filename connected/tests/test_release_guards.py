@@ -1,10 +1,70 @@
+import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 
-from connected import azure, bootstrap
+from connected import azure, bootstrap, preserve_simulation
 from connected.bootstrap import SCOPE, TAGS
+
+
+@pytest.mark.parametrize(
+    "downloads,expected_count,error",
+    [
+        ([b"fro", b"frozen"], 2, None),
+        ([b"edited", b"frozen"], 1, "content differs"),
+        ([b"fro"] * 3, 3, "Could not verify a complete Simulation response"),
+    ],
+)
+def test_simulation_guard_retries_incomplete_downloads_but_not_changed_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    downloads: list[bytes],
+    expected_count: int,
+    error: str | None,
+) -> None:
+    origin = "https://simulation.example.invalid"
+    asset = b"frozen"
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(
+        json.dumps(
+            {
+                "browser_baseline": {"origin": origin},
+                "public_sha256": {"/asset.js": hashlib.sha256(asset).hexdigest()},
+            }
+        )
+    )
+    attempts: list[str] = []
+    bodies = iter(downloads)
+
+    class Response(BytesIO):
+        def __init__(self, url: str, body: bytes, length: int) -> None:
+            super().__init__(body)
+            self.url = url
+            self.headers = {"Content-Length": str(length)}
+
+        def geturl(self) -> str:
+            return self.url
+
+    def open_url(url: str, *, timeout: int) -> Response:
+        if url == f"{origin}/healthz":
+            body = b'{"status":"ok","component":"frontend"}'
+            return Response(url, body, len(body))
+        attempts.append(url)
+        return Response(url, next(bodies), len(asset))
+
+    monkeypatch.setattr(preserve_simulation, "BASELINE", baseline)
+    monkeypatch.setattr(preserve_simulation, "urlopen", open_url)
+    if error:
+        with pytest.raises(RuntimeError, match=error):
+            preserve_simulation.check_public()
+    else:
+        assert preserve_simulation.check_public() == {
+            "origin": origin,
+            "public_content": "matches",
+        }
+    assert attempts == [f"{origin}/asset.js"] * expected_count
 
 
 def test_review_must_be_human_and_bound_to_the_exact_head() -> None:

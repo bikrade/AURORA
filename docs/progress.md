@@ -124,7 +124,7 @@ connection, share it, or use key authentication. Local verification passed
 162 Python tests, Ruff, strict mypy and the frozen-source check. The link
 and traces remain unverified until the protected candidate runs.
 
-[PR #9](https://github.com/bikrade/AURORA/pull/9) proposes two Playwright
+[PR #9](https://github.com/bikrade/AURORA/pull/9) merged two Playwright
 workers for isolated Connected validation only. The 30-case browser phase
 took 14.7 and 16.0 seconds on one-worker GitHub baselines versus
 [14.5 seconds on the branch](https://github.com/bikrade/AURORA/actions/runs/46896316931/job/143513558503)
@@ -133,6 +133,21 @@ with two workers. All 30 cases passed in each run, no retries, and all ten
 PR checks passed. Four shards are not justified for this duration.
 Simulation CI, local defaults, required checks and serialized Azure jobs
 stay unchanged.
+
+[PR #10](https://github.com/bikrade/AURORA/pull/10) was reviewed and merged
+with the protected Insights link. A later read-only grant preview stopped
+before any writes because a Simulation asset download was incomplete:
+the Python client received 982,026 of 1,033,948 advertised bytes, and curl
+independently reported a truncated HTTP/1.1 response. Complete downloads
+matched the frozen SHA-256, revision and image. The Connected interlock
+now retries interrupted downloads at most twice and still rejects a
+complete response with different bytes. All 165 local Python tests, Ruff,
+strict mypy, actionlint, the live read-only grant preview and the full
+Simulation fingerprint check passed. The single protected candidate
+run checks source before the human approval, then performs the automated
+build, seed, deployment and HTTPS verification. It reports the URL only
+when Connected smoke and both preservation checks pass. No signed-in
+acceptance or rollback is implied by candidate success.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
