@@ -106,7 +106,7 @@ module sql 'br/public:avm/res/sql/server:0.23.2' = {
           tier: 'Standard'
           capacity: 10
         }
-        maxSizeBytes: 30 * 1024 * 1024 * 1024
+        maxSizeBytes: 250 * 1024 * 1024 * 1024
         requestedBackupStorageRedundancy: 'Local'
         zoneRedundant: false
       }

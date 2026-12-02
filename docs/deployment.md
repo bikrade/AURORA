@@ -108,14 +108,17 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    must use the same resource names and preserve existing owned resources.
    Keep Basic ACR on its default public networking with managed-identity
    authentication; explicit public access in the pinned module emits a
-   Premium-only network rule. SQL S0 uses a supported 30 GiB maximum and
-   retains Entra-only access, Private Link and local backups.
-   The deployer also needs exactly
-   `Microsoft.Sql/locations/connectionPoliciesAzureAsyncOperation/read`
-   to observe the SQL connection-policy operation in `rg-aurora-connected`.
+   Premium-only network rule. SQL S0 (Standard, 10 DTUs) uses the included
+   250 GiB maximum (`268435456000` bytes) and retains Entra-only access,
+   Private Link and local backups.
+   Verify `Microsoft.AlertsManagement` is `Registered` in the approved
+   subscription before retry. The deployer needs both
+   `Microsoft.Sql/locations/connectionPoliciesAzureAsyncOperation/read` and
+   `Microsoft.Sql/locations/connectionPoliciesOperationResults/read` to
+   observe the SQL connection-policy operation in `rg-aurora-connected`.
    Plan the role repair with `python -m connected.bootstrap --sql-poll-read`;
    use `--apply-approved-bootstrap` only after review and approval of that
-   exact scoped read. It refuses role drift and changes no assignments,
+   exact scoped reads. It refuses role drift and changes no assignments,
    write privileges, or scopes. A partial-rollout preview permits tagless
    children only at known foundation paths with verified parent ownership.
 5. After foundation succeeds, plan the exact post-foundation scopes with

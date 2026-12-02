@@ -166,12 +166,17 @@ def test_partial_foundation_recovery_checks_exact_tagless_child_and_owned_parent
             azure.check_foundation_changes(changes)
 
 
-@pytest.mark.parametrize("apply,drift", [(False, False), (True, False), (True, True)])
+@pytest.mark.parametrize(
+    "apply,drift,already_present",
+    [(False, False, 0), (True, False, 0), (True, False, 1), (True, False, 2), (True, True, 1)],
+)
 def test_sql_polling_migration_only_updates_the_exact_existing_role(
-    monkeypatch: pytest.MonkeyPatch, apply: bool, drift: bool
+    monkeypatch: pytest.MonkeyPatch, apply: bool, drift: bool, already_present: int
 ) -> None:
     old_role = bootstrap.deployer_role_definition()
-    old_role["permissions"][0]["actions"].remove(bootstrap.SQL_POLL_READ)
+    missing = list(bootstrap.SQL_POLL_READS[already_present:])
+    for action in missing:
+        old_role["permissions"][0]["actions"].remove(action)
     old_permissions = old_role["permissions"]
     if drift:
         old_permissions[0]["actions"].append("Microsoft.Authorization/roleAssignments/write")
@@ -208,13 +213,15 @@ def test_sql_polling_migration_only_updates_the_exact_existing_role(
         assert writes == []
         return
     result = bootstrap.reconcile_sql_poll_read(apply)
-    assert result["updated"] is apply and result["present"] is apply
-    if apply:
+    assert result["updated"] == bool(apply and missing)
+    assert result["missing"] == ([] if apply else missing)
+    if apply and missing:
         (actual,) = writes
         assert actual["assignableScopes"] == [SCOPE]
         added = set(actual["permissions"][0]["actions"]) - set(old_permissions[0]["actions"])
-        assert added == {bootstrap.SQL_POLL_READ}
-        actual["permissions"][0]["actions"].remove(bootstrap.SQL_POLL_READ)
+        assert added == set(missing)
+        for action in missing:
+            actual["permissions"][0]["actions"].remove(action)
         assert actual["permissions"] == old_permissions
     else:
         assert not writes

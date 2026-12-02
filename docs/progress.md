@@ -60,27 +60,33 @@ passed the workflow source gate, public Simulation fingerprints and all 34
 live browser tests. The owner approved `connected` and OIDC login succeeded.
 ARM created resources in the isolated group but reported two nested failures:
 `NetworkRuleNotSupported` on Basic ACR and `InvalidMaxSizeTierCombination`
-on the SQL S0 database. ARM also reported missing permission to read the
-SQL connection-policy operation status at the Connected resource group
-scope. No Connected app or seed job ran. A live ARM and HTTPS check
-during provisioning still matched the frozen Simulation.
+on the SQL S0 database. ARM also reported separate authorization failures
+reading the SQL connection-policy operation status and its result, both
+within the Connected resource group. The root deployment reached `Failed`
+with no active ARM deployments. No app or seed job ran. A live ARM and
+HTTPS check during provisioning still matched the frozen Simulation.
 The merged source also passed 149 local Python tests, Ruff, strict mypy and
 Connected workflow actionlint.
 
 The foundation fix omits the ACR AVM input that generated the unsupported
-network rule and explicitly selects 30 GiB for SQL S0. The live Sweden
-Central SQL capability list confirmed 30 GiB is supported but 32 GiB is not.
-It adds a plan and explicit apply step for only the missing group-scoped
-SQL status read. The retry checks the ownership of previously created
-provider children that cannot carry tags via their exact owned parents.
+network rule and explicitly selects the requested 250 GiB
+(`268435456000` bytes) for SQL S0. The live Sweden Central SQL capability
+list returned 250 GiB as the included default for Standard S0 (10 DTUs).
+It adds a plan and explicit apply step for both exact group-scoped SQL
+reads and checks Alerts Management registration before the retry. The
+retry checks the ownership of previously created provider children that
+cannot carry tags via their exact owned parents.
 ARM validation and the recovery What-If passed against this partial
 inventory: two creates, 13 owned modifications, and no deletions. The
-resolved template omitted the invalid network rule and selected SQL S0
-with 30 GiB and local backups. The role repair preview confirmed the one
-missing read; it made no changes. All 156 local Python tests passed,
-with Ruff and strict mypy. The approved SKUs, region, and workload access
-stay the same. Retry through the protected workflow only after ARM reaches
-a terminal state; keep already-created resources.
+resolved template omitted the invalid network rule and used 250 GiB for
+SQL S0 with local backups. Basic ACR has no deployed network ACL to remove.
+Azure reports `Microsoft.AlertsManagement` as `Registered`. On explicit
+owner instruction, both SQL reads were added and verified on the existing
+group-scoped role, assigned only to the Connected GitHub identity. No
+other action, role assignment or scope changed. All 158 local Python tests,
+Ruff and strict mypy passed. Public Simulation still matched the ARM and
+HTTPS baseline before and after the role repair. The retry needs the
+reviewed merge, exact CI and fresh protected Azure OIDC login.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;

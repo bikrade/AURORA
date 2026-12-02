@@ -21,7 +21,10 @@ TAGS = {"Project": "AURORA", "Mode": "Connected", "Owner": "bikrade", "ManagedBy
 ROLE_NAME = "AURORA isolated Connected deployer"
 SCOPE = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/{GROUP}"
 ROLE_ID = str(uuid5(NAMESPACE_URL, SCOPE.lower() + "/connected-deployer-v1"))
-SQL_POLL_READ = "Microsoft.Sql/locations/connectionPoliciesAzureAsyncOperation/read"
+SQL_POLL_READS = (
+    "Microsoft.Sql/locations/connectionPoliciesAzureAsyncOperation/read",
+    "Microsoft.Sql/locations/connectionPoliciesOperationResults/read",
+)
 IDENTITIES = ("github", "pull", "api", "worker", "migration", "release")
 NAMESPACES = (
     "Microsoft.App",
@@ -32,6 +35,7 @@ NAMESPACES = (
     "Microsoft.Network",
     "Microsoft.OperationalInsights",
     "Microsoft.Insights",
+    "Microsoft.AlertsManagement",
 )
 
 
@@ -119,7 +123,7 @@ def deployer_role_definition() -> dict[str, Any]:
                     "Microsoft.App/*",
                     "Microsoft.ContainerRegistry/registries/*",
                     "Microsoft.Sql/servers/*",
-                    SQL_POLL_READ,
+                    *SQL_POLL_READS,
                     "Microsoft.ServiceBus/namespaces/*",
                     "Microsoft.DurableTask/schedulers/*",
                     "Microsoft.Network/*",
@@ -164,12 +168,18 @@ def reconcile_sql_poll_read(apply: bool) -> dict[str, Any]:
     expected = deployer_role_definition()
     current = {key: roles[0][key] for key in expected}
     current["permissions"] = normalized_role_permissions(current["permissions"])
+    if len(current["permissions"]) != 1:
+        raise RuntimeError("The Connected deployment role has drifted; do not reconcile it.")
+    missing = [
+        action for action in SQL_POLL_READS if action not in current["permissions"][0]["actions"]
+    ]
     previous = deployer_role_definition()
-    previous["permissions"][0]["actions"].remove(SQL_POLL_READ)
-    if current not in (previous, expected):
+    for action in missing:
+        previous["permissions"][0]["actions"].remove(action)
+    if current != previous:
         raise RuntimeError("The Connected deployment role has drifted; do not reconcile it.")
 
-    updated = current != expected and apply
+    updated = bool(missing and apply)
     if updated:
         before = check_live()
         try:
@@ -193,8 +203,8 @@ def reconcile_sql_poll_read(apply: bool) -> dict[str, Any]:
     return {
         "scope": SCOPE,
         "role_id": ROLE_ID,
-        "action": SQL_POLL_READ,
-        "present": current == expected or updated,
+        "actions": SQL_POLL_READS,
+        "missing": [] if updated else missing,
         "updated": updated,
     }
 
@@ -413,7 +423,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply-approved-bootstrap", action="store_true")
     parser.add_argument(
-        "--sql-poll-read", action="store_true", help="Plan only the isolated SQL status read grant."
+        "--sql-poll-read",
+        action="store_true",
+        help="Plan only the isolated SQL status read grants.",
     )
     args = parser.parse_args()
     if args.sql_poll_read:
