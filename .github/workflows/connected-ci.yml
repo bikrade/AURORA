@@ -67,7 +67,7 @@ jobs:
           npm test
           npm run build
           npx playwright install --with-deps chromium
-          npm run test:browser
+          npm run test:browser -- --workers=2
           npm run metadata
       - name: Build exact Connected images, never deploy test-only output
         run: |
