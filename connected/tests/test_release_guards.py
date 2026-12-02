@@ -1,9 +1,10 @@
+import json
 from pathlib import Path
 
 import pytest
 
-from connected import azure
-from connected.bootstrap import SCOPE
+from connected import azure, bootstrap
+from connected.bootstrap import SCOPE, TAGS
 
 
 def test_review_must_be_human_and_bound_to_the_exact_head() -> None:
@@ -125,3 +126,102 @@ def test_what_if_refuses_deletion_simulation_writes_or_rbac_changes(
         azure.preview(tmp_path)
     assert not (tmp_path / "what-if.json").exists()
     assert all("create" not in args for args in calls)
+
+
+@pytest.mark.parametrize(
+    "topic,child_tags,parent_tags,allowed",
+    [
+        ("business-events", None, TAGS, True),
+        ("business-events", None, None, False),
+        ("business-events", {"Mode": "Simulation"}, TAGS, False),
+        ("unrelated-topic", None, TAGS, False),
+    ],
+)
+def test_partial_foundation_recovery_checks_exact_tagless_child_and_owned_parent(
+    monkeypatch: pytest.MonkeyPatch,
+    topic: str,
+    child_tags: dict[str, str] | None,
+    parent_tags: dict[str, str] | None,
+    allowed: bool,
+) -> None:
+    parent = f"{SCOPE}/providers/Microsoft.ServiceBus/namespaces/sb-aurora-connected-rifj6xd53bvtc"
+    child = f"{parent}/topics/{topic}/subscriptions/aurora-connected-worker"
+
+    def command(*args: str) -> object:
+        assert args[:4] == ("az", "resource", "show", "--ids")
+        if args[4] == child:
+            return {
+                "type": "Microsoft.ServiceBus/namespaces/topics/subscriptions",
+                "tags": child_tags,
+            }
+        assert args[4] == parent and topic == "business-events" and not child_tags
+        return {"type": "Microsoft.ServiceBus/namespaces", "tags": parent_tags}
+
+    monkeypatch.setattr(azure, "command", command)
+    changes: list[dict[str, object]] = [{"changeType": "Modify", "resourceId": child}]
+    if allowed:
+        azure.check_foundation_changes(changes)
+    else:
+        with pytest.raises(RuntimeError, match="unowned"):
+            azure.check_foundation_changes(changes)
+
+
+@pytest.mark.parametrize(
+    "apply,drift,already_present",
+    [(False, False, 0), (True, False, 0), (True, False, 1), (True, False, 2), (True, True, 1)],
+)
+def test_sql_polling_migration_only_updates_the_exact_existing_role(
+    monkeypatch: pytest.MonkeyPatch, apply: bool, drift: bool, already_present: int
+) -> None:
+    old_role = bootstrap.deployer_role_definition()
+    missing = list(bootstrap.SQL_POLL_READS[already_present:])
+    for action in missing:
+        old_role["permissions"][0]["actions"].remove(action)
+    old_permissions = old_role["permissions"]
+    if drift:
+        old_permissions[0]["actions"].append("Microsoft.Authorization/roleAssignments/write")
+    writes: list[dict] = []
+
+    def az(*args: str) -> object:
+        if args == ("account", "show"):
+            return {"id": bootstrap.SUBSCRIPTION, "tenantId": bootstrap.TENANT}
+        if args == ("group", "show", "--name", bootstrap.GROUP):
+            return {"id": SCOPE, "location": bootstrap.LOCATION, "tags": TAGS}
+        if args[:3] == ("role", "definition", "list"):
+            return [
+                {
+                    **old_role,
+                    "name": bootstrap.ROLE_ID,
+                    "roleType": "CustomRole",
+                    "permissions": [
+                        {**old_permissions[0], "condition": None, "conditionVersion": None}
+                    ],
+                }
+            ]
+        assert args[:3] == ("rest", "--method", "put") and apply and not drift
+        assert args[4].endswith(f"/roleDefinitions/{bootstrap.ROLE_ID}?api-version=2022-04-01")
+        properties = json.loads(args[6])["properties"]
+        writes.append(properties)
+        return {"properties": properties}
+
+    monkeypatch.setattr(bootstrap, "az", az)
+    monkeypatch.setattr(bootstrap, "check_source", lambda: None)
+    monkeypatch.setattr(bootstrap, "check_live", lambda: {"revision": "unchanged"})
+    if drift:
+        with pytest.raises(RuntimeError, match="role has drifted"):
+            bootstrap.reconcile_sql_poll_read(apply)
+        assert writes == []
+        return
+    result = bootstrap.reconcile_sql_poll_read(apply)
+    assert result["updated"] == bool(apply and missing)
+    assert result["missing"] == ([] if apply else missing)
+    if apply and missing:
+        (actual,) = writes
+        assert actual["assignableScopes"] == [SCOPE]
+        added = set(actual["permissions"][0]["actions"]) - set(old_permissions[0]["actions"])
+        assert added == set(missing)
+        for action in missing:
+            actual["permissions"][0]["actions"].remove(action)
+        assert actual["permissions"] == old_permissions
+    else:
+        assert not writes

@@ -59,7 +59,7 @@ module registry 'br/public:avm/res/container-registry/registry:0.13.3' = {
     acrSku: 'Basic'
     acrAdminUserEnabled: false
     anonymousPullEnabled: false
-    publicNetworkAccess: 'Enabled'
+    // Explicit public access makes this AVM send network rules that Basic does not support.
     enableTelemetry: false
     tags: tags
   }
@@ -106,6 +106,7 @@ module sql 'br/public:avm/res/sql/server:0.23.2' = {
           tier: 'Standard'
           capacity: 10
         }
+        maxSizeBytes: 250 * 1024 * 1024 * 1024
         requestedBackupStorageRedundancy: 'Local'
         zoneRedundant: false
       }

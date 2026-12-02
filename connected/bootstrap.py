@@ -21,6 +21,10 @@ TAGS = {"Project": "AURORA", "Mode": "Connected", "Owner": "bikrade", "ManagedBy
 ROLE_NAME = "AURORA isolated Connected deployer"
 SCOPE = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/{GROUP}"
 ROLE_ID = str(uuid5(NAMESPACE_URL, SCOPE.lower() + "/connected-deployer-v1"))
+SQL_POLL_READS = (
+    "Microsoft.Sql/locations/connectionPoliciesAzureAsyncOperation/read",
+    "Microsoft.Sql/locations/connectionPoliciesOperationResults/read",
+)
 IDENTITIES = ("github", "pull", "api", "worker", "migration", "release")
 NAMESPACES = (
     "Microsoft.App",
@@ -31,6 +35,7 @@ NAMESPACES = (
     "Microsoft.Network",
     "Microsoft.OperationalInsights",
     "Microsoft.Insights",
+    "Microsoft.AlertsManagement",
 )
 
 
@@ -101,6 +106,107 @@ def ensure_role(principal: str, definition: str, scope: str) -> None:
                 raise
             print("Waiting for the new role definition to propagate.", file=sys.stderr)
             time.sleep(2 ** (attempt + 1))
+
+
+def deployer_role_definition() -> dict[str, Any]:
+    return {
+        "roleName": ROLE_NAME,
+        "description": "Owned Connected group only; no deletion, RBAC writes or standing Owner.",
+        "assignableScopes": [SCOPE],
+        "permissions": [
+            {
+                "actions": [
+                    "Microsoft.Resources/subscriptions/resourceGroups/read",
+                    "Microsoft.Authorization/roleAssignments/read",
+                    "Microsoft.Authorization/roleDefinitions/read",
+                    "Microsoft.Resources/deployments/*",
+                    "Microsoft.App/*",
+                    "Microsoft.ContainerRegistry/registries/*",
+                    "Microsoft.Sql/servers/*",
+                    *SQL_POLL_READS,
+                    "Microsoft.ServiceBus/namespaces/*",
+                    "Microsoft.DurableTask/schedulers/*",
+                    "Microsoft.Network/*",
+                    "Microsoft.OperationalInsights/workspaces/*",
+                    "Microsoft.Insights/components/*",
+                    "Microsoft.ManagedIdentity/userAssignedIdentities/read",
+                ],
+                "notActions": ["*/delete", "Microsoft.Authorization/*/write"],
+                "dataActions": [],
+                "notDataActions": [],
+            }
+        ],
+    }
+
+
+def normalized_role_permissions(permissions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            key: value
+            for key, value in permission.items()
+            if value is not None or key not in {"condition", "conditionVersion"}
+        }
+        for permission in permissions
+    ]
+
+
+def reconcile_sql_poll_read(apply: bool) -> dict[str, Any]:
+    check_source()
+    account = az("account", "show")
+    group = az("group", "show", "--name", GROUP)
+    if (
+        account["id"] != SUBSCRIPTION
+        or account["tenantId"] != TENANT
+        or group["id"].lower() != SCOPE.lower()
+        or group["location"] != LOCATION
+        or any((group.get("tags") or {}).get(key) != value for key, value in TAGS.items())
+    ):
+        raise RuntimeError("The SQL status grant requires the approved tenant and owned group.")
+    roles = az("role", "definition", "list", "--name", ROLE_NAME, "--scope", SCOPE)
+    if len(roles) != 1 or roles[0]["name"] != ROLE_ID or roles[0]["roleType"] != "CustomRole":
+        raise RuntimeError("The exact Connected deployment role is not present.")
+    expected = deployer_role_definition()
+    current = {key: roles[0][key] for key in expected}
+    current["permissions"] = normalized_role_permissions(current["permissions"])
+    if len(current["permissions"]) != 1:
+        raise RuntimeError("The Connected deployment role has drifted; do not reconcile it.")
+    missing = [
+        action for action in SQL_POLL_READS if action not in current["permissions"][0]["actions"]
+    ]
+    previous = deployer_role_definition()
+    for action in missing:
+        previous["permissions"][0]["actions"].remove(action)
+    if current != previous:
+        raise RuntimeError("The Connected deployment role has drifted; do not reconcile it.")
+
+    updated = bool(missing and apply)
+    if updated:
+        before = check_live()
+        try:
+            response = az(
+                "rest",
+                "--method",
+                "put",
+                "--url",
+                f"https://management.azure.com/subscriptions/{SUBSCRIPTION}"
+                f"/providers/Microsoft.Authorization/roleDefinitions/{ROLE_ID}?api-version=2022-04-01",
+                "--body",
+                json.dumps({"properties": {**expected, "type": "CustomRole"}}),
+            )
+            actual = response["properties"]
+            actual["permissions"] = normalized_role_permissions(actual["permissions"])
+            if any(actual.get(key) != value for key, value in expected.items()):
+                raise RuntimeError("Azure did not confirm the exact SQL polling permission change.")
+        finally:
+            if check_live() != before:
+                raise RuntimeError("The Simulation baseline changed during the SQL role update.")
+    return {
+        "scope": SCOPE,
+        "role_id": ROLE_ID,
+        "actions": SQL_POLL_READS,
+        "missing": [] if updated else missing,
+        "updated": updated,
+    }
 
 
 def bootstrap() -> dict[str, Any]:
@@ -201,33 +307,7 @@ def bootstrap() -> dict[str, Any]:
         elif any(identity.get("tags", {}).get(key) != value for key, value in TAGS.items()):
             raise RuntimeError(f"Existing identity {name} has not passed ownership checks.")
         identities[suffix] = identity
-    definition = {
-        "roleName": ROLE_NAME,
-        "description": "Owned Connected group only; no deletion, RBAC writes or standing Owner.",
-        "assignableScopes": [SCOPE],
-        "permissions": [
-            {
-                "actions": [
-                    "Microsoft.Resources/subscriptions/resourceGroups/read",
-                    "Microsoft.Authorization/roleAssignments/read",
-                    "Microsoft.Authorization/roleDefinitions/read",
-                    "Microsoft.Resources/deployments/*",
-                    "Microsoft.App/*",
-                    "Microsoft.ContainerRegistry/registries/*",
-                    "Microsoft.Sql/servers/*",
-                    "Microsoft.ServiceBus/namespaces/*",
-                    "Microsoft.DurableTask/schedulers/*",
-                    "Microsoft.Network/*",
-                    "Microsoft.OperationalInsights/workspaces/*",
-                    "Microsoft.Insights/components/*",
-                    "Microsoft.ManagedIdentity/userAssignedIdentities/read",
-                ],
-                "notActions": ["*/delete", "Microsoft.Authorization/*/write"],
-                "dataActions": [],
-                "notDataActions": [],
-            }
-        ],
-    }
+    definition = deployer_role_definition()
     definitions = az("role", "definition", "list", "--custom-role-only", "true", "--scope", SCOPE)
     role = next((item for item in definitions if item["roleName"] in {ROLE_NAME, ROLE_ID}), None)
     if role is None:
@@ -244,7 +324,7 @@ def bootstrap() -> dict[str, Any]:
         definition_id = role["name"]
     elif (
         role["assignableScopes"] != definition["assignableScopes"]
-        or role["permissions"] != definition["permissions"]
+        or normalized_role_permissions(role["permissions"]) != definition["permissions"]
     ):
         raise RuntimeError(
             "Existing Connected deployment role differs; review before changing grants."
@@ -342,7 +422,15 @@ def bootstrap() -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply-approved-bootstrap", action="store_true")
+    parser.add_argument(
+        "--sql-poll-read",
+        action="store_true",
+        help="Plan only the isolated SQL status read grants.",
+    )
     args = parser.parse_args()
+    if args.sql_poll_read:
+        print(json.dumps(reconcile_sql_poll_read(args.apply_approved_bootstrap), indent=2))
+        return
     if not args.apply_approved_bootstrap:
         parser.error("Explicit --apply-approved-bootstrap is required. No changes were made.")
     try:
