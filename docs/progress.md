@@ -15,12 +15,30 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 40% overall; 60% of the first Retail Core release.**
+**Progress estimate: 58% overall; 83% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
-still **0 of 18 scenarios**. The next gate is a reviewed PR and protected
-foundation deployment. Actual cloud acceptance and the wider diagram remain
-separate milestones.
+still **0 of 18 scenarios**. The owner merged
+[PR #4](https://github.com/bikrade/AURORA/pull/4) into `main` at
+`d6988a08ff69eb1c94f9826de1a22e63fbf92810`. Its reviewed-source head is
+`e616e14424fe2e566738073f585e0b41b1fa8758`; GitHub does not yet show the
+required owner review record for that SHA. The
+[preceding PR CI](https://github.com/bikrade/AURORA/actions/runs/46870511009)
+passed including all three container entrypoints; the parallel branch run
+found a timing-dependent polling test. Corrected it and observed **10/10**
+consecutive local browser runs on the affected case. The latest exact SHA
+passed [Connected PR CI](https://github.com/bikrade/AURORA/actions/runs/46871585415),
+[Connected branch CI](https://github.com/bikrade/AURORA/actions/runs/46871577149),
+and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46871585439).
+All ten checks were green, and [exact main CI](https://github.com/bikrade/AURORA/actions/runs/46876385643)
+also passed. [Foundation run 46877225973](https://github.com/bikrade/AURORA/actions/runs/46877225973)
+was dispatched on that merge commit. Its public Simulation fingerprint and
+browser preservation check passed. The `provision` job is waiting for human
+`connected` approval; it must also find the exact review record before any
+workload writes.
+[Draft PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
+runtime release work. Its [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46875938873)
+passed at `25ee13a`; later rollback changes require their own checks.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -116,6 +134,53 @@ separate milestones.
   cannot use `dev` credentials. An authorized operator separately compares
   the original ARM revision/digest on every rollout. The recheck passed after
   initialization work; no Simulation changes were made.
+- The runtime follow-up prepares a protected first-candidate workflow,
+  immutable hosted role publication, a serialized in-network SQL bootstrap
+  job, actual Azure revision/build checks, and a read-only SQL acceptance
+  job for approval, denial, delivery, purchase, reservation and recovery.
+  The candidate workflow refuses replacing an existing activation and does
+  not write verified history. It still needs the protected foundation,
+  approved Foundry children and post-foundation data-plane role grants.
+  No candidate deployment, real cloud acceptance or rollback has been run.
+- Follow-up validation passed: **123 Python tests**, strict mypy, Ruff,
+  actionlint, and all four Connected Bicep templates compiled. This includes
+  local replay at the approval wait and refusal on timeout, plus detection
+  of a duplicate reservation or missing event receipt in test data. These
+  are not Azure SQL, broker or Durable Task Scheduler acceptance. The
+  public Simulation ARM/digest and HTML/asset hash checks passed again;
+  three focused public browser journeys also passed after a transient HTTPS
+  read timeout. No rollout occurred between the checks.
+- Added the protected Foundry child workflow and phased scope reconciliation
+  for the registry, broker topics/subscriptions, Durable task hub, isolated
+  Insights and new Foundry project. The Foundry workflow compiles and validates
+  Bicep, rejects any What-If modification/deletion and can create only the
+  exact project/model children. It needs no deployment-write permission in
+  the Static resource group. Revalidated with `ProviderNoRbac`: two intended
+  creates only, no existing resource changes. No temporary setup grants,
+  Foundry child deployment or model inference were executed.
+- Added Connected-only browser smoke tests at the actual serving origin and
+  protected release publication. The publisher requires a successful
+  candidate run with both Simulation checks and live browser smoke, rechecks
+  the artifact plus serving revision, and records release history only
+  after checking two actual post-activation Retail L3 incidents in
+  the dedicated SQL database. The deployment timestamp comes from ARM.
+  This is release verification, not full architecture acceptance. The
+  positive verification jobs remain unrun without a Connected origin.
+- Added a fail-closed Entra bootstrap for the exact verified redirect and
+  two distinct, explicitly approved internal operator/approver identities;
+  no users or customers have been assigned. **132 Python tests**, Ruff,
+  mypy and workflow actionlint passed. The Connected frontend again passed
+  lint, type-check, build, **73 unit tests** and **30 local browser tests**.
+  No post-activation sign-in or rollback was performed.
+- Added protected immutable rollback and a SQL maintenance interlock. It
+  refuses unknown or unresolved releases, drains business writes and
+  unhandled events, pins all four matching hosted role versions, verifies
+  the old build against its newly activated Azure revision, then reopens
+  writes. Interrupted rollback leaves the gate paused for review. Release
+  history retains the original artifact build and records the verified
+  rollback's own run/timestamp. **135 Python tests**, migration round trip,
+  strict type-check, Ruff and workflow actionlint passed. The rollback
+  implementation is not evidence that an Azure rollback ran.
 
 ### Diagram capability evidence
 

@@ -1,0 +1,141 @@
+name: Activate first Connected candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_reference:
+        description: Reviewed Connected runtime release and owned-scoped grant reference
+        type: string
+        required: true
+      foundation_commit:
+        description: Full commit SHA of successful Connected foundation provisioning
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-connected
+  cancel-in-progress: false
+
+jobs:
+  simulation-before:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m connected.preserve_simulation --public
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        env:
+          AURORA_STATIC_TEST_URL: https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.offline.config.ts
+
+  candidate:
+    needs: simulation-before
+    runs-on: ubuntu-latest
+    environment: connected
+    timeout-minutes: 85
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+      APPROVED_FOUNDATION_COMMIT: ${{ inputs.foundation_commit }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AURORA_DEPLOYMENT_PROFILE: ${{ vars.AURORA_DEPLOYMENT_PROFILE }}
+      ENTRA_API_APP_ID: ${{ vars.ENTRA_API_APP_ID }}
+      ENTRA_SPA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: connected/web/package-lock.json
+      - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: |
+          set -euo pipefail
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.lock
+          .venv/bin/python -m pip install --no-deps -e .
+      - run: npm ci
+        working-directory: connected/web
+      - name: Build, migrate and verify the isolated candidate
+        run: |
+          set -euo pipefail
+          .venv/bin/python -m connected.costs --assert-ceiling --require-fresh
+          .venv/bin/python -m connected.candidate --foundation-commit "$APPROVED_FOUNDATION_COMMIT" \
+            --output-dir "$RUNNER_TEMP/connected-candidate"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: connected-candidate-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/connected-candidate/candidate.json
+            ${{ runner.temp }}/connected-candidate/candidate-activation.json
+            ${{ runner.temp }}/connected-candidate/foundry-candidate-versions.json
+          if-no-files-found: error
+
+  smoke-candidate:
+    needs: candidate
+    uses: ./.github/workflows/connected-cloud-smoke.yml
+    with:
+      activation_kind: candidate
+    permissions:
+      contents: read
+      actions: read
+
+  simulation-after:
+    if: always() && needs.simulation-before.result == 'success'
+    needs: [simulation-before, candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m connected.preserve_simulation --public
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        env:
+          AURORA_STATIC_TEST_URL: https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.offline.config.ts

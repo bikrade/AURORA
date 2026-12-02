@@ -93,7 +93,7 @@ def require_workflow() -> str:
 def compile_templates(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     check_source()
-    for name in ("foundation", "foundry", "apps"):
+    for name in ("foundation", "foundry", "apps", "operations"):
         subprocess.run(
             [
                 "az",

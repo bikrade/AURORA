@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from aurora import models as m
 from aurora.catalog import LOCAL_REHEARSAL_SCENARIO_ID
 from aurora.config import settings
+from aurora.connected.admission import require_admission
 from aurora.db import session_dependency
 from aurora.readiness import DeploymentReadiness, check_readiness
 from aurora.schemas import DecisionInput, Page, ProposalInput, ScenarioInput
@@ -248,6 +249,7 @@ def overview(db: DB, _: User) -> dict[str, Any]:
 
 @app.post(f"/api/scenarios/{LOCAL_REHEARSAL_SCENARIO_ID}")
 def start(body: ScenarioInput, db: DB, user: User) -> dict[str, Any]:
+    require_admission(db)
     return record_dict(
         activate(db, body.event_id, user, autonomy_level=int(body.autonomy_level[1]))
     )
@@ -302,6 +304,7 @@ def execute_proposal(proposal_id: str, db: DB, user: User) -> dict[str, Any]:
 
 @app.post("/api/incidents/{incident_id}/goods-received")
 def goods_received(incident_id: str, db: DB, user: User) -> dict[str, Any]:
+    require_admission(db)
     return record_dict(receive(db, incident_id, user))
 
 
@@ -328,6 +331,7 @@ def approvals(db: DB, _: User) -> list[dict[str, Any]]:
 
 @app.post("/api/approvals/{approval_id}/decision")
 def submit_decision(approval_id: str, body: DecisionInput, db: DB, user: User) -> dict[str, Any]:
+    require_admission(db)
     return record_dict(decide(db, approval_id, body.decision, body.digest, user))
 
 

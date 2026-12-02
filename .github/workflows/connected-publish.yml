@@ -1,0 +1,86 @@
+name: Publish verified Connected release
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_reference:
+        description: Reviewed release and verified Retail acceptance reference
+        type: string
+        required: true
+      candidate_run:
+        description: Successful protected candidate or rollback run ID
+        type: string
+        required: true
+      activation_kind:
+        description: Deployment kind of the successful run
+        type: choice
+        options: [candidate, rollback]
+        default: candidate
+      approved_incident:
+        description: Actual Connected L3 incident ID with approval, one purchase and receipt
+        type: string
+        required: true
+      rejected_incident:
+        description: Separate actual Connected L3 incident ID with human rejection and no purchase
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-connected
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: connected
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      ACTIVATION_KIND: ${{ inputs.activation_kind }}
+      APPROVED_INCIDENT: ${{ inputs.approved_incident }}
+      REJECTED_INCIDENT: ${{ inputs.rejected_incident }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AURORA_DEPLOYMENT_PROFILE: ${{ vars.AURORA_DEPLOYMENT_PROFILE }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify the exact serving release and persist cloud evidence
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.lock
+          .venv/bin/python -m pip install --no-deps -e .
+          .venv/bin/python -m connected.publish_release --candidate-run "$CANDIDATE_RUN" \
+            --activation-kind "$ACTIVATION_KIND" \
+            --approved-incident "$APPROVED_INCIDENT" --rejected-incident "$REJECTED_INCIDENT" \
+            --output-dir "$RUNNER_TEMP/connected-release"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: verified-connected-release-${{ inputs.candidate_run }}
+          path: ${{ runner.temp }}/connected-release/verified-connected-release.json
+          if-no-files-found: error
