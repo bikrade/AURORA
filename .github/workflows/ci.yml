@@ -98,11 +98,19 @@ jobs:
             docker logs "$container"
             exit 1
           fi
-          if output=$(docker run --rm "$image" python -c 'from aurora.config import settings; settings()' 2>&1); then
-            echo 'The cloud container accepted missing identity configuration.' >&2
-            exit 1
-          fi
-          grep -F 'Azure requires an explicit Entra tenant ID and API audience.' <<<"$output"
+          docker run --rm --interactive "$image" python - <<'PY'
+          from aurora.config import settings
+          from pydantic import ValidationError
+
+          try:
+              settings()
+          except ValidationError as error:
+              if not any("Azure" in item["msg"] for item in error.errors()):
+                  raise
+              print("Cloud startup correctly refused missing Azure configuration.")
+          else:
+              raise SystemExit("The cloud container accepted missing identity configuration.")
+          PY
 
   connected-local:
     runs-on: ubuntu-latest
