@@ -6,7 +6,7 @@ and [operations](deployment.md) before approving any resources.
 
 | Profile | Scope | Current status |
 |---|---|---|
-| Static Demo | Existing nginx image; one Consumption Container Apps environment and app, Basic ACR, dedicated image-pull identity. No API, tenant data, Log Analytics, model, SQL or queue. | Templates, preflight and manual workflow code. Not provisioned or ARM-validated. |
+| Static Demo | Existing nginx image; one Consumption Container Apps environment and app, Basic ACR, dedicated image-pull identity. No API, tenant data, Log Analytics, model, SQL or queue. | Static foundation passed read-only ARM validation and What-If from the developer machine. Protected GitHub OIDC preflight, app validation and cloud release remain blocked. Not provisioned. |
 | Connected Core | Static frontend plus authenticated API, isolated synthetic Azure SQL data, Service Bus, durable worker and task hubs, four independently published Foundry workloads, model, managed identities, Monitor and budget alerts. | Safety foundation tested offline; durable delivery, hosted endpoints, browser sign-in, cloud templates and live acceptance incomplete. Not deployable yet. |
 | Enterprise Ecosystem | Connected Core plus explicitly selected services: Fabric capacity/workspace, mirrored tables and approved ingestion, IQ, APIM/Toolboxes, knowledge search, Agent 365, security and private connectivity. | Target only. Each feature needs separate scope/cost/security evidence. |
 
@@ -21,8 +21,8 @@ tags; they are not provisioned or managed by the Static Demo templates.
 
 The disabled GitHub `dev` environment now holds the five non-secret target
 coordinates documented in [operations](deployment.md#current-boundary).
-This does not approve workloads, bootstrap roles or public ingress. Verify
-Sweden regional prices before using any [cost estimate](cost-estimate.md).
+This does not approve workloads, bootstrap roles or public ingress. See the
+[verified Sweden Static Demo meters](cost-estimate.md#sweden-central-static-demo).
 
 The user subsequently selected full Connected Core implementation, confirmed
 the group is dedicated to AURORA, and approved scoped identity bootstrap and
@@ -34,7 +34,12 @@ acceptance. Optional Enterprise Ecosystem services remain out of scope.
 GitHub rejected required reviewers for the private repository with HTTP 422.
 The partially created `dev` environment has a selected-branch policy with no
 allowed branches or tags and is disabled. It must not receive federated Azure
-trust until real reviewer protections are supported and configured.
+trust until real reviewer protections are supported and configured. GitHub
+Free, Pro and Team do not support
+[required reviewers on private repositories](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers).
+To keep the source private, the owner must arrange an authorized Enterprise
+Cloud organization that supports the feature before enabling the release.
+No transfer, visibility change or license purchase is authorized by this plan.
 
 Approve or reject public HTTPS for synthetic demo assets before releasing the
 app. The default container refuses all `/api` requests. If public ingress is

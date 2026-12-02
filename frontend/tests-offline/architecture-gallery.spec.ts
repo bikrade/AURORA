@@ -56,7 +56,7 @@ test('opens the gallery from the picker without a demo and supports tabs, deep l
   await page.screenshot({ path: testInfo.outputPath('gallery.png'), fullPage: true, animations: 'disabled' })
   await page.getByRole('link', { name: 'View Current Implementation' }).click()
   await expect(page.getByRole('heading', { name: 'System Architecture' })).toBeVisible()
-  await expect(page.getByText('No verified Azure deployment', { exact: false })).toBeVisible()
+  await expect(page.getByText('No verified Connected Azure deployment', { exact: false })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('current-implementation.png'), fullPage: true })
   await page.goBack()
   await page.getByRole('link', { name: '07 — Agent 365' }).click()

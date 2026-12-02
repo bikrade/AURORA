@@ -5,10 +5,11 @@ from datetime import datetime, timedelta
 
 from faker import Faker
 from sqlalchemy import insert, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from aurora import models as m
-from aurora.db import SessionFactory, engine
+from aurora.config import settings
 
 REFERENCE_DATE = datetime(2026, 12, 1)
 CONTRACT_END = datetime(2035, 1, 1)
@@ -191,9 +192,19 @@ def main() -> None:
     parser.add_argument("--reset", action="store_true")
     parser.add_argument("--confirm", default="")
     args = parser.parse_args()
+    config = settings()
+    if (
+        config.environment != "local"
+        or config.data_source != "synthetic"
+        or make_url(config.database_url).get_backend_name() != "sqlite"
+    ):
+        parser.error("Seeding requires a local SQLite database with synthetic data.")
+    if args.reset and args.confirm != "AURORA_LOCAL_RESET":
+        parser.error("Reset requires --confirm AURORA_LOCAL_RESET")
+
+    from aurora.db import SessionFactory, engine
+
     if args.reset:
-        if engine.dialect.name != "sqlite" or args.confirm != "AURORA_LOCAL_RESET":
-            parser.error("Reset requires local SQLite and --confirm AURORA_LOCAL_RESET")
         m.Base.metadata.drop_all(engine)
         m.Base.metadata.create_all(engine)
     with SessionFactory() as session:

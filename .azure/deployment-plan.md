@@ -51,10 +51,12 @@ Azure workload provisioning.
 The [Static Demo profile](../docs/deployment-profiles.md) has Bicep and
 workflow definitions for a Consumption frontend, Basic registry and pull
 identity. It requires no API, SQL, Foundry, Service Bus or worker.
-The [historical Singapore estimate](../docs/cost-estimate.md) is not a Sweden
-quote. Verify the complete Sweden workload estimate against the approved
-USD 500 ceiling before provisioning. Public ingress is approved for the demo;
-an authenticated API and genuinely protected environment remain mandatory.
+The [Sweden Static Demo estimate](../docs/cost-estimate.md#sweden-central-static-demo)
+is USD 5.00 idle and USD 14.04 at 1,000 monthly demos, before free grants,
+egress, storage overages and tax. Do not use it as a Connected Core estimate
+or provisioning approval. Public ingress is approved for the synthetic demo;
+an authenticated API is mandatory for Connected. The environment must be
+reviewer-protected for both profiles.
 
 The separate connected autonomous target remains:
 React/TypeScript command centre, Entra-authenticated FastAPI service, a
@@ -79,8 +81,30 @@ incomplete. Do not mark the plan `Validated` or deploy the development adapter.
 2. Explicit private repository creation approval; push and observe GitHub CI.
 3. Separate approval of subscription, resource inventory, region, ingress
    and costs; OIDC bootstrap authorization and protected `dev` environment.
-4. Read-only Azure preflight in the approved environment; no ARM validation
-   or what-if has been run for the adopted target.
+4. Read-only Azure preflight in the approved environment. Local ARM validation
+   is separate from GitHub Actions OIDC validation.
 5. Approved GitHub Actions provisioning, deployment and real smoke tests.
+
+## Validation proof (2026-12-02)
+
+- Bicep compilation and the non-workflow write rejection passed. Initial
+  ARM validation rejected `destination: 'none'`; the template now omits
+  that property rather than configuring a paid log destination.
+- The local read-only preflight and full ARM What-If passed with live
+  subscription state `Enabled`; the cached CLI state is `Warned`. The
+  preview would add one Basic ACR, one Consumption environment and one
+  pull identity. All five existing resources were ignored. The separate
+  public app has not been validated against a provisioned foundation.
+- Node 24 production build, ESLint, 35 Vitest tests and 33 local offline
+  Playwright tests passed. The hosted-only real API refusal case requires
+  the standalone image. Ruff, strict mypy and 98 pytest tests passed;
+  the 8 local Connected browser tests passed in the readiness rehearsal.
+- An isolated SQLite schema upgraded, checked, downgraded and re-upgraded.
+  Running the seed CLI twice preserved cardinality on the disposable
+  synthetic database. The CLI now rejects Azure and enterprise targets.
+- The `dev` environment still has no required reviewer, allowed deployment
+  branch or client ID. Bootstrap grants and both OIDC and public runtime
+  checks remain unverified. A human must resolve the private repository's
+  reviewer entitlement before the authorized pipeline can proceed.
 
 No Azure workload deployment has been executed.

@@ -35,8 +35,12 @@ fi
 
 context=$(az account show --subscription "$AZURE_SUBSCRIPTION_ID" --output json)
 jq -e --arg subscription "$AZURE_SUBSCRIPTION_ID" --arg tenant "$AZURE_TENANT_ID" \
-  '.id == $subscription and .tenantId == $tenant and .state == "Enabled"' <<<"$context" >/dev/null \
+  '.id == $subscription and .tenantId == $tenant' <<<"$context" >/dev/null \
   || die "Azure subscription or tenant does not match the approved scope."
+state=$(az rest --subscription "$AZURE_SUBSCRIPTION_ID" --method get \
+  --url "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID?api-version=2022-12-01" \
+  --query state --output tsv)
+[[ "$state" == Enabled ]] || die "Azure must report the approved subscription as Enabled."
 group=$(az group show --subscription "$AZURE_SUBSCRIPTION_ID" --name "$AZURE_RESOURCE_GROUP" --output json)
 jq -e --arg location "$AZURE_LOCATION" \
   '.location == $location and .tags.Project == "AURORA" and .tags.ManagedBy == "GitHubActions"' \
