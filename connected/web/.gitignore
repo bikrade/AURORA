@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-e2e/
+test-results/
+playwright-report/
+.cache/
+.test-output/
+.build-input.json
+*.tsbuildinfo
+.env
+.env.*

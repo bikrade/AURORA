@@ -1,0 +1,13 @@
+**
+!connected/
+!connected/web/
+!connected/web/**
+connected/web/node_modules
+connected/web/dist
+connected/web/dist-e2e
+connected/web/test-results
+connected/web/playwright-report
+connected/web/.cache
+connected/web/.test-output
+connected/web/.env
+connected/web/.env.*

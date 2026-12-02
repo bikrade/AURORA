@@ -6,7 +6,8 @@ import pytest
 from agent_framework import AgentResponse
 from aurora import models as m
 from aurora.agents.contracts import RoleReport
-from aurora.agents.runtime import RoleAgent, run_role
+from aurora.agents.inference import RoleAgent
+from aurora.agents.runtime import run_role
 from aurora.agents.tools import role_tools
 from aurora.config import settings
 from aurora.security import Principal

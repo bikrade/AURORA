@@ -1,8 +1,9 @@
 import hashlib
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import func, select, update
@@ -25,7 +26,15 @@ def get[T: m.Base](session: Session, model: type[T], key: str | int) -> T:
 
 
 def record_dict(record: m.Base) -> dict[str, Any]:
-    return {col.name: getattr(record, col.name) for col in record.__table__.columns}
+    values = {col.name: getattr(record, col.name) for col in record.__table__.columns}
+    if settings().environment == "azure":
+        return {
+            key: value.replace(tzinfo=UTC)
+            if isinstance(value, datetime) and value.tzinfo is None
+            else value
+            for key, value in values.items()
+        }
+    return values
 
 
 def audit(session: Session, incident_id: str, actor: str, kind: str, message: str) -> None:
@@ -45,6 +54,7 @@ def emit(session: Session, incident: m.Incident, kind: str, payload: dict[str, A
             incident_id=incident.id,
             correlation_id=incident.event_id,
             event_type=kind,
+            source="aurora.connected" if settings().environment == "azure" else "aurora.local",
             payload=payload,
         )
     )
@@ -65,8 +75,18 @@ def activate(
     require(principal, "Operator")
     if autonomy_level not in {1, 2, 3, 4}:
         raise HTTPException(422, "Autonomy must be between L1 and L4.")
+    if settings().environment == "azure":
+        try:
+            event_id = str(UUID(event_id))
+        except ValueError:
+            raise HTTPException(422, "Connected events require a UUID idempotency key.") from None
     existing = session.scalar(select(m.Incident).where(m.Incident.event_id == event_id))
     if existing:
+        workflow = session.scalar(select(m.Workflow).where(m.Workflow.incident_id == existing.id))
+        if settings().environment == "azure" and (
+            workflow is None or workflow.autonomy_level != autonomy_level
+        ):
+            raise HTTPException(409, "An event ID cannot be replayed with different autonomy.")
         return existing
     get(session, m.Product, LOCAL_REHEARSAL_PRODUCT_ID)
     event = m.BusinessEvent(
@@ -196,7 +216,40 @@ def proposal_digest(proposal: m.Proposal) -> str:
             "total_cents",
         )
     }
+    if proposal.policy_digest:
+        parameters["policy_digest"] = proposal.policy_digest
     return hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()
+
+
+def policy_digest(session: Session, workflow: m.Workflow) -> str:
+    policies = [
+        {"id": policy.id, "code": policy.code, "description": policy.description}
+        for policy in session.scalars(select(m.Policy).order_by(m.Policy.id))
+    ]
+    return hashlib.sha256(
+        json.dumps(
+            {
+                "rules_version": "retail-policy-v1",
+                "autonomy": workflow.autonomy_level,
+                "autonomous_limit_cents": 500000,
+                "executive_limit_cents": 2500000,
+                "policies": policies,
+            },
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+
+
+def revalidate_policy_binding(session: Session, proposal: m.Proposal) -> None:
+    workflow = session.scalar(
+        select(m.Workflow).where(m.Workflow.incident_id == proposal.incident_id)
+    )
+    if (
+        workflow is not None
+        and workflow.execution_mode == "connected"
+        and proposal.policy_digest != policy_digest(session, workflow)
+    ):
+        raise HTTPException(409, "Policy or autonomy changed; the bound proposal is invalid.")
 
 
 def evaluate(session: Session, proposal: m.Proposal) -> PolicyResult:
@@ -314,6 +367,11 @@ def propose(
         total_cents=quote.total_cents,
         origin=origin,
         digest="",
+        policy_digest=(
+            policy_digest(session, workflow)
+            if workflow is not None and workflow.execution_mode == "connected"
+            else ""
+        ),
         status="PROPOSED",
     )
     proposal.digest = proposal_digest(proposal)
@@ -376,6 +434,7 @@ def decide(
     else:
         require(principal, "Manager Approver", "Executive Approver")
     proposal = get(session, m.Proposal, approval.proposal_id)
+    revalidate_policy_binding(session, proposal)
     if (
         digest != approval.digest
         or proposal_digest(proposal) != approval.digest
@@ -418,6 +477,7 @@ def execute(session: Session, proposal_id: str, principal: Principal) -> m.Purch
     )
     if existing:
         return existing
+    revalidate_policy_binding(session, proposal)
     result = evaluate(session, proposal)
     if result.result == "DENIED":
         raise HTTPException(409, "Execution denied: " + " ".join(result.reasons))
