@@ -1,6 +1,6 @@
 # AURORA deployment plan
 
-Status: Static Demo foundation resources created; recovering the ARM deployment record. Connected Core implementation and validation pending.
+Status: Static Demo public release verified. Connected Core implementation and validation pending.
 
 ## Boundaries
 
@@ -119,5 +119,27 @@ incomplete. Do not mark the plan `Validated` or deploy the development adapter.
   `Forbidden`, and avoids overlapping an active deployment. Mocked new
   submission, resume and permission failure tests, Bicep compilation and
   workflow syntax validation passed.
+- Cancelled only the stale ARM orchestration after verifying all three
+  resources were created. Resource identities were unchanged and What-If
+  reported no creates or deletes. The
+  [protected retry](https://github.com/bikrade/AURORA/actions/runs/46839997876)
+  for CI-verified `0584b2b` passed after human review. ARM published all six
+  foundation outputs with the expected resource IDs.
+- Verified registry-only `AcrPush` for `id-aurora-static-gha` and `AcrPull`
+  for `id-aurora-static-pull`. The deployer can attach only the dedicated pull
+  identity through Managed Identity Operator at that identity's scope.
 
-The Static Demo application has not been deployed.
+## Verified Static Demo release (2026-12-02)
+
+- [Public HTTPS endpoint](https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io)
+  serves the ready `ca-aurora-static--zm5tzxx` revision in `swedencentral`.
+- [Protected release and manifest](https://github.com/bikrade/AURORA/actions/runs/46840799840)
+  record commit `0584b2bc2ffe2b9e5234c6c80d8307b63cd45708` and digest
+  `sha256:da4688af239466d4366820ac65eeb9eaade557dd9256a206732ad54bae94f0a3`.
+  The ACR tag, manifest and live ready revision matched.
+- All 34 Playwright tests passed against the public origin at 08:30 UTC.
+  Independent HTTPS requests confirmed `/healthz`, SPA deep links and the
+  actual `/api/readiness` 503. No Azure database was seeded and no model
+  inference, hosted agent or Connected API was deployed.
+- The `dev` environment continues to allow only `main`, require human review
+  and disallow admin bypass.

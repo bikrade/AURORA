@@ -6,7 +6,7 @@ and [operations](deployment.md) before approving any resources.
 
 | Profile | Scope | Current status |
 |---|---|---|
-| Static Demo | Existing nginx image; one Consumption Container Apps environment and app, Basic ACR, dedicated image-pull identity. No API, tenant data, Log Analytics, model, SQL or queue. | Protected OIDC preflight passed. Azure created the foundation resources; ARM completion and public app smoke tests are separate requirements. App not deployed. |
+| Static Demo | Existing nginx image; one Consumption Container Apps environment and app, Basic ACR, dedicated image-pull identity. No API, tenant data, Log Analytics, model, SQL or queue. | [Public HTTPS release verified](https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io) in Sweden Central. All 34 hosted browser tests passed. |
 | Connected Core | Static frontend plus authenticated API, isolated synthetic Azure SQL data, Service Bus, durable worker and task hubs, four independently published Foundry workloads, model, managed identities, Monitor and budget alerts. | Safety foundation tested offline; durable delivery, hosted endpoints, browser sign-in, cloud templates and live acceptance incomplete. Not deployable yet. |
 | Enterprise Ecosystem | Connected Core plus explicitly selected services: Fabric capacity/workspace, mirrored tables and approved ingestion, IQ, APIM/Toolboxes, knowledge search, Agent 365, security and private connectivity. | Target only. Each feature needs separate scope/cost/security evidence. |
 

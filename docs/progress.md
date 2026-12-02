@@ -9,8 +9,24 @@ The [Architecture Gallery](architecture-gallery.md) and
 [EBC presentation](ebc-presentation-guide.md) open with the approved AURORA
 2.0 Platform Overview, followed by the ten unchanged reference diagrams.
 The website opens in light theme by default.
-Cloud autonomous operation and Azure deployment remain separate, incomplete
-milestones. No hosted agent or deployed URL is claimed.
+The [public Static Demo](https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io)
+is verified. Connected Core, cloud autonomous operation and hosted agents
+remain separate, incomplete milestones.
+
+## Verified Static Demo release (2026-12-02)
+
+- [Deploy App](https://github.com/bikrade/AURORA/actions/runs/46840799840)
+  succeeded after human approval for `0584b2b` in Sweden Central. The ready
+  revision is `ca-aurora-static--zm5tzxx`. Its image digest matches the registry
+  and the GitHub release manifest.
+- All 34 Chromium tests passed against the public HTTPS host, covering
+  Simulation journeys, approvals, spending limits, recovery, persistence,
+  isolated reset, themes, mobile layouts, the Architecture Gallery and EBC
+  briefing. Independent HTTPS requests verified health, SPA deep links
+  and the real Connected API refusal (503).
+- Only the standalone frontend is running. It needs no database seeding
+  or Azure inference. The `dev` environment still requires human review,
+  allows only `main` and disallows admin bypass.
 
 ## Static Demo foundation recovery (2026-12-02)
 
@@ -35,8 +51,17 @@ milestones. No hosted agent or deployed URL is claimed.
   Provisioning now logs the state and per-resource result every 30 seconds,
   surfaces `Forbidden` immediately, and watches an existing active deployment
   without submitting another. The job allows 60 minutes, with a 45-minute ARM
-  wait. The application still requires successful foundation outputs and
-  separate human approval; no public app URL exists.
+  wait.
+- The registry write succeeded, but the original ARM record remained stuck
+  without outputs. Cancelled only that orchestration and verified that all
+  three resources and their identifiers were unchanged. What-If found no
+  creates or deletes. The [incremental retry](https://github.com/bikrade/AURORA/actions/runs/46839997876)
+  passed after human approval on
+  [CI-verified `0584b2b`](https://github.com/bikrade/AURORA/actions/runs/46839412936).
+  ARM succeeded in about 16 seconds and published all foundation outputs.
+- Verified `AcrPush` for the deployer and `AcrPull` for the runtime only on the
+  Basic registry, plus Managed Identity Operator for the deployer only on the
+  pull identity. The separate app release is recorded above.
 
 ## Static Demo release readiness (2026-12-02)
 

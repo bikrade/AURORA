@@ -33,9 +33,9 @@ do not apply to this design.
 These are incremental base and usage estimates, not actual traffic or a quote.
 ACR storage beyond the Basic allowance, public bandwidth, tax, existing Azure
 resources and GitHub licensing are excluded. Public background traffic can
-wake the app; recheck current prices before release. The Basic registry was
-created and can incur the daily charge before the app is deployed. No
-Static Demo budget has been created.
+wake the app; recheck current prices before changing the deployment. The
+deployed Basic registry incurs a daily charge even if the app scales to zero.
+No Static Demo budget has been created.
 
 ## Singapore: historical Static Demo estimate (2026-12-01)
 

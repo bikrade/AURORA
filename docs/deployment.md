@@ -3,9 +3,9 @@
 ## Current boundary
 
 Source control is hosted in the [AURORA repository](https://github.com/bikrade/AURORA),
-which the owner made public on 2026-12-02. This is not an application deployment.
-Static Demo OIDC and foundation resources exist; the application is not
-deployed. Interactive authentication is not proof of GitHub Actions OIDC.
+which the owner made public on 2026-12-02.
+[Launch the verified Azure Static Demo](https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io)
+and select **Launch Simulation**. The app does not deploy Connected Core.
 Never change shared resources.
 
 Initial read-only discovery found no dedicated AURORA resource group or Foundry
@@ -23,8 +23,13 @@ The private-repository reviewer restriction has been resolved. `dev` requires
 [protected preflight](https://github.com/bikrade/AURORA/actions/runs/46824192920)
 passed after human approval. The [first foundation run](https://github.com/bikrade/AURORA/actions/runs/46825691797)
 timed out because the deployer could not read the registry's async operation
-status. Azure created the foundation resources. Release still requires a
-successful ARM foundation record and verified registry and identity grants.
+status. Azure created the foundation resources. After correcting that
+permission, the stale orchestration was cancelled without deleting resources.
+The [incremental retry](https://github.com/bikrade/AURORA/actions/runs/46839997876)
+passed after human approval and ARM published the expected foundation outputs.
+The scoped registry and runtime identity grants are verified.
+[Deploy App](https://github.com/bikrade/AURORA/actions/runs/46840799840)
+passed after separate human approval, including all 34 public browser tests.
 
 The following non-secret target coordinates are persisted in `dev`:
 
@@ -223,19 +228,14 @@ Apps and a dedicated registry. Foundry, SQL, Service Bus, a worker and backend A
 for it. Retain the startup choice. Configure ingress access controls before
 sharing; do not attach the loopback development identity to cloud ingress.
 
-**App not deployed:** the workflow created the Basic registry (which can
-incur charges), the Consumption environment and the pull identity. The
-existing Foundry resources are not a
-Static Demo deployment. The local Docker daemon is unavailable. GitHub CI includes
-a container build, HTTP checks and a browser suite against the running
-standalone image. See [Actions](https://github.com/bikrade/AURORA/actions)
-for the run result. The production frontend has also passed local browser tests.
-The [Static Demo foundation](../infra/main.bicep) passed live ARM validation and
-What-If from the developer machine: three creates (Basic ACR, Consumption
-environment and pull identity), five existing resources ignored and no
-modifications or deletions. The separate Container App is not included in this
-foundation preview. This is not GitHub OIDC evidence or an approval to deploy.
-Cloud hosting still requires the [profile gates](deployment-profiles.md).
+The approved Azure deployment includes a Basic registry, a Consumption
+environment, a pull identity and the `ca-aurora-static` app. The separate
+GitHub OIDC identity has scoped ARM permissions. Existing Foundry and
+monitoring resources were preserved and do not participate in this release.
+The deployed revision accepts public HTTPS and serves the exact registry
+digest recorded in the [deployment plan](../.azure/deployment-plan.md).
+The [regional cost estimate](cost-estimate.md#sweden-central-static-demo)
+is not an actual bill or a spending cap.
 
 ## Prepared CI and read-only preflight
 
@@ -315,9 +315,11 @@ bash -n scripts/azure-static.sh
    real host API 503 pass. This does not claim cloud agent capabilities.
 
 The workflows are manual and serialized. No automatic release on merge,
-cross-tenant configuration or deletes are enabled. The first release has no
-previous Azure revision to roll back to. After a successful release, save
-its manifest and keep its image digest in ACR. If a later release fails,
+cross-tenant configuration or deletes are enabled. A routine app-only release
+to the unchanged, approved foundation needs only the `Deploy App` review;
+do not rerun foundation provisioning for a frontend-only update. Build,
+rollout and smoke tests run automatically after approval. Retain the release
+manifest and keep its immutable image in ACR. If a later release fails,
 do not publish its URL as verified. Restore the last healthy source via a
 reviewed revert and redeploy through the same protected workflow; an
 exact-digest rollback needs its own approved operation and smoke checks.
