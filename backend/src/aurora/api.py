@@ -288,11 +288,15 @@ def incident_detail(incident_id: str, db: DB, _: User) -> dict[str, Any]:
 
 @app.post("/api/incidents/{incident_id}/proposals")
 def create_proposal(incident_id: str, body: ProposalInput, db: DB, user: User) -> dict[str, Any]:
+    if settings().environment == "azure":
+        raise HTTPException(409, "Connected proposals are managed by the durable workflow.")
     return record_dict(propose(db, incident_id, body.quote_id, body.budget_id, user))
 
 
 @app.post("/api/proposals/{proposal_id}/execute")
 def execute_proposal(proposal_id: str, db: DB, user: User) -> dict[str, Any]:
+    if settings().environment == "azure":
+        raise HTTPException(409, "Connected purchases are managed by the durable workflow.")
     return record_dict(execute(db, proposal_id, user))
 
 

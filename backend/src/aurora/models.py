@@ -2,7 +2,16 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -245,6 +254,7 @@ class Proposal(Base):
     quantity: Mapped[int]
     total_cents: Mapped[int]
     digest: Mapped[str] = mapped_column(String(64))
+    policy_digest: Mapped[str] = mapped_column(String(64), default="", server_default="")
     status: Mapped[str] = mapped_column(String(30))
     origin: Mapped[str] = mapped_column(String(30))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
@@ -264,8 +274,16 @@ class Approval(Base):
 
 class PurchaseOrder(Base):
     __tablename__ = "purchase_orders"
+    __table_args__ = (
+        Index(
+            "ux_purchase_orders_proposal",
+            "proposal_id",
+            unique=True,
+            mssql_where=text("proposal_id IS NOT NULL"),
+        ),
+    )
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=new_id)
-    proposal_id: Mapped[str | None] = mapped_column(ForeignKey("proposed_actions.id"), unique=True)
+    proposal_id: Mapped[str | None] = mapped_column(ForeignKey("proposed_actions.id"))
     supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"), index=True)
     total_cents: Mapped[int]
     status: Mapped[str] = mapped_column(String(30), default="ORDERED")

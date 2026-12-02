@@ -136,6 +136,15 @@ def test_entra_uses_verified_membership_and_fixed_cached_jwks(
     assert entra.calls == [JWKS_URI]
 
 
+def test_entra_accepts_exact_application_role_values_without_trusting_headers(
+    entra: JWKSTransport, signing_key: rsa.RSAPrivateKey
+) -> None:
+    token = access_token(signing_key, {"roles": ["Operator", "Executive.Approver"]})
+    principal = authenticated_principal(request(f"Bearer {token}"))
+    assert principal.roles == {"Operator", "Executive Approver"}
+    require(principal, "Executive Approver")
+
+
 @pytest.mark.parametrize(
     "overrides,status",
     [

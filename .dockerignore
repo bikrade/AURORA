@@ -11,3 +11,9 @@ frontend/node_modules
 frontend/dist
 frontend/test-results
 frontend/playwright-report
+connected/web/node_modules
+connected/web/dist
+connected/web/dist-e2e
+connected/web/test-results
+connected/web/playwright-report
+connected/web/.cache

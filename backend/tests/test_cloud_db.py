@@ -105,7 +105,11 @@ def test_cloud_factory_disables_driver_pooling_without_connecting(
         assert len(calls) == 1
         assert calls[0] == (
             database.validate_azure_sql_url(SQL_URL),
-            {"pool_pre_ping": True, "hide_parameters": True},
+            {
+                "pool_pre_ping": True,
+                "hide_parameters": True,
+                "isolation_level": "SERIALIZABLE",
+            },
         )
     finally:
         engine.dispose()

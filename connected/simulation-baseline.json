@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "source_commit": "0584b2bc2ffe2b9e5234c6c80d8307b63cd45708",
+  "verified_run": "https://github.com/bikrade/AURORA/actions/runs/46840799840",
+  "browser_baseline": {
+    "checked_date": "2026-12-02",
+    "suite": "frontend/playwright.offline.config.ts",
+    "passed": 34,
+    "origin": "https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io"
+  },
+  "public_sha256": {
+    "/": "63acb331729f56c0901939d2f0606f1868a59cecf9d80611fdcf98da02660e64",
+    "/assets/index-B_rPTbjq.js": "d1d6f56420f3f53d196b1c8e732c11e491530cc374b396e3c96ba96faf36bc08",
+    "/assets/ui-_f9R8VtN.js": "fae6f7758e785ea6623988b94928ecb53916e6907663e2f37486e5aa4c84e2fc",
+    "/assets/index-BJnOHHmS.css": "a0d770f4581b4bbfe7ad61f5acd4d46206ea995da1b5f6e6c9c61e95a0f5f066"
+  },
+  "protected_paths": [
+    "frontend",
+    "infra/main.bicep",
+    "infra/modules/static-frontend.bicep",
+    "scripts/azure-static.sh",
+    "scripts/tests/azure-static.test.sh",
+    ".github/workflows/ci.yml",
+    ".github/workflows/azure-preflight.yml",
+    ".github/workflows/provision-azure.yml",
+    ".github/workflows/deploy-app.yml"
+  ],
+  "azure": {
+    "subscription": "f4174c61-23f2-4e12-b3dd-b449020a99e3",
+    "resource_group": "rg-aurora-dev",
+    "app": "ca-aurora-static",
+    "revision": "ca-aurora-static--zm5tzxx",
+    "image": "acrauroran5z6d5x6whdwg.azurecr.io/aurora-demo@sha256:da4688af239466d4366820ac65eeb9eaade557dd9256a206732ad54bae94f0a3",
+    "hostname": "ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io",
+    "environment": "/subscriptions/f4174c61-23f2-4e12-b3dd-b449020a99e3/resourceGroups/rg-aurora-dev/providers/Microsoft.App/managedEnvironments/cae-aurora-static",
+    "pull_identity": "/subscriptions/f4174c61-23f2-4e12-b3dd-b449020a99e3/resourcegroups/rg-aurora-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-aurora-static-pull"
+  }
+}

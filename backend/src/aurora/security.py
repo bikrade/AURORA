@@ -158,7 +158,17 @@ def authenticated_principal(request: Request) -> Principal:
     role_claim = claims.get("roles", [])
     if not isinstance(role_claim, list) or any(not isinstance(role, str) for role in role_claim):
         raise _invalid_credentials()
-    roles = frozenset(role for role in role_claim if _is_role(role))
+    canonical = {
+        "Manager.Approver": "Manager Approver",
+        "Executive.Approver": "Executive Approver",
+    }
+    assigned: set[Role] = set()
+    for role in role_claim:
+        if isinstance(role, str):
+            normalized = canonical.get(role, role)
+            if _is_role(normalized):
+                assigned.add(normalized)
+    roles = frozenset(assigned)
     if not roles:
         raise HTTPException(403, "No authorized application role is assigned.")
     return Principal(str(object_id), sorted(roles)[0], roles=roles)

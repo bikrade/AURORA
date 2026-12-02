@@ -13,6 +13,127 @@ The [public Static Demo](https://ca-aurora-static.blackriver-9f70cae0.swedencent
 is verified. Connected Core, cloud autonomous operation and hosted agents
 remain separate, incomplete milestones.
 
+## Connected isolation and release work (2026-12-02, in progress)
+
+**Progress estimate: 40% overall; 60% of the first Retail Core release.**
+These are engineering milestone estimates, not runtime readiness. Audit and
+local implementation have advanced; verified Connected cloud coverage is
+still **0 of 18 scenarios**. The next gate is a reviewed PR and protected
+foundation deployment. Actual cloud acceptance and the wider diagram remain
+separate milestones.
+
+- The supplied AURORA 2.0 diagram is the target, not a deployment claim.
+  Retail Supplier Disruption is the first Connected acceptance boundary;
+  the other 17 cases remain Simulation-only until separately reviewed.
+- Rechecked the public Simulation against live ARM and HTTPS. It still serves
+  `ca-aurora-static--zm5tzxx`, commit
+  `0584b2bc2ffe2b9e5234c6c80d8307b63cd45708`, image digest
+  `sha256:da4688af239466d4366820ac65eeb9eaade557dd9256a206732ad54bae94f0a3`.
+  All **34 existing Chromium tests passed against the public origin** in
+  3.2 minutes. The landing screenshot was inspected. The suite exercised
+  approval, denial/limits, receipt/recovery, failover, isolated browser reset,
+  all industries, themes, mobile, Gallery and EBC journeys.
+- Added a machine-readable frozen release baseline and a read-only
+  `connected/preserve_simulation.py` interlock. Its source comparison and
+  live revision/image/identity/ingress/environment/HTTPS checks passed.
+  Existing frontend sources, Static Demo templates, workflows, permissions
+  and deployment gates have not been changed.
+- Live inventory contains the Static Demo foundation, the existing Foundry
+  account/project, and existing monitoring resources. There is no Connected
+  API, SQL, broker or scheduler in this group. Live subscription state is
+  Enabled; the local CLI's cached Warned value is stale.
+- The user explicitly requested reuse of `bd-ai-foundry-resource`. Verified
+  its project endpoint and preserved its existing Kimi GlobalStandard model.
+  That model is not approved as Sweden-resident inference. The regional
+  catalog offers `gpt-4.1-mini` Standard and reports 5,000 unused quota units;
+  availability/quota are not model deployment or inference evidence.
+- `dev` still requires `bikrade`, permits only `main` and forbids admin bypass.
+  Secret scanning/push protection are currently disabled, not verified
+  assurance layers.
+- Requested separate billable Core and scoped identity/bootstrap approval
+  with current regional meters. The user was unavailable; **no explicit
+  approval was received from that form**. The user subsequently explicitly
+  approved cloud provisioning and scoped implementation. Proceed with
+  isolated Sweden Central Core under the USD 500 estimated ceiling and
+  existing Foundry reuse. That approval does not authorize changing Simulation
+  or approving protected jobs as the human. A reviewed PR and actual human
+  deployment approvals remain required; silence is not a GitHub approval.
+- Connected's isolated frontend, artifact-bound version/history, durable
+  delivery, cloud release/migration workflows and acceptance tests are in
+  progress. No Connected HTTPS URL, real inference, hosted publication,
+  cloud transaction, Fabric integration or full Connected readiness is claimed.
+- Completed the authorized **non-billable bootstrap** in a new
+  `rg-aurora-connected`: six separate GitHub, pull, API, worker, migration and
+  release identities, one environment-specific immutable OIDC federation and
+  an owned-group deployment role without deletion or RBAC-write authority.
+  Managed Identity Operator is scoped to the five dedicated runtime/job
+  identities. Provider registration was requested for required Core services.
+  No registry, app, SQL, broker, scheduler or model was provisioned by bootstrap.
+- `connected` is a separate GitHub environment: `main` only, human `bikrade`
+  review required, no admin bypass. Only non-secret target variables were set.
+  A first bootstrap attempt exposed Azure CLI's custom-role JSON name mapping;
+  resumed using the exact existing role ID and corrected its display name,
+  without duplicating identities/roles. Live preservation checks passed
+  before and after bootstrap, including its failed attempt.
+- The isolated web application is implemented under `connected/web`, without
+  touching `frontend`. Executed: lint, type-check, production builds,
+  **73 unit tests** and **30 Playwright tests**; responsive/theme screenshots
+  were captured and inspected. Tests cover artifact-bound history, rollback
+  selection, keyboard focus, outages, strict API contracts and no mutation
+  replay. A rollback uses a new verified activation timestamp and deployment
+  run with the older artifact's build ID. Browser fixtures and test-only auth
+  are excluded from production.
+  These are local results, not real Entra or cloud acceptance.
+- Implemented SQL outbox leases/retries/quarantine, durable consumer receipts,
+  published-role-only worker dispatch, a native Harness with trusted packaged
+  skills and read-only tools, policy-version/autonomy approval binding, and
+  verified-release storage/API. Four fixed-role Foundry adapters accept only
+  role-scoped snapshots and use the official Invocations host. They receive
+  no SQL credentials or transaction tools. The worker persists evidence after
+  a successful, version-bound response. **116 Python tests passed**, including
+  the hosted protocol and release guards, and **8 existing local Retail browser
+  tests passed**. The SQLite schema upgrade/check/downgrade/re-upgrade, strict
+  application mypy and workflow actionlint passed. The narrow Durable SDK
+  import override works around an observed upstream mypy assertion.
+- Single-tenant API and SPA registrations exist. Verified v2 tokens, five
+  application roles, only the `access_as_user` delegated scope, preauthorized
+  SPA, assignment required on both service principals, and no client passwords.
+  No users/customers are assigned; configure the exact HTTPS redirect after
+  deployment. These checks are not a sign-in test.
+- Read-only ARM validation passed for the isolated Core foundation and the
+  existing-account Foundry child template. What-If found **25 creates and six
+  ignored managed identities** in the isolated group, and **two named child
+  creates only** in the Foundry account. No modifications or deletions
+  were proposed. SQL, Durable Task and Container Apps providers are registered.
+  There has been no workload provisioning or runtime release.
+- The [Sweden Core estimate](cost-estimate.md#sweden-central-connected-core)
+  is USD **119.01 idle, 153.56 at 100 and 464.51 at 1,000 monthly demos**.
+  It includes provisioned network/log allowances and bounded hosted compute
+  and inference assumptions. It is not a quote, a hard cap or measured usage.
+  The Enterprise Ecosystem is priced separately and exceeds the Core budget.
+- Connected automation uses the original Simulation's public HTML and asset
+  hashes plus its existing browser tests before and after deployment; it
+  cannot use `dev` credentials. An authorized operator separately compares
+  the original ARM revision/digest on every rollout. The recheck passed after
+  initialization work; no Simulation changes were made.
+
+### Diagram capability evidence
+
+| Diagram layer | Evidence and remaining gate |
+|---|---|
+| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Existing Static release and CI run are verified. Separate Connected CI/provision gates and pinned Bicep are checked locally; no Connected OIDC workload run yet. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
+| Command Centre: six industries, 18 scenarios, four autonomy levels, EBC | All 18 are available only in the independently verified Simulation. Retail Supplier Disruption is the one local Connected Core candidate; Retail Promotion Demand Surge and Warehouse Stock Discrepancy plus all three each in Banking, Manufacturing, Healthcare, Telco and Engineering have **no Connected acceptance**. EBC is verified in Simulation, not the new Connected origin. |
+| Simulation: deterministic roles, synthetic fixtures, policy/approval, all cases and offline Gallery | Public 34-test browser baseline plus ARM and content fingerprints; no shared deployment configuration or data with Connected. |
+| Connected Foundry: Chief Operating, Operations, Procurement/Risk, Finance | Four fixed-role adapters, typed outputs and evidence allowlists tested offline. Hosted support and Standard model quota checked; no published versions or actual model response IDs yet. Existing GlobalStandard model is preserved. |
+| Agent Framework Harness, skills, memory and planning | Native harness configured with a bounded incident session, trusted packaged skills and typed read-only functions. No arbitrary shell/filesystem/web tools or standing write authority. SQL and Durable Task own business state. Live use and hosted telemetry still require proof. |
+| Foundry Models, Toolboxes, MCP, A2A and APIM AI Gateway | ARM validated proposed regional model; no inference. Toolbox version, role identities/consent, authenticated MCP/A2A and a supported gateway tier/routing policy are not yet provisioned or exercised. Roles cannot bypass deterministic business policy. |
+| Agent 365, registry/lifecycle and Entra Agent ID | Tenant lookup returned enabled Agent 365, Microsoft 365 Copilot and Workload Identities SKU entries. This does not prove assignment, administrator enablement, eligible hosted identity, registration, lifecycle or telemetry. |
+| Deterministic business governance | Offline policy limits, L1/L2 refusal, L3 exact approval/policy digest, expiry, retry idempotency, L4 boundary, budget and receipt tests. Azure SQL concurrency, governed purchase and restart during an actual approval pause are unverified. |
+| Fabric OneLake, Mirroring, ontology, IQ, data agents, Power BI and catalog | No dedicated Sweden Fabric capacity found. The accessible existing capacity is in West US 3 and is not authorized/isolated for AURORA. SQL S0 does not support Mirroring. Need separately reviewed supported tier, Sweden capacity, item permissions, lineage, freshness and grounded answers. |
+| Foundry IQ | Needs supported Search/retrieval, authorized versioned synthetic contracts and policies, and reproducible grounding evidence. Not configured. |
+| Container Apps, Durable Task, Service Bus, Azure SQL | Static Container Apps only is live. Core Bicep/What-If and focused tests passed. No Connected workloads, broker/DTS delivery, cloud seed, managed SQL connection, or verified rollbacks yet. |
+| Enterprise security, governance and continuous assurance | Entra-only private SQL/VNet, SAS-disabled Service Bus, managed identity and App Insights/OTel are prepared. Need live network validation and traces, Azure Policy checks, Purview, Defender, Sentinel, Foundry Guardrails, defensive evaluations and cost alert evidence. Provider subscription registration is not verified protection or deployment. |
+
 ## Verified Static Demo release (2026-12-02)
 
 - [Deploy App](https://github.com/bikrade/AURORA/actions/runs/46840799840)

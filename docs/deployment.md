@@ -52,6 +52,71 @@ The user explicitly authorized direct, non-force publication of this work to
 `main`. Preserve remote protection rules and deployment approvals; source
 publication is not authorization to approve a protected job as the human.
 
+## Isolated Connected release
+
+Connected uses `rg-aurora-connected`, the protected `connected` GitHub
+environment, separate Container Apps/registry/identities/SQL and a separate
+HTTPS origin. The original `dev` environment, deployer and all Static Demo
+resources are untouched. Only the existing Foundry **account** is reused;
+the planned project and regional model are distinctly named child resources.
+Do not grant roles to the Static Demo identity or use it for Connected.
+
+1. Compare live Simulation with `.venv/bin/python -m connected.preserve_simulation --live`.
+   It checks the original Azure app, routing, environment, commit, image and
+   public bytes without writes. The Connected workflow needs no Static Azure
+   permission: it checks those public fingerprints and runs the frozen browser
+   suite before and after a rollout. Run the authenticated ARM comparison
+   independently before approval and again afterwards, including after failure.
+   Stop if any mismatch is found.
+2. Keep the existing Entra and GitHub bootstrap narrow: `connected` requires
+   `bikrade`, forbids admin bypass, permits only `main`, and federates only
+   the immutable repository subject with `:environment:connected`. The
+   isolated deployment identity cannot assign Azure roles or delete resources.
+   Read the [verified inventory and current gate](progress.md#connected-isolation-and-release-work-2026-12-02-in-progress).
+3. Use a reviewed, merged PR and exact-commit
+   [Connected CI](../.github/workflows/connected-ci.yml). Then dispatch
+   [Provision Connected Core foundation](../.github/workflows/connected-provision.yml)
+   from `main` with the reviewed change reference. The owner approves the
+   GitHub environment job. The runner checks source/CI, pricing, ARM validate
+   and What-If before incremental deployment. Its receipt is **foundation
+   only**, not a Connected URL, runtime acceptance or authority to seed data.
+4. If a foundation job times out, inspect `aurora-connected-foundation-<sha12>`
+   and its ARM operations. Retry the same reviewed commit to monitor an active
+   deployment without submitting it again. Stop on unknown ownership,
+   authorization failure, another active root deployment or a change outside
+   the separate scope. No local deploy as a workaround.
+5. Before runtime deployment, establish the reviewed Foundry child rollout and
+   strictly scoped registry pull/push, project invocation, broker, scheduler
+   and telemetry grants. Keep the existing Kimi and project unchanged.
+   The role containers run bounded native inference against the approved
+   model and do not have SQL access. Validate real published endpoints and
+   version identities; no local inference substitution.
+6. Initialize only the pre-approved empty `aurora-connected` Entra-only database
+   using the migration identity inside the Connected virtual network and a
+   protected, serialized job. `aurora.connected.initialize` checks scope and
+   provenance, holds a SQL application lock, migrates, seeds and creates exact
+   DB users. It refuses unmarked nonempty data. Never use reset or apply
+   migrations to shared data. Populate the actual SPA `/redirect.html` URI
+   and assign approved test principals only after the Connected origin exists.
+
+The isolated runtime and release-history endpoint are implemented, but no
+Connected origin, hosted roles or verified release row exist. The remaining
+release work must publish immutable images, verify actual Azure-ready revision
+and traffic, run signed-in cloud/browser workflows, and record a verified
+activation with the artifact build ID, serving frontend revision, all digests,
+Azure timestamp and successful deployment run. Do not record failed attempts.
+For rollback, reactivate the last verified digest set and matching role versions
+in a protected job, preserve the forward-compatible schema, re-run the browser
+and cloud checks, and record a new verification timestamp/run for the older
+serving artifact. No rollback has been executed.
+
+Presenter access remains unavailable until release and role assignments pass.
+Use the **unchanged public Simulation** today. When Connected passes, present
+the release badge, authenticate with assigned Entra access, run Supplier
+Disruption at L3, inspect the recorded role/tool evidence, use a separate
+approver, and demonstrate exactly one authorization/purchase and a separate
+goods receipt. Explicit Simulation failover transfers no transaction or data.
+
 ## Browser-only demo (recommended)
 
 Use Node.js 24 and npm 11:

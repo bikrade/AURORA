@@ -117,7 +117,9 @@ def create_db_engine(url: str | URL, *, config: Settings | None = None) -> Engin
     parsed = make_url(url)
     if config.environment == "azure":
         parsed = validate_azure_sql_url(parsed)
-        engine = create_engine(parsed, pool_pre_ping=True, hide_parameters=True)
+        engine = create_engine(
+            parsed, pool_pre_ping=True, hide_parameters=True, isolation_level="SERIALIZABLE"
+        )
         dbapi = engine.dialect.loaded_dbapi
         if not isinstance(dbapi, _PoolingDBAPI):
             engine.dispose()
