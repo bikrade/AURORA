@@ -12,11 +12,6 @@ from urllib.parse import urlencode
 from aurora.agents.contracts import ROLES
 from aurora.connected.releases import ReleaseRecord
 from azure.ai.projects import AIProjectClient
-from azure.ai.projects.models import (
-    AgentEndpointConfig,
-    FixedRatioVersionSelectionRule,
-    VersionSelector,
-)
 from azure.identity import AzureCliCredential
 
 from connected.activation import APPLICATIONS, same_origin_json, verify_candidate
@@ -25,7 +20,7 @@ from connected.bootstrap import REPO, TENANT, command
 from connected.candidate import deploy_template, wait_ready_revisions
 from connected.preserve_simulation import check_public
 from connected.publish_release import load_candidate, run_evidence_job, successful_run
-from connected.publish_roles import PROJECT_ENDPOINT, verify_adopted_project
+from connected.publish_roles import PROJECT_ENDPOINT, pin_role_version, verify_adopted_project
 
 
 def load_previous(publication_run: str, output: Path, origin: str) -> tuple[ReleaseRecord, dict]:
@@ -112,37 +107,7 @@ def role_configuration(versions: dict, commit: str, *, pin: bool = False) -> dic
                     f"{name} no longer matches the previously verified role and identity."
                 )
             if pin:
-                previous_endpoint = detail.agent_endpoint
-                if previous_endpoint is None or previous_endpoint.protocol_configuration is None:
-                    raise RuntimeError("Refusing to replace missing or unknown endpoint settings.")
-                if previous_endpoint.protocol_configuration.invocations is None:
-                    raise RuntimeError(
-                        "Rollback role endpoint has no verified Invocations protocol."
-                    )
-                routing = VersionSelector(
-                    version_selection_rules=[
-                        FixedRatioVersionSelectionRule(
-                            agent_version=previous["platform_version"], traffic_percentage=100
-                        )
-                    ]
-                )
-                restored = AgentEndpointConfig(
-                    version_selector=routing,
-                    protocol_configuration=previous_endpoint.protocol_configuration,
-                    authorization_schemes=previous_endpoint.authorization_schemes,
-                )
-                project.agents.update_details(agent_name=name, agent_endpoint=restored)
-                active = project.agents.get(agent_name=name).agent_endpoint
-                if (
-                    active is None
-                    or active.version_selector is None
-                    or active.version_selector.as_dict() != routing.as_dict()
-                    or active.protocol_configuration != previous_endpoint.protocol_configuration
-                    or active.authorization_schemes != previous_endpoint.authorization_schemes
-                ):
-                    raise RuntimeError(
-                        f"The verified rollback routing was not observed for {name}."
-                    )
+                pin_role_version(project, name, detail.agent_endpoint, previous["platform_version"])
             result[role] = {"endpoint": endpoint, "version": previous["version"], "commit": commit}
     return result
 

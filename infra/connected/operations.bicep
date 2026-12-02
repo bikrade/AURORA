@@ -62,82 +62,92 @@ var jobEnv = [
   { name: 'AURORA_CONNECTED_CONTROLLED_JOB', value: 'github-reviewed' }
 ]
 
-module migrate 'br/public:avm/res/app/job:0.7.2' = {
-  params: {
-    name: 'job-aurora-connected-migrate'
-    location: location
-    environmentResourceId: appsEnvironment.id
-    triggerType: 'Manual'
-    replicaRetryLimit: 0
-    replicaTimeout: 900
-    manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
-    managedIdentities: {
-      userAssignedResourceIds: [pullIdentity.id, migrationIdentity.id]
+var manualConfig = {
+  triggerType: 'Manual'
+  replicaRetryLimit: 0
+  manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
+  registries: [{ server: registry.properties.loginServer, identity: pullIdentity.id }]
+}
+
+// The pinned jobs module requires strings but does not convert them to numeric CPU values.
+resource migrate 'Microsoft.App/jobs@2026-01-01' = {
+  name: 'job-aurora-connected-migrate'
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${pullIdentity.id}': {}
+      '${migrationIdentity.id}': {}
     }
-    registries: [{ server: registry.properties.loginServer, identity: pullIdentity.id }]
-    containers: [
-      {
-        name: 'migrate'
-        image: backendImage
-        command: ['python', '-m', 'aurora.connected.initialize']
-        args: seedEmpty ? ['--seed-empty'] : []
-        resources: { cpu: json('0.5'), memory: '1Gi' }
-        env: concat(jobEnv, [
-          {
-            name: 'AURORA_MANAGED_IDENTITY_CLIENT_ID'
-            value: migrationIdentity.properties.clientId
-          }
-          {
-            name: 'AURORA_CONNECTED_SQL_API_OBJECT_ID'
-            value: apiIdentity.properties.principalId
-          }
-          {
-            name: 'AURORA_CONNECTED_SQL_WORKER_OBJECT_ID'
-            value: workerIdentity.properties.principalId
-          }
-          {
-            name: 'AURORA_CONNECTED_SQL_RELEASE_OBJECT_ID'
-            value: releaseIdentity.properties.principalId
-          }
-        ])
-      }
-    ]
-    enableTelemetry: false
-    tags: tags
+  }
+  properties: {
+    environmentId: appsEnvironment.id
+    configuration: union(manualConfig, { replicaTimeout: 900 })
+    template: {
+      containers: [
+        {
+          name: 'migrate'
+          image: backendImage
+          command: ['python', '-m', 'aurora.connected.initialize']
+          args: seedEmpty ? ['--seed-empty'] : []
+          resources: { cpu: json('0.5'), memory: '1Gi' }
+          env: concat(jobEnv, [
+            {
+              name: 'AURORA_MANAGED_IDENTITY_CLIENT_ID'
+              value: migrationIdentity.properties.clientId
+            }
+            {
+              name: 'AURORA_CONNECTED_SQL_API_OBJECT_ID'
+              value: apiIdentity.properties.principalId
+            }
+            {
+              name: 'AURORA_CONNECTED_SQL_WORKER_OBJECT_ID'
+              value: workerIdentity.properties.principalId
+            }
+            {
+              name: 'AURORA_CONNECTED_SQL_RELEASE_OBJECT_ID'
+              value: releaseIdentity.properties.principalId
+            }
+          ])
+        }
+      ]
+    }
   }
 }
 
-module acceptance 'br/public:avm/res/app/job:0.7.2' = {
-  params: {
-    name: 'job-aurora-connected-verify'
-    location: location
-    environmentResourceId: appsEnvironment.id
-    triggerType: 'Manual'
-    replicaRetryLimit: 0
-    replicaTimeout: 180
-    manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
-    managedIdentities: {
-      userAssignedResourceIds: [pullIdentity.id, releaseIdentity.id]
+resource acceptance 'Microsoft.App/jobs@2026-01-01' = {
+  name: 'job-aurora-connected-verify'
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${pullIdentity.id}': {}
+      '${releaseIdentity.id}': {}
     }
-    registries: [{ server: registry.properties.loginServer, identity: pullIdentity.id }]
-    containers: [
-      {
-        name: 'verify'
-        image: backendImage
-        command: ['python', '-m', 'aurora.connected.acceptance']
-        resources: { cpu: json('0.25'), memory: '0.5Gi' }
-        env: concat(jobEnv, [
-          {
-            name: 'AURORA_MANAGED_IDENTITY_CLIENT_ID'
-            value: releaseIdentity.properties.clientId
-          }
-        ])
-      }
-    ]
-    enableTelemetry: false
-    tags: tags
+  }
+  properties: {
+    environmentId: appsEnvironment.id
+    configuration: union(manualConfig, { replicaTimeout: 180 })
+    template: {
+      containers: [
+        {
+          name: 'verify'
+          image: backendImage
+          command: ['python', '-m', 'aurora.connected.acceptance']
+          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          env: concat(jobEnv, [
+            {
+              name: 'AURORA_MANAGED_IDENTITY_CLIENT_ID'
+              value: releaseIdentity.properties.clientId
+            }
+          ])
+        }
+      ]
+    }
   }
 }
 
-output migrationJobId string = migrate.outputs.resourceId
-output acceptanceJobId string = acceptance.outputs.resourceId
+output migrationJobId string = migrate.id
+output acceptanceJobId string = acceptance.id

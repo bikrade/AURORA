@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 67% overall; 92% of the first Retail Core release.**
+**Progress estimate: 69% overall; 94% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -148,6 +148,24 @@ run checks source before the human approval, then performs the automated
 build, seed, deployment and HTTPS verification. It reports the URL only
 when Connected smoke and both preservation checks pass. No signed-in
 acceptance or rollback is implied by candidate success.
+
+[The first approved candidate](https://github.com/bikrade/AURORA/actions/runs/46912601606)
+published all three immutable images and linked the Connected project to
+its Entra-only Insights component. Azure reported all four hosted versions
+active from `gha-46912601606-1` at
+`66db1bf88dc3faea64bc738077c8a94bc164deef`. The next ARM operation failed:
+the pinned Container Apps jobs module expected string CPU sizes, but the
+two job templates passed numbers. Azure listed no Connected job or app and
+no migration ran. The module also forwarded strings unchanged, so the
+recovery uses native jobs resources with the same numeric CPU allocation.
+It preserves those four hosted versions and permits only a new
+reviewed build with the prior failure and preservation evidence checked.
+All 34 original browser tests passed before and after the failed run,
+and independent ARM and HTTPS checks still matched Simulation. Read-only
+ARM validation and What-If passed with the prior real images and roles:
+two isolated manual-job creates with numeric CPU and three isolated app
+creates. No Azure write was made during these checks. All 169 local
+Python tests, Ruff, strict mypy and workflow actionlint passed.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
