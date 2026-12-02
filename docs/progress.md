@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 62% overall; 87% of the first Retail Core release.**
+**Progress estimate: 63% overall; 88% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -46,8 +46,41 @@ runtime release work. All ten checks passed at `2714b5f`, including
 and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46878152259).
 GitHub recorded the exact-head review and merge by `bikrade` at
 `7b6d706fb4cb10e752ec56e41d5b649b62c2e77b`.
-[Exact merge CI](https://github.com/bikrade/AURORA/actions/runs/46884938165)
-must pass before another protected dispatch.
+[Its CI](https://github.com/bikrade/AURORA/actions/runs/46884938165)
+was superseded by [PR #7](https://github.com/bikrade/AURORA/pull/7), which
+landed the acceptance, restart, spending alert and early source check on
+`main`. [Exact main CI](https://github.com/bikrade/AURORA/actions/runs/46885630673)
+passed at `92c12eca1b3fb09cef9f9204b3fa24eaa8c068f1`, and the read-only
+source check accepted the [owner review](https://github.com/bikrade/AURORA/pull/7#pullrequestreview-6151196021).
+ARM validation passed; What-If found 25 creates and six ignored identities
+within the isolated group, with no modifications or deletions. The live
+Simulation fingerprint matched and Connected still had no ARM deployments.
+[Foundation retry 46887262085](https://github.com/bikrade/AURORA/actions/runs/46887262085)
+passed the workflow source gate, public Simulation fingerprints and all 34
+live browser tests. The owner approved `connected` and OIDC login succeeded.
+ARM created resources in the isolated group but reported two nested failures:
+`NetworkRuleNotSupported` on Basic ACR and `InvalidMaxSizeTierCombination`
+on the SQL S0 database. ARM also reported missing permission to read the
+SQL connection-policy operation status at the Connected resource group
+scope. No Connected app or seed job ran. A live ARM and HTTPS check
+during provisioning still matched the frozen Simulation.
+The merged source also passed 149 local Python tests, Ruff, strict mypy and
+Connected workflow actionlint.
+
+The foundation fix omits the ACR AVM input that generated the unsupported
+network rule and explicitly selects 30 GiB for SQL S0. The live Sweden
+Central SQL capability list confirmed 30 GiB is supported but 32 GiB is not.
+It adds a plan and explicit apply step for only the missing group-scoped
+SQL status read. The retry checks the ownership of previously created
+provider children that cannot carry tags via their exact owned parents.
+ARM validation and the recovery What-If passed against this partial
+inventory: two creates, 13 owned modifications, and no deletions. The
+resolved template omitted the invalid network rule and selected SQL S0
+with 30 GiB and local backups. The role repair preview confirmed the one
+missing read; it made no changes. All 156 local Python tests passed,
+with Ruff and strict mypy. The approved SKUs, region, and workload access
+stay the same. Retry through the protected workflow only after ARM reaches
+a terminal state; keep already-created resources.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;

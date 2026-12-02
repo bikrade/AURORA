@@ -11,6 +11,18 @@ from pathlib import Path
 from connected.bootstrap import GROUP, LOCATION, REPO, SCOPE, SUBSCRIPTION, TAGS, command, gh
 from connected.preserve_simulation import ROOT, check_source
 
+FOUNDATION_CHILD_PATHS = (
+    r"(Microsoft\.Network/privateDnsZones/privatelink\.database\.windows\.net)"
+    r"/virtualNetworkLinks/vnet-aurora-connected-vnetlink",
+    r"(Microsoft\.Network/privateEndpoints/pe-aurora-connected-sql)/privateDnsZoneGroups/default",
+    r"(Microsoft\.Network/virtualNetworks/vnet-aurora-connected)/subnets/"
+    r"(?:container-apps|private-endpoints)",
+    r"(Microsoft\.ServiceBus/namespaces/sb-aurora-connected-[a-z0-9]{13})"
+    r"/topics/(?:business-events|enterprise-actions|workflow-events)"
+    r"(?:/subscriptions/aurora-connected-worker)?",
+    r"(Microsoft\.Sql/servers/sql-aurora-connected-[a-z0-9]{13})/auditingSettings/default",
+)
+
 
 def has_owner_review(pr: dict, reviews: list[dict]) -> bool:
     head = pr["head"]["sha"]
@@ -114,6 +126,49 @@ def compile_templates(output: Path) -> None:
         )
 
 
+def owns_foundation_resource(resource_id: str) -> bool:
+    resource = command("az", "resource", "show", "--ids", resource_id, "--output", "json")
+    if resource["type"].lower() == "microsoft.resources/deployments":
+        return True
+    tags = resource.get("tags")
+    if tags:
+        return all(tags.get(key) == value for key, value in TAGS.items())
+    provider_scope = SCOPE + "/providers/"
+    if not resource_id.lower().startswith(provider_scope.lower()):
+        return False
+    relative_id = resource_id[len(provider_scope) :]
+    for path in FOUNDATION_CHILD_PATHS:
+        match = re.fullmatch(path, relative_id, re.IGNORECASE)
+        if match:
+            parent = command(
+                "az", "resource", "show", "--ids", provider_scope + match[1], "--output", "json"
+            )
+            parent_tags = parent.get("tags") or {}
+            return all(parent_tags.get(key) == value for key, value in TAGS.items())
+    return False
+
+
+def check_foundation_changes(changes: list[dict[str, object]]) -> None:
+    for change in changes:
+        if change["changeType"] == "Delete":
+            raise RuntimeError("Connected What-If proposed a deletion; stop for review.")
+        if change["changeType"] in {"Ignore", "NoChange"}:
+            continue
+        resource_id = change["resourceId"]
+        if not isinstance(resource_id, str) or not resource_id.lower().startswith(
+            SCOPE.lower() + "/"
+        ):
+            raise RuntimeError(
+                "Connected What-If would change a resource outside its isolated group."
+            )
+        if "/microsoft.authorization/" in resource_id.lower():
+            raise RuntimeError(
+                "RBAC changes belong to explicit bootstrap, not workload deployment."
+            )
+        if change["changeType"] == "Modify" and not owns_foundation_resource(resource_id):
+            raise RuntimeError(f"Connected What-If would modify an unowned resource: {resource_id}")
+
+
 def preview(output: Path) -> list[dict[str, object]]:
     require_workflow()
     subprocess.run(
@@ -157,28 +212,7 @@ def preview(output: Path) -> list[dict[str, object]]:
         "json",
     )
     changes = result["changes"]
-    for change in changes:
-        if change["changeType"] == "Delete":
-            raise RuntimeError("Connected What-If proposed a deletion; stop for review.")
-        if change["changeType"] in {"Ignore", "NoChange"}:
-            continue
-        resource_id = change["resourceId"]
-        if not resource_id.lower().startswith(SCOPE.lower() + "/"):
-            raise RuntimeError(
-                "Connected What-If would change a resource outside its isolated group."
-            )
-        if "/microsoft.authorization/" in resource_id.lower():
-            raise RuntimeError(
-                "RBAC changes belong to explicit bootstrap, not workload deployment."
-            )
-        if change["changeType"] == "Modify":
-            resource = command("az", "resource", "show", "--ids", resource_id, "--output", "json")
-            if resource["type"].lower() != "microsoft.resources/deployments" and any(
-                resource.get("tags", {}).get(key) != value for key, value in TAGS.items()
-            ):
-                raise RuntimeError(
-                    "Connected What-If would modify a resource not owned by this profile."
-                )
+    check_foundation_changes(changes)
     (output / "what-if.json").write_text(json.dumps(result, indent=2))
     print(
         json.dumps(

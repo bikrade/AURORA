@@ -49,7 +49,7 @@ as approved AURORA inference. The live regional quota showed 5,000 unused units.
 | Meter or assumption | USD list rate / sizing |
 |---|---|
 | Separate Basic ACR | $0.1666/day |
-| Single SQL S0 with local backup storage | $0.4839/day; not eligible for Fabric Mirroring |
+| Single SQL S0, 30 GiB maximum, with local backup storage | $0.4839/day; not eligible for Fabric Mirroring |
 | Service Bus Standard namespace | $0.013441/hour base; operations and connection tiering vary |
 | Container Apps Consumption | $0.000024/vCPU-second and $0.000003/GiB-second active; $0.40/million requests |
 | Worker, frontend, API | One 0.5 vCPU/1 GiB worker priced active 24/7; one 0.25 vCPU/0.5 GiB web and one 0.5 vCPU/1 GiB API, each active 20 minutes/demo |

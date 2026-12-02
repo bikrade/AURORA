@@ -102,6 +102,22 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    deployment without submitting it again. Stop on unknown ownership,
    authorization failure, another active root deployment or a change outside
    the separate scope. No local deploy as a workaround.
+   If a provider rejects only part of the foundation, inspect the failed
+   nested operations and wait for the full rollout to finish. Revalidate
+   and preview the reviewed fix against the partial inventory. The retry
+   must use the same resource names and preserve existing owned resources.
+   Keep Basic ACR on its default public networking with managed-identity
+   authentication; explicit public access in the pinned module emits a
+   Premium-only network rule. SQL S0 uses a supported 30 GiB maximum and
+   retains Entra-only access, Private Link and local backups.
+   The deployer also needs exactly
+   `Microsoft.Sql/locations/connectionPoliciesAzureAsyncOperation/read`
+   to observe the SQL connection-policy operation in `rg-aurora-connected`.
+   Plan the role repair with `python -m connected.bootstrap --sql-poll-read`;
+   use `--apply-approved-bootstrap` only after review and approval of that
+   exact scoped read. It refuses role drift and changes no assignments,
+   write privileges, or scopes. A partial-rollout preview permits tagless
+   children only at known foundation paths with verified parent ownership.
 5. After foundation succeeds, plan the exact post-foundation scopes with
    `python -m connected.grants --foundation-commit <foundation-merge-sha> --prepare-foundry`.
    Review that plan, then add `--apply-approved-bootstrap` in an authorized
