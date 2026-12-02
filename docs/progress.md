@@ -12,6 +12,18 @@ The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
+## GitHub branch cleanup (2026-12-02)
+
+- Checked all three GitHub branches. `feat/architecture-gallery-ebc`
+  (`a344349`) and `feature/aurora-2-modernization` (`28758e2`) are fully
+  contained in `main` at `0731813`, with zero unmerged commits. No additional
+  merge was needed.
+- [PR #1](https://github.com/bikrade/AURORA/pull/1) was already merged and no
+  pull requests remained open. Deleted both remote feature branches with
+  exact-tip guards; GitHub now contains only `main`. Local branches were retained.
+- [CI for the application revision](https://github.com/bikrade/AURORA/actions/runs/46809670875)
+  passed. No application code, deployment settings or cloud approval gates changed.
+
 ## Connected Core safety foundation (2026-12-02)
 
 - Implemented server-side Entra v2 JWT validation with fixed tenant issuer/JWKS,
