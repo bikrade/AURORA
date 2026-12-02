@@ -6,6 +6,23 @@ from connected import azure
 from connected.bootstrap import SCOPE
 
 
+def test_review_must_be_human_and_bound_to_the_exact_head() -> None:
+    sha = "a" * 40
+    pr = {"head": {"sha": sha}, "user": {"login": "bikrade"}, "merged_by": {"login": "bikrade"}}
+    review = {
+        "state": "COMMENTED",
+        "user": {"login": "bikrade"},
+        "commit_id": sha,
+        "body": f"Reviewed Connected release source: {sha}",
+    }
+    assert azure.has_owner_review(pr, [review])
+    assert not azure.has_owner_review(pr, [{**review, "commit_id": "b" * 40}])
+    assert not azure.has_owner_review(pr, [{**review, "user": {"login": "github-actions[bot]"}}])
+    assert not azure.has_owner_review(pr, [review, {**review, "state": "CHANGES_REQUESTED"}])
+    assert not azure.has_owner_review({**pr, "merged_by": {"login": "another-user"}}, [review])
+    assert not azure.has_owner_review(pr, [{**review, "body": "Looks good."}])
+
+
 def test_workload_provisioning_refuses_local_execution_before_any_cloud_call(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

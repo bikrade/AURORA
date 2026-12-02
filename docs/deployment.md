@@ -74,7 +74,14 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    isolated deployment identity cannot assign Azure roles or delete resources.
    Read the [verified inventory and current gate](progress.md#connected-isolation-and-release-work-2026-12-02-in-progress).
 3. Use a reviewed, merged PR and exact-commit
-   [Connected CI](../.github/workflows/connected-ci.yml). Then dispatch
+   [Connected CI](../.github/workflows/connected-ci.yml). The owner submits
+   a GitHub **Files changed → Review changes** review on the exact head.
+   When the owner is also the PR author, GitHub does not allow self-approval:
+   use **Comment** as a review with the single line
+   `Reviewed Connected release source: <full PR head SHA>`, then merge as
+   the owner. A general PR comment, a bot, a different commit or a later
+   requested change does not count. The protected job still requires separate
+   human approval. Then dispatch
    [Provision Connected Core foundation](../.github/workflows/connected-provision.yml)
    from `main` with the reviewed change reference. The owner approves the
    GitHub environment job. The runner checks source/CI, pricing, ARM validate

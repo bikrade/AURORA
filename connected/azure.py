@@ -11,6 +11,26 @@ from connected.bootstrap import GROUP, LOCATION, REPO, SCOPE, SUBSCRIPTION, TAGS
 from connected.preserve_simulation import ROOT, check_source
 
 
+def has_owner_review(pr: dict, reviews: list[dict]) -> bool:
+    head = pr["head"]["sha"]
+    own_pr = pr["user"]["login"] == "bikrade" and pr["merged_by"]["login"] == "bikrade"
+    for review in reversed(reviews):
+        if review["user"]["login"] != "bikrade":
+            continue
+        state = review["state"]
+        if state in {"CHANGES_REQUESTED", "DISMISSED"}:
+            return False
+        if state == "APPROVED":
+            return review["commit_id"] == head
+        if (
+            own_pr
+            and state == "COMMENTED"
+            and review["body"].strip() == (f"Reviewed Connected release source: {head}")
+        ):
+            return review["commit_id"] == head
+    return False
+
+
 def require_workflow() -> str:
     if (
         os.environ.get("GITHUB_ACTIONS") != "true"
@@ -53,19 +73,13 @@ def require_workflow() -> str:
     sha = os.environ["GITHUB_SHA"]
     prs = gh(f"repos/{REPO}/commits/{sha}/pulls")
     reviewed = False
-    for pr in prs:
-        if pr.get("merged_at") and pr["base"]["ref"] == "main":
+    for related in prs:
+        pr = gh(f"repos/{REPO}/pulls/{related['number']}")
+        if pr.get("merged_at") and pr["base"]["ref"] == "main" and pr["merge_commit_sha"] == sha:
             reviews = gh(f"repos/{REPO}/pulls/{pr['number']}/reviews")
-            latest = [
-                review
-                for review in reviews
-                if review["user"]["login"] == "bikrade"
-                and review["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}
-            ]
-            if latest and (
-                latest[-1]["state"] == "APPROVED" and latest[-1]["commit_id"] == pr["head"]["sha"]
-            ):
+            if has_owner_review(pr, reviews):
                 reviewed = True
+                break
     if not reviewed:
         raise RuntimeError("This exact source needs an actual owner-reviewed, merged PR.")
     runs = gh(f"repos/{REPO}/actions/workflows/connected-ci.yml/runs?head_sha={sha}&status=success")
