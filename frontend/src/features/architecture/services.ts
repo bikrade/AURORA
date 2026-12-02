@@ -151,7 +151,7 @@ export const services = {
   buildTest: service('Build & Test', 'Automated validation', 'build', actions, 'The repository defines lint, unit, browser and container checks. See actual CI runs rather than assuming success.', local),
   iacValidation: service('IaC Validation', 'Infrastructure assurance', 'build', 'azure/azure-resource-manager/bicep/deploy-what-if', 'Preview and validate deployment templates before any approved release.', planned),
   deployGates: service('Deployment Gates', 'Controlled releases', 'govern', github + 'actions/how-tos/deploy/configure-and-manage-deployments/manage-environments', 'Protected environments and approvals are reference controls, not configured cloud deployment claims.', planned),
-  azureTarget: service('Microsoft Azure', 'Application deployment', 'execute', 'azure/container-apps/overview', 'Target application environment. No Azure deployment is verified.', planned),
+  azureTarget: service('Microsoft Azure', 'Application deployment', 'execute', 'azure/container-apps/overview', 'Static hosting is separate from Connected readiness. No Connected Azure deployment is verified.', planned),
   fabricTarget: service('Microsoft Fabric', 'Data platform artifacts', 'data', fabric, 'Automate supported items only after configuring the authorized Fabric workspace and deployment path.', planned),
   followup: service('AURORA Improvement Loop', 'Smoke tests · Feedback', 'build', 'azure/azure-monitor/fundamentals/overview', 'Normally feed approved telemetry, evaluations and defects into the next review. Current demo evidence is not cloud telemetry.', planned),
 } satisfies Record<string, Service>

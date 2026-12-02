@@ -408,6 +408,20 @@ test('a static deployment without an API offers the same explicit failover', asy
   await expect(page.getByRole('heading', { name: 'How AURORA responds to disruptions' })).toBeVisible()
 })
 
+test('the standalone host returns the real API refusal and offers Simulation', async ({ page }) => {
+  test.skip(process.env.AURORA_STATIC_TEST_URL === undefined, 'Requires a standalone Static Demo host.')
+  await page.goto('/')
+  const response = page.waitForResponse('**/api/readiness')
+  await page.getByRole('link', { name: 'Check Readiness & Connect' }).click()
+  const readiness = await response
+  expect(readiness.status()).toBe(503)
+  expect(await readiness.json()).toMatchObject({ detail: expect.stringContaining('No backend is configured') })
+  await expect(page.getByText('Connected services are unavailable')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Launch local Retail rehearsal' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Switch to Simulation' }).click()
+  await expect(page.getByText('All business data, agent activity and outcomes are simulated.')).toBeVisible()
+})
+
 test('a successful HTTP response without readiness evidence cannot launch a rehearsal', async ({ page }) => {
   await page.route('**/api/readiness', (route) => route.fulfill({ json: { status: 'ok' } }))
   await page.goto('/readiness')

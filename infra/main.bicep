@@ -47,9 +47,7 @@ resource containerEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   location: location
   tags: tags
   properties: {
-    appLogsConfiguration: {
-      destination: 'none'
-    }
+    // Omit the log destination to disable storage; ARM rejects the literal 'none'.
     workloadProfiles: [
       {
         name: 'Consumption'

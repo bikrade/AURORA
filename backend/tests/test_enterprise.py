@@ -1,3 +1,9 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
 from aurora import models as m
 from aurora.security import Principal
 from aurora.seed import seed
@@ -25,6 +31,28 @@ def test_seed_exact_cardinality_and_idempotency(db: Session) -> None:
         assert db.scalar(select(func.count()).select_from(model)) == count
     assert seed(db) is False
     assert db.scalar(select(func.count()).select_from(m.Sale)) == 50000
+
+
+@pytest.mark.parametrize("arguments", [(), ("--reset", "--confirm", "AURORA_LOCAL_RESET")])
+def test_seed_cli_refuses_enterprise_data(tmp_path: Path, arguments: tuple[str, ...]) -> None:
+    database = tmp_path / "enterprise.db"
+    result = subprocess.run(
+        [sys.executable, "-m", "aurora.seed", *arguments],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "AURORA_ENVIRONMENT": "local",
+            "AURORA_DATA_SOURCE": "enterprise",
+            "AURORA_DATABASE_URL": f"sqlite:///{database}",
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "Seeding requires a local SQLite database with synthetic data." in result.stderr
+    assert not database.exists()
 
 
 def test_financial_tradeoff_uses_total_impact_not_lowest_price(db: Session) -> None:

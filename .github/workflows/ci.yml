@@ -45,8 +45,8 @@ jobs:
       - run: npm audit --omit=dev
       - run: npm run lint
       - run: npm run test
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:offline
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: aurora-portable-demo-${{ github.sha }}
@@ -70,6 +70,7 @@ jobs:
           status=$(curl --silent --output /tmp/aurora-api-response.json --write-out '%{http_code}' "$base_url/api/health")
           test "$status" = "503"
           grep 'No backend is configured' /tmp/aurora-api-response.json
+          AURORA_STATIC_TEST_URL="$base_url" npx playwright test --config playwright.offline.config.ts
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:

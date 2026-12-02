@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: dev
     timeout-minutes: 30
+    outputs:
+      receipt: ${{ steps.release.outputs.receipt }}
     permissions:
       contents: read
       id-token: write
@@ -44,9 +46,55 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - run: ./scripts/azure-static.sh deploy
+      - name: Deploy exact image and check the HTTPS host
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./scripts/azure-static.sh deploy
+          receipt=$(jq -ce . aurora-static-deployment.json)
+          printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEPLOYMENT_RECEIPT: ${{ needs.deploy.outputs.receipt }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Verify the deployed Simulation and real API refusal in Chromium
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          AURORA_STATIC_TEST_URL=$(jq -er '.url' <<<"$DEPLOYMENT_RECEIPT")
+          export AURORA_STATIC_TEST_URL
+          npx playwright test --config playwright.offline.config.ts
+      - name: Record browser verification
+        shell: bash
+        run: |
+          jq -e --arg checked "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+            '. + {browser_checked_at:$checked,verified:"static-browser-smoke"}' \
+            <<<"$DEPLOYMENT_RECEIPT" > aurora-static-deployment.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: aurora-static-deployment-${{ github.sha }}
           path: aurora-static-deployment.json
           if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: failure()
+        with:
+          name: static-browser-failure-${{ github.sha }}
+          path: frontend/test-results/offline

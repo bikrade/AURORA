@@ -1,22 +1,42 @@
 # Preliminary Azure cost estimate
 
-The adopted deployment target is now `swedencentral` (2026-12-02).
-Sweden regional pricing has not yet been verified or approved. Do not use
-the historical tables below as a Sweden quote or a provisioning approval.
-The user authorized full Connected Core under a USD 500 monthly estimated-cost
-ceiling on 2026-12-02. Stop before provisioning if the verified complete
-estimate exceeds that amount. This is not an enforced bill cap.
+The adopted deployment target is `swedencentral`. The Static Demo rates below
+were checked on 2026-12-02. A complete Sweden Connected Core estimate is not
+verified; do not use the historical Singapore figures for its approval. The
+user authorized full Connected Core under a USD 500 monthly estimated-cost
+ceiling. This is not an enforced bill cap or a provisioning approval.
 
-Historical USD public list-rate planning estimate, 2026-12-01, `southeastasia`.
-Not a quote, approval, guaranteed bill or test of quota/availability.
-See the [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)
-and [Container Apps billing](https://learn.microsoft.com/en-us/azure/container-apps/billing).
-Recheck selected subscription, credits, SKU support, tax, egress, storage and
-current prices before approval. The approved $500 monthly estimate ceiling
-does not cap spend. No Static Demo budget or workload resources
-have been created by these workflows.
+## Sweden Central: Static Demo
 
-## Static Demo: estimated base and usage
+The [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)
+returned these USD pay-as-you-go meters for `swedencentral`:
+
+| Selected meter | USD list rate |
+|---|---:|
+| ACR Basic Registry Unit | $0.1666/day |
+| Container Apps active vCPU | $0.000024/vCPU-second |
+| Container Apps active memory | $0.000003/GiB-second |
+| Container Apps requests | $0.40/million |
+
+Assume a 30-day month, up to one 0.25 vCPU / 0.5 GiB replica, 20 active minutes
+including startup and cooldown and 100 requests per demo. That is $0.00904
+gross usage per demo. The template uses Consumption only and does not configure
+log storage, private endpoints or planned maintenance; the Dedicated and
+premium feature management meters in [Container Apps billing](https://learn.microsoft.com/en-us/azure/container-apps/billing)
+do not apply to this design.
+
+| Monthly demos | Idle | 10 | 100 | 1,000 |
+|---|---:|---:|---:|---:|
+| Gross before free usage | $5.00 | $5.09 | $5.90 | $14.04 |
+| If all subscription-wide Container Apps grants are unused | $5.00 | $5.00 | $5.00 | $8.60 |
+
+These are incremental base and usage estimates, not actual traffic or a quote.
+ACR storage beyond the Basic allowance, public bandwidth, tax, existing Azure
+resources and GitHub licensing are excluded. Public background traffic can
+wake the app; recheck current prices before release. No Static Demo resources
+or budget have been provisioned.
+
+## Singapore: historical Static Demo estimate (2026-12-01)
 
 One Basic ACR at $0.1666/day is about $5 in a 30-day month, even with no
 demos. The Container App can scale to zero; assume one 0.25 vCPU / 0.5 GiB
@@ -36,7 +56,7 @@ network charges are excluded. Public background traffic can wake the app.
 Warm up with one bounded `/healthz` request shortly before a briefing, then
 open a Gallery deep link and verify the default API remains unavailable.
 
-## Connected Core: priced components, not a quote
+## Singapore: historical Connected Core components, not a quote
 
 Illustrative regional meters: Service Bus Standard base $10/month; single
 Azure SQL Basic $0.161/day ($4.83/30 days); Durable Task Scheduler

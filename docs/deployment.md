@@ -20,8 +20,10 @@ deployment, hosting, quota or pricing.
 GitHub partially created `dev` before rejecting required reviewers with
 HTTP 422. Its selected-branch policy now has no allowed branches or tags,
 disabling deployments. Do not configure federation, credentials or Azure
-deployment roles against this placeholder. Resolve reviewer entitlement before
-enabling it.
+deployment roles against this placeholder. The release readiness audit
+reconfirmed there is no required reviewer, allowed branch or configured Azure
+client. Resolve the [private-repository reviewer entitlement](deployment-profiles.md#adopted-regional-target-static-demo-scope-remains-gated)
+before enabling it.
 
 The following non-secret target coordinates are persisted in the disabled
 `dev` environment:
@@ -190,8 +192,10 @@ frontends use ports 4174 (offline) and 4173 (connected), not the demo's developm
 port 5173. Both capture major
 pages at 1440x900, 1920x1080, 1280x800 and 390x844.
 
-Use `python -m aurora.seed --reset --confirm AURORA_LOCAL_RESET` only for the
-isolated local SQLite database. Reset is never part of routine deployment.
+The seed CLI accepts only local SQLite configured for synthetic data. Use
+`python -m aurora.seed --reset --confirm AURORA_LOCAL_RESET` only for the
+isolated rehearsal database. Cloud seeding requires a separate reviewed
+empty-only initialization job. Reset is never part of routine deployment.
 
 ## Portable frontend and Azure hosting
 
@@ -222,13 +226,15 @@ sharing; do not attach the loopback development identity to cloud ingress.
 **Not deployed:** no Static Demo workload, billable service or OIDC identity has
 been created by these workflows. The existing Foundry resources are not a
 Static Demo deployment. The local Docker daemon is unavailable. GitHub CI includes
-a container build and checks for frontend health, SPA deep links and the default
-API failure. See [Actions](https://github.com/bikrade/AURORA/actions) for its
-result. The production static frontend has passed local browser tests.
-The [Static Demo templates](../infra/main.bicep) compile offline. Cloud hosting
-still requires the [profile gates](deployment-profiles.md) and an approved
-[regional cost plan](cost-estimate.md). Connected Core and Enterprise deployment
-are not implemented.
+a container build, HTTP checks and a browser suite against the running
+standalone image. See [Actions](https://github.com/bikrade/AURORA/actions)
+for the run result. The production frontend has also passed local browser tests.
+The [Static Demo foundation](../infra/main.bicep) passed live ARM validation and
+What-If from the developer machine: three creates (Basic ACR, Consumption
+environment and pull identity), five existing resources ignored and no
+modifications or deletions. The separate Container App is not included in this
+foundation preview. This is not GitHub OIDC evidence or an approval to deploy.
+Cloud hosting still requires the [profile gates](deployment-profiles.md).
 
 ## Prepared CI and read-only preflight
 
@@ -240,7 +246,19 @@ to verified official commit SHAs. Workflow syntax passed actionlint locally.
 The portable container check waits for `/healthz`, including transient
 connection resets at startup, and reports container logs if it cannot start.
 It then checks the incident and Architecture Gallery deep links and confirms
-the default API still fails with an actionable 503.
+the default API still fails with an actionable 503. The offline Playwright
+suite runs against that container, including the actual 503 in the browser,
+not just a stubbed failure. The protected release workflow reuses the suite
+against the returned public HTTPS origin in a separate job without Azure
+credentials. The local suite still defaults to Vite preview. To target an
+already running standalone container on loopback or an approved HTTPS host:
+
+```bash
+cd frontend
+AURORA_STATIC_TEST_URL=https://YOUR-APP.azurecontainerapps.io \
+  npx playwright test --config playwright.offline.config.ts
+```
+
 Keep the npm lockfile registry-neutral so local mirrors are not required on
 GitHub runners. After changing frontend dependencies, use
 `npm install --package-lock-only --omit-lockfile-registry-resolved` in `frontend/`.
@@ -268,8 +286,10 @@ bash -n scripts/azure-static.sh
 ## GitHub-first release gates
 
 1. Publish the initial reviewed source to the authorized private repository.
-2. Observe CI on `main`; use pull requests for follow-up changes. Configure
-   the protected `dev` environment only when preparing the Azure release.
+2. Observe CI on the exact release commit on `main`; use pull requests for
+   follow-up changes. Once supported, verify required human review and a
+   `main`-only allowlist on `dev` before enabling Azure trust. Disable admin
+   bypass and use an eligible human reviewer for each release.
 3. Authorize dedicated Entra OIDC bootstrap; no permanent client secret.
 4. Retain the adopted Sweden target; approve workload inventory, the Sweden
    estimate and bootstrap roles.
@@ -288,13 +308,17 @@ bash -n scripts/azure-static.sh
    [Deploy App](../.github/workflows/deploy-app.yml) from `main` with the same
    approval reference. It checks the source commit, smokes the local
    container on the runner, pushes it and deploys an ACR digest after ARM
-   validation and preview. Verify the HTTPS health and deep links, API 503 and
-   the sanitized deployment artifact. The release manifest is generated only
-   after smoke checks; it does not claim cloud agent capabilities.
+   validation and preview. The workflow uploads the sanitized release
+   manifest only after HTTPS health, deep links, browser journeys and the
+   real host API 503 pass. This does not claim cloud agent capabilities.
 
 The workflows are manual and serialized. No automatic release on merge,
-cross-tenant configuration or deletes are enabled. Preserve the last known
-healthy digest for rollback; review the target and approvals before redeploying.
+cross-tenant configuration or deletes are enabled. The first release has no
+previous Azure revision to roll back to. After a successful release, save
+its manifest and keep its image digest in ACR. If a later release fails,
+do not publish its URL as verified. Restore the last healthy source via a
+reviewed revert and redeploy through the same protected workflow; an
+exact-digest rollback needs its own approved operation and smoke checks.
 
 ## Future deployment commands (GitHub runner only, not yet enabled)
 

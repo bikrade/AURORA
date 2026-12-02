@@ -12,6 +12,31 @@ The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
+## Static Demo release readiness (2026-12-02)
+
+- Verified the adopted Sweden group and live subscription state; confirmed
+  provider registration and regional quota for the Static foundation. Fixed
+  the provider's rejection of the literal no-logs setting and the preflight's
+  reliance on cached subscription state. Live ARM validation and What-If
+  passed from the developer machine: three intended creates and five
+  existing resources ignored, with none modified or deleted.
+- [Sweden retail estimate](cost-estimate.md#sweden-central-static-demo):
+  USD 5.00 idle and USD 14.04 at 1,000 monthly demos before free usage,
+  egress, storage overages and tax. Simulation uses browser fixtures only.
+- Local production build, lint, 35 frontend unit tests, 33 offline browser
+  tests, 8 Connected browser tests and 98 backend tests passed. Actionlint
+  and offline Bicep checks passed. CI now runs the Simulation suite against
+  the standalone image; the public release must pass the same suite before
+  the deployment manifest is uploaded.
+- A developer Entra session read the existing Foundry deployment list
+  from the local machine. This was not inference or Connected Core acceptance.
+  The seed CLI now refuses Azure and enterprise databases; migrations and
+  idempotent seeding were verified on disposable local synthetic data only.
+- The disabled GitHub `dev` environment still lacks reviewer protection,
+  a branch allowlist and an Azure client ID. No resources, credentials,
+  environment approvals or deployments were changed. See the
+  [release gates](deployment.md#github-first-release-gates) for the next step.
+
 ## GitHub branch cleanup (2026-12-02)
 
 - Checked all three GitHub branches. `feat/architecture-gallery-ebc`

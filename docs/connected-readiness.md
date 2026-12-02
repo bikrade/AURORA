@@ -26,3 +26,21 @@ Opening this view from an active Simulation never makes a backend request.
 **Leave Simulation and check** is explicit, clears query state and preserves
 the selected industry and its saved browser runs. Switching to Simulation
 from an outage does not reuse any connected incident, record or transaction.
+
+## Can the app use Azure from a developer machine?
+
+The 2026-12-02 rehearsal verified a read-only deployment listing against the
+existing Sweden Foundry project's data plane with the signed-in developer's
+Entra identity. This proves that specific network and read-authentication path.
+Only a pre-existing model was listed; no AURORA model inference, hosted role,
+or application workflow was invoked.
+
+The end-to-end Connected application cannot presently run against Azure.
+The adopted group has no isolated Azure SQL database, Service Bus or Durable
+Task resources, and those providers are not registered in the subscription.
+The Azure database adapter expects a managed identity, not the developer CLI
+identity. Keep the loopback rehearsal on its isolated synthetic SQLite
+database. Do not point it at existing operational data or weaken cloud
+authentication to make a local run succeed. Browser Entra sign-in, an approved
+model and hosted roles, authorized SQL users, durable delivery and real
+end-to-end acceptance remain separate gates.

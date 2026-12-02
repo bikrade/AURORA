@@ -75,7 +75,7 @@ function Gallery({ light }: { light: boolean }) {
         : origin.incidentId && <Link className="arch-origin-link" to={`/incidents/${origin.incidentId}`}><ArrowLeft size={15} aria-hidden="true" /> Return to incident</Link>}
     </nav>
     {current ? <>
-      <p className="arch-current-scope">Browser simulation available · Connected Retail backend is local · No verified Azure deployment.</p>
+      <p className="arch-current-scope">Browser simulation available · Connected Retail rehearsal is local only · No verified Connected Azure deployment.</p>
       <CurrentImplementation />
     </> : <>
       <section className="arch-gallery-hero">
