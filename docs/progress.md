@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 61% overall; 86% of the first Retail Core release.**
+**Progress estimate: 62% overall; 87% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -31,16 +31,23 @@ passed [Connected PR CI](https://github.com/bikrade/AURORA/actions/runs/46871585
 [Connected branch CI](https://github.com/bikrade/AURORA/actions/runs/46871577149),
 and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46871585439).
 All ten checks were green, and [exact main CI](https://github.com/bikrade/AURORA/actions/runs/46876385643)
-also passed. [Foundation run 46877225973](https://github.com/bikrade/AURORA/actions/runs/46877225973)
-was dispatched on that merge commit. Its public Simulation fingerprint and
-browser preservation check passed. The `provision` job is waiting for human
-`connected` approval; it must also find the exact review record before any
-workload writes.
+also passed. In [foundation run 46877225973](https://github.com/bikrade/AURORA/actions/runs/46877225973)
+`bikrade` approved the `connected` environment and Azure OIDC login succeeded.
+The [provision job](https://github.com/bikrade/AURORA/actions/runs/46877225973/job/143448532723)
+rejected the missing exact-head owner review **before submitting an ARM
+deployment**. Public fingerprints matched and all 34 original browser tests
+passed both before and after the attempt. A separate live ARM check confirmed
+the original serving Simulation revision and digest. Connected still had
+zero ARM deployments, six bootstrap identities and no Connected HTTPS origin.
+
 [PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
-runtime release work. All ten checks are green at `2714b5f`, including
+runtime release work. All ten checks passed at `2714b5f`, including
 [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46878152147)
 and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46878152259).
-It is ready for human review but is not merged.
+GitHub recorded the exact-head review and merge by `bikrade` at
+`7b6d706fb4cb10e752ec56e41d5b649b62c2e77b`.
+[Exact merge CI](https://github.com/bikrade/AURORA/actions/runs/46884938165)
+must pass before another protected dispatch.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -216,7 +223,7 @@ It is ready for human review but is not merged.
 
 | Diagram layer | Evidence and remaining gate |
 |---|---|
-| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Existing Static release and CI run are verified. Separate Connected CI/provision gates and pinned Bicep are checked locally; no Connected OIDC workload run yet. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
+| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Existing Static release and CI run are verified. Connected runner OIDC login succeeded, but source review stopped the first job before ARM changes. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
 | Command Centre: six industries, 18 scenarios, four autonomy levels, EBC | All 18 are available only in the independently verified Simulation. Retail Supplier Disruption is the one local Connected Core candidate; Retail Promotion Demand Surge and Warehouse Stock Discrepancy plus all three each in Banking, Manufacturing, Healthcare, Telco and Engineering have **no Connected acceptance**. EBC is verified in Simulation, not the new Connected origin. |
 | Simulation: deterministic roles, synthetic fixtures, policy/approval, all cases and offline Gallery | Public 34-test browser baseline plus ARM and content fingerprints; no shared deployment configuration or data with Connected. |
 | Connected Foundry: Chief Operating, Operations, Procurement/Risk, Finance | Four fixed-role adapters, typed outputs and evidence allowlists tested offline. Hosted support and Standard model quota checked; no published versions or actual model response IDs yet. Existing GlobalStandard model is preserved. |

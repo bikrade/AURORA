@@ -84,6 +84,13 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    human approval. If GitHub will not accept a missing review on an already
    merged PR, review the successor PR before merging and dispatch from its
    exact CI-verified merge instead. Do not edit away or impersonate the review.
+   Before dispatching, run the read-only
+   `python -m connected.azure source-check --commit <full-merge-sha>`.
+   The foundation workflow also checks source review and CI before requesting
+   environment approval, then rechecks them inside the protected job.
+   The [first attempt](https://github.com/bikrade/AURORA/actions/runs/46877225973)
+   was approved for the environment but lacked the source review; no ARM
+   deployment was submitted.
    Then dispatch
    [Provision Connected Core foundation](../.github/workflows/connected-provision.yml)
    from `main` with the reviewed change reference. The owner approves the

@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
   group: aurora-connected
@@ -28,6 +30,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: python3 -m connected.preserve_simulation --public
+      - name: Require exact human review and main CI before requesting Azure approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m connected.azure source-check --commit "$GITHUB_SHA"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
