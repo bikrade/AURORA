@@ -23,6 +23,64 @@ def test_review_must_be_human_and_bound_to_the_exact_head() -> None:
     assert not azure.has_owner_review(pr, [{**review, "body": "Looks good."}])
 
 
+@pytest.mark.parametrize(
+    "reviewed,ci_sha,expected_error",
+    [
+        (False, "b" * 40, "owner-reviewed"),
+        (True, "c" * 40, "exact deployment commit"),
+        (True, "b" * 40, None),
+    ],
+)
+def test_source_check_runs_without_azure_before_requesting_human_approval(
+    monkeypatch: pytest.MonkeyPatch,
+    reviewed: bool,
+    ci_sha: str,
+    expected_error: str | None,
+) -> None:
+    head, merge = "a" * 40, "b" * 40
+    requested: list[str] = []
+    pr = {
+        "number": 5,
+        "merged_at": "2026-12-02T12:00:00Z",
+        "merge_commit_sha": merge,
+        "head": {"sha": head},
+        "base": {"ref": "main"},
+        "user": {"login": "bikrade"},
+        "merged_by": {"login": "bikrade"},
+    }
+
+    def gh(path: str) -> object:
+        requested.append(path)
+        if path.endswith(f"commits/{merge}/pulls"):
+            return [{"number": 5}]
+        if path.endswith("/pulls/5"):
+            return pr
+        if path.endswith("/pulls/5/reviews"):
+            return (
+                [
+                    {
+                        "state": "COMMENTED",
+                        "user": {"login": "bikrade"},
+                        "commit_id": head,
+                        "body": f"Reviewed Connected release source: {head}",
+                    }
+                ]
+                if reviewed
+                else []
+            )
+        assert path.endswith(f"head_sha={merge}&status=success")
+        return {"workflow_runs": [{"head_sha": ci_sha, "conclusion": "success"}]}
+
+    monkeypatch.setattr(azure, "gh", gh)
+    monkeypatch.setattr(azure, "command", lambda *args: pytest.fail("Touched Azure"))
+    if expected_error:
+        with pytest.raises(RuntimeError, match=expected_error):
+            azure.require_reviewed_source(merge)
+    else:
+        azure.require_reviewed_source(merge)
+    assert any("actions/workflows" in path for path in requested) is reviewed
+
+
 def test_workload_provisioning_refuses_local_execution_before_any_cloud_call(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

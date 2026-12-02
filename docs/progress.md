@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 58% overall; 83% of the first Retail Core release.**
+**Progress estimate: 62% overall; 87% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -31,14 +31,23 @@ passed [Connected PR CI](https://github.com/bikrade/AURORA/actions/runs/46871585
 [Connected branch CI](https://github.com/bikrade/AURORA/actions/runs/46871577149),
 and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46871585439).
 All ten checks were green, and [exact main CI](https://github.com/bikrade/AURORA/actions/runs/46876385643)
-also passed. [Foundation run 46877225973](https://github.com/bikrade/AURORA/actions/runs/46877225973)
-was dispatched on that merge commit. Its public Simulation fingerprint and
-browser preservation check passed. The `provision` job is waiting for human
-`connected` approval; it must also find the exact review record before any
-workload writes.
-[Draft PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
-runtime release work. Its [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46875938873)
-passed at `25ee13a`; later rollback changes require their own checks.
+also passed. In [foundation run 46877225973](https://github.com/bikrade/AURORA/actions/runs/46877225973)
+`bikrade` approved the `connected` environment and Azure OIDC login succeeded.
+The [provision job](https://github.com/bikrade/AURORA/actions/runs/46877225973/job/143448532723)
+rejected the missing exact-head owner review **before submitting an ARM
+deployment**. Public fingerprints matched and all 34 original browser tests
+passed both before and after the attempt. A separate live ARM check confirmed
+the original serving Simulation revision and digest. Connected still had
+zero ARM deployments, six bootstrap identities and no Connected HTTPS origin.
+
+[PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
+runtime release work. All ten checks passed at `2714b5f`, including
+[Connected CI](https://github.com/bikrade/AURORA/actions/runs/46878152147)
+and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46878152259).
+GitHub recorded the exact-head review and merge by `bikrade` at
+`7b6d706fb4cb10e752ec56e41d5b649b62c2e77b`.
+[Exact merge CI](https://github.com/bikrade/AURORA/actions/runs/46884938165)
+must pass before another protected dispatch.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -181,12 +190,40 @@ passed at `25ee13a`; later rollback changes require their own checks.
   rollback's own run/timestamp. **135 Python tests**, migration round trip,
   strict type-check, Ruff and workflow actionlint passed. The rollback
   implementation is not evidence that an Azure rollback ran.
+- Added the separate, human-operated Retail browser acceptance harness.
+  It validates the deployed commit/build/revision before opening two
+  independent Entra browser contexts, observes the two exact L3 transactions
+  and captures only synthetic record and inference references for SQL
+  acceptance. It never submits an approval or stores authentication state.
+  Frontend lint, builds, **81 unit tests** and **30 local browser tests**
+  passed; the config refused execution without deliberate opt-in, in CI,
+  or against a Simulation receipt. No live sign-in, model call, approval,
+  denial, purchase or receipt was run.
+- Added a protected restart exercise for the exact serving Connected worker.
+  SQL fences new writes only when a specific L3 bound approval is pending,
+  no purchase exists and other active work and broker deliveries are drained.
+  The fence reopens only after observing a different worker process on the
+  same serving revision and the same approval checkpoint. No automated
+  approval is issued. **140 Python tests**, Ruff, strict mypy and workflow
+  actionlint passed, including denial of an unsafe restart and detection of a
+  changed checkpoint. A local CLI invocation was refused. Azure restart and
+  post-restart purchase/receipt have not run.
+- Added the separate, protected **resource-group spending alert** with USD
+  500 monthly amount, 50/80/100% actual thresholds and 100% forecast threshold.
+  Read-only billing property returned USD. The subscription and group usage
+  endpoints returned HTTP 429; the automation refuses missing or non-USD
+  evidence instead of assuming currency. Budget inventory returned zero.
+  Read-only ARM validate and What-If found one exact budget create and six
+  ignored managed identities. **146 local Python tests** passed, including
+  rejecting ambiguous billing, out-of-scope changes or recipient drift.
+  No budget, role grant or notification was created. This alert excludes
+  adopted-account Foundry charges and does not cap or stop spending.
 
 ### Diagram capability evidence
 
 | Diagram layer | Evidence and remaining gate |
 |---|---|
-| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Existing Static release and CI run are verified. Separate Connected CI/provision gates and pinned Bicep are checked locally; no Connected OIDC workload run yet. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
+| GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Existing Static release and CI run are verified. Connected runner OIDC login succeeded, but source review stopped the first job before ARM changes. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
 | Command Centre: six industries, 18 scenarios, four autonomy levels, EBC | All 18 are available only in the independently verified Simulation. Retail Supplier Disruption is the one local Connected Core candidate; Retail Promotion Demand Surge and Warehouse Stock Discrepancy plus all three each in Banking, Manufacturing, Healthcare, Telco and Engineering have **no Connected acceptance**. EBC is verified in Simulation, not the new Connected origin. |
 | Simulation: deterministic roles, synthetic fixtures, policy/approval, all cases and offline Gallery | Public 34-test browser baseline plus ARM and content fingerprints; no shared deployment configuration or data with Connected. |
 | Connected Foundry: Chief Operating, Operations, Procurement/Risk, Finance | Four fixed-role adapters, typed outputs and evidence allowlists tested offline. Hosted support and Standard model quota checked; no published versions or actual model response IDs yet. Existing GlobalStandard model is preserved. |

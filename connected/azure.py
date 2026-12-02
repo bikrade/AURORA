@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -29,6 +30,25 @@ def has_owner_review(pr: dict, reviews: list[dict]) -> bool:
         ):
             return review["commit_id"] == head
     return False
+
+
+def require_reviewed_source(sha: str) -> None:
+    if not re.fullmatch(r"[a-f0-9]{40}", sha):
+        raise ValueError("A full Connected merge commit SHA is required.")
+    prs = gh(f"repos/{REPO}/commits/{sha}/pulls")
+    for related in prs:
+        pr = gh(f"repos/{REPO}/pulls/{related['number']}")
+        if pr.get("merged_at") and pr["base"]["ref"] == "main" and pr["merge_commit_sha"] == sha:
+            reviews = gh(f"repos/{REPO}/pulls/{pr['number']}/reviews")
+            if has_owner_review(pr, reviews):
+                break
+    else:
+        raise RuntimeError("This exact source needs an actual owner-reviewed, merged PR.")
+    runs = gh(f"repos/{REPO}/actions/workflows/connected-ci.yml/runs?head_sha={sha}&status=success")
+    if not any(
+        run["head_sha"] == sha and run["conclusion"] == "success" for run in runs["workflow_runs"]
+    ):
+        raise RuntimeError("Connected CI has not passed for the exact deployment commit.")
 
 
 def require_workflow() -> str:
@@ -71,29 +91,14 @@ def require_workflow() -> str:
         raise RuntimeError("The deployment target has not passed ownership/isolation checks.")
     check_source()
     sha = os.environ["GITHUB_SHA"]
-    prs = gh(f"repos/{REPO}/commits/{sha}/pulls")
-    reviewed = False
-    for related in prs:
-        pr = gh(f"repos/{REPO}/pulls/{related['number']}")
-        if pr.get("merged_at") and pr["base"]["ref"] == "main" and pr["merge_commit_sha"] == sha:
-            reviews = gh(f"repos/{REPO}/pulls/{pr['number']}/reviews")
-            if has_owner_review(pr, reviews):
-                reviewed = True
-                break
-    if not reviewed:
-        raise RuntimeError("This exact source needs an actual owner-reviewed, merged PR.")
-    runs = gh(f"repos/{REPO}/actions/workflows/connected-ci.yml/runs?head_sha={sha}&status=success")
-    if not any(
-        run["head_sha"] == sha and run["conclusion"] == "success" for run in runs["workflow_runs"]
-    ):
-        raise RuntimeError("Connected CI has not passed for the exact deployment commit.")
+    require_reviewed_source(sha)
     return sha
 
 
 def compile_templates(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     check_source()
-    for name in ("foundation", "foundry", "apps", "operations"):
+    for name in ("foundation", "foundry", "apps", "operations", "budget"):
         subprocess.run(
             [
                 "az",
@@ -283,9 +288,18 @@ def provision(output: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "preflight", "provision"))
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("action", choices=("source-check", "compile", "preflight", "provision"))
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--commit")
     args = parser.parse_args()
+    if args.action == "source-check":
+        if args.commit is None:
+            parser.error("source-check requires --commit.")
+        require_reviewed_source(args.commit)
+        print(f"Connected merge {args.commit} has exact human review and successful CI.")
+        return
+    if args.output_dir is None:
+        parser.error(f"{args.action} requires --output-dir.")
     if args.action == "compile":
         compile_templates(args.output_dir)
     elif args.action == "preflight":
