@@ -98,3 +98,28 @@ def test_artifact_must_match_the_successful_run_attempt(
     good = {**bad, "build_id": f"gha-{RUN_ID}-2"}
     artifact.write_text(json.dumps(good))
     assert publish_release.load_candidate(RUN_ID, tmp_path) == good
+
+
+def test_rollback_uses_the_old_build_but_its_own_run_id_and_revision(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        publish_release,
+        "successful_run",
+        lambda *args: {"head_sha": SHA, "run_attempt": 2},
+    )
+    monkeypatch.setattr(publish_release.subprocess, "run", lambda *args, **kwargs: None)
+    artifact = tmp_path / "candidate.json"
+    prior = {
+        "commit": "b" * 40,
+        "build_id": "gha-20-1",
+        "source_ref": "refs/heads/main",
+        "rollback_workflow_commit": SHA,
+        "activation_run": f"{RUN_ID}-2",
+        "revision_suffix": f"rb{RUN_ID}-2",
+    }
+    artifact.write_text(json.dumps(prior))
+    assert publish_release.load_candidate(RUN_ID, tmp_path, "rollback") == prior
+    artifact.write_text(json.dumps({**prior, "revision_suffix": f"rb{RUN_ID}-1"}))
+    with pytest.raises(RuntimeError, match="artifact provenance"):
+        publish_release.load_candidate(RUN_ID, tmp_path, "rollback")

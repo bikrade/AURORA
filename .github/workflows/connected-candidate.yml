@@ -108,34 +108,12 @@ jobs:
 
   smoke-candidate:
     needs: candidate
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    uses: ./.github/workflows/connected-cloud-smoke.yml
+    with:
+      activation_kind: candidate
     permissions:
       contents: read
       actions: read
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: connected/web/package-lock.json
-      - name: Fetch this run's observed activation receipt
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name "connected-candidate-$GITHUB_SHA" \
-            --dir "$RUNNER_TEMP/connected-candidate"
-      - name: Smoke-test real Connected HTTPS without browser credentials
-        working-directory: connected/web
-        run: |
-          set -euo pipefail
-          npm ci
-          npx playwright install --with-deps chromium
-          AURORA_CLOUD_ACTIVATION_FILE="$RUNNER_TEMP/connected-candidate/candidate-activation.json" \
-            npx playwright test --config playwright.cloud.config.ts
 
   simulation-after:
     if: always() && needs.simulation-before.result == 'success'

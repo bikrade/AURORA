@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from uuid import UUID
 
-from connected.activation import APPLICATIONS, verify_candidate
+from connected.activation import APPLICATIONS, same_origin_json, verify_candidate
 from connected.azure import compile_templates, require_workflow
 from connected.bootstrap import GROUP, LOCATION, SCOPE, TAGS, TENANT, command
 from connected.preserve_simulation import ROOT, check_public
@@ -17,7 +17,13 @@ from connected.publish_roles import publish, verify_adopted_project
 
 
 def deploy_template(
-    output: Path, template: str, suffix: str, parameters: dict, targets: set[str]
+    output: Path,
+    template: str,
+    suffix: str,
+    parameters: dict,
+    targets: set[str],
+    *,
+    allow_owned_update: bool = False,
 ) -> str:
     name = f"aurora-connected-{template}-{suffix}"
     args = [
@@ -38,10 +44,16 @@ def deploy_template(
     for item in plan["changes"]:
         if item["changeType"] in {"Ignore", "NoChange"}:
             continue
-        if item["resourceId"].lower() not in allowed or item["changeType"] != "Create":
+        resource_id = item["resourceId"]
+        allowed_change = "Modify" if allow_owned_update else "Create"
+        if resource_id.lower() not in allowed or item["changeType"] != allowed_change:
             raise RuntimeError(
-                "The first candidate would change an existing or out-of-scope resource."
+                "Deployment would make an unexpected change outside its reviewed scope."
             )
+        if allow_owned_update:
+            existing = command("az", "resource", "show", "--ids", resource_id, "--output", "json")
+            if any(existing["tags"].get(key) != value for key, value in TAGS.items()):
+                raise RuntimeError("Rollback cannot modify resources not owned by Connected.")
     (output / f"{template}-what-if.json").write_text(json.dumps(plan, indent=2))
     command("az", "deployment", "group", "create", *args, "--mode", "Incremental", "--no-wait")
     deadline = time.monotonic() + 1200
@@ -287,6 +299,19 @@ def first_candidate(output: Path, foundation_commit: str) -> None:
         "migration_execution": migration,
     }
     (output / "candidate.json").write_text(json.dumps(candidate, indent=2))
+    wait_ready_revisions(suffix)
+    activation = verify_candidate(candidate)
+    if same_origin_json(activation["origin"], "/api/connected/admission") != {
+        "schema_version": 1,
+        "admission": "open",
+    }:
+        raise RuntimeError("The live API cannot read the SQL admission state using its identity.")
+    check_public()
+    (output / "candidate-activation.json").write_text(json.dumps(activation, indent=2))
+    print(json.dumps(activation, indent=2))
+
+
+def wait_ready_revisions(suffix: str) -> None:
     for component, name in APPLICATIONS.items():
         expected = f"{name}--{suffix}"
         deadline = time.monotonic() + 240
@@ -309,10 +334,6 @@ def first_candidate(output: Path, foundation_commit: str) -> None:
             time.sleep(10)
         else:
             raise TimeoutError(f"The {component} revision did not become ready: {expected}.")
-    activation = verify_candidate(candidate)
-    check_public()
-    (output / "candidate-activation.json").write_text(json.dumps(activation, indent=2))
-    print(json.dumps(activation, indent=2))
 
 
 def main() -> None:

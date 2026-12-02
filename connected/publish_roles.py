@@ -4,6 +4,7 @@ import json
 import re
 import time
 from pathlib import Path
+from uuid import UUID
 
 from aurora.agents.contracts import ROLES
 from aurora.connected.config import MODEL_DEPLOYMENT, PROJECT_ENDPOINT
@@ -75,6 +76,7 @@ def publish(image: str, build: dict, output: Path) -> dict:
         raise RuntimeError("Role publication requires the exact reviewed Connected image digest.")
     verify_adopted_project()
     versions = {}
+    principals: set[str] = set()
     with (
         AzureCliCredential() as credential,
         AIProjectClient(endpoint=PROJECT_ENDPOINT, credential=credential) as project,
@@ -141,6 +143,14 @@ def publish(image: str, build: dict, output: Path) -> dict:
                 raise RuntimeError(
                     f"The active {name} version does not match the expected definition."
                 )
+            agent = project.agents.get(agent_name=name)
+            identity = agent.instance_identity
+            if identity is None:
+                raise RuntimeError(f"Foundry did not return a scoped identity for {name}.")
+            principal = str(UUID(identity["principal_id"]))
+            if not UUID(principal).int or principal in principals:
+                raise RuntimeError("The four hosted roles must have distinct Entra identities.")
+            principals.add(principal)
             versions[role] = {
                 "version": label,
                 "platform_version": version.version,
@@ -148,6 +158,7 @@ def publish(image: str, build: dict, output: Path) -> dict:
                 "endpoint": f"{PROJECT_ENDPOINT}/agents/{name}/endpoint/protocols/invocations",
                 "image": image,
                 "status": "active",
+                "agent_identity": principal,
             }
     (output / "foundry-candidate-versions.json").write_text(json.dumps(versions, indent=2))
     return versions

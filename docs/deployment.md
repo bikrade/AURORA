@@ -81,7 +81,10 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    `Reviewed Connected release source: <full PR head SHA>`, then merge as
    the owner. A general PR comment, a bot, a different commit or a later
    requested change does not count. The protected job still requires separate
-   human approval. Then dispatch
+   human approval. If GitHub will not accept a missing review on an already
+   merged PR, review the successor PR before merging and dispatch from its
+   exact CI-verified merge instead. Do not edit away or impersonate the review.
+   Then dispatch
    [Provision Connected Core foundation](../.github/workflows/connected-provision.yml)
    from `main` with the reviewed change reference. The owner approves the
    GitHub environment job. The runner checks source/CI, pricing, ARM validate
@@ -155,10 +158,18 @@ the evidence is validated. It binds the build ID, serving revision, three
 app image digests, ARM timestamp and successful candidate run. This records
 the verified release activation, not full architecture readiness.
 No verified Connected release row exists yet.
-For rollback, reactivate the last verified digest set and matching role versions
-in a protected job, preserve the forward-compatible schema, re-run the browser
-and cloud checks, and record a new verification timestamp/run for the older
-serving artifact. No rollback has been executed.
+For a supported rollback between verified immutable builds, use the protected
+[rollback workflow](../.github/workflows/connected-rollback.yml) with the
+currently serving activation run and the target's successful publication run.
+It verifies both artifacts against Azure/SQL, pauses writes in SQL only if
+all work is drained, selects the four previous hosted role versions and
+reactivates the prior image digests as new revisions. Do not reverse schema
+or reset data. If a step fails after writes pause, preserve the operation ID
+and inspect the exact ARM, Foundry and SQL job evidence; do not unlock or
+retry as a different operation until the serving versions are reconciled.
+Re-run actual signed-in acceptance and publication with `activation_kind=rollback`.
+That keeps the old build ID but records the new verified activation run and
+ARM deployment time. No Azure rollback has been executed.
 
 Presenter access remains unavailable until release and role assignments pass.
 Use the **unchanged public Simulation** today. When Connected passes, present

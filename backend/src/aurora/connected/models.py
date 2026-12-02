@@ -30,6 +30,13 @@ class ConsumerReceipt(Base):
     error_code: Mapped[str] = mapped_column(String(80), default="")
 
 
+class RuntimeGate(Base):
+    __tablename__ = "connected_runtime_gate"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_connected_runtime_singleton"),)
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    operation: Mapped[str | None] = mapped_column(String(80))
+
+
 class VerifiedRelease(Base):
     __tablename__ = "connected_verified_releases"
     id: Mapped[str] = mapped_column(String(100), primary_key=True)

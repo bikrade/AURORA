@@ -1,18 +1,19 @@
 import argparse
 import json
 import os
+import re
 from datetime import UTC, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import BigInteger, cast, func, select
+from sqlalchemy import BigInteger, cast, func, select, update
 from sqlalchemy.orm import Session
 
 from aurora import models as m
 from aurora.agents.contracts import ROLES
 from aurora.config import settings
 from aurora.connected.events import CONSUMER
-from aurora.connected.models import ConsumerReceipt, VerifiedRelease
+from aurora.connected.models import ConsumerReceipt, RuntimeGate, VerifiedRelease
 from aurora.connected.releases import ReleaseActivation, ReleaseRecord, record_verified_release
 from aurora.db import SessionFactory, validate_azure_sql_url
 from aurora.services import proposal_digest
@@ -220,11 +221,67 @@ def verify_and_record(
     return {**evidence, "verified_release": record.model_dump(mode="json")}
 
 
+def check_quiescence(db: Session) -> dict[str, int]:
+    """Prevent worker replacement while purchases or durable side effects are unresolved."""
+    open_workflows = db.execute(
+        select(func.count())
+        .select_from(m.Workflow)
+        .where(
+            m.Workflow.execution_mode == "connected",
+            m.Workflow.state.not_in(("REJECTED", "CANCELLED", "RESOLVED")),
+            ~((m.Workflow.autonomy_level.in_((1, 2))) & (m.Workflow.state == "MONITORING")),
+        )
+    ).scalar_one()
+    unhandled_events = db.execute(
+        select(func.count())
+        .select_from(m.OutboxEvent)
+        .outerjoin(
+            ConsumerReceipt,
+            (ConsumerReceipt.event_id == m.OutboxEvent.id) & (ConsumerReceipt.consumer == CONSUMER),
+        )
+        .where(
+            m.OutboxEvent.source == "aurora.connected",
+            ConsumerReceipt.completed_at.is_(None),
+        )
+    ).scalar_one()
+    require(
+        open_workflows == 0 and unhandled_events == 0,
+        "drain or reconcile all Connected workflows and broker receipts before rollback",
+    )
+    return {"open_workflows": open_workflows, "unhandled_events": unhandled_events}
+
+
+def set_maintenance(db: Session, operation: str, *, freeze: bool) -> dict[str, object]:
+    if not re.fullmatch(r"rb[1-9]\d{0,20}-[1-9]\d{0,6}", operation):
+        raise ValueError("An exact rollback operation ID is required.")
+    gate = db.execute(select(RuntimeGate.operation).where(RuntimeGate.id == 1)).one_or_none()
+    require(gate is not None, "the SQL maintenance gate was never initialized")
+    existing: str | None = gate.operation if gate is not None else None
+    if freeze:
+        require(existing in (None, operation), "a different release operation owns the write gate")
+    else:
+        require(existing == operation, "only the same observed rollback may reopen writes")
+    changed = db.execute(
+        update(RuntimeGate)
+        .where(RuntimeGate.id == 1, RuntimeGate.operation == existing)
+        .values(operation=operation if freeze else None)
+        .returning(RuntimeGate.id)
+    ).scalar_one_or_none()
+    require(changed == 1, "the release operation lost the write gate")
+    if freeze:
+        check_quiescence(db)
+    db.commit()
+    return {"operation": operation, "admission": "paused" if freeze else "open"}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Read actual Azure SQL acceptance evidence.")
-    parser.add_argument("--approved-incident", required=True)
-    parser.add_argument("--rejected-incident", required=True)
-    parser.add_argument("--commit", required=True)
+    parser.add_argument("--approved-incident")
+    parser.add_argument("--rejected-incident")
+    parser.add_argument("--commit")
+    maintenance = parser.add_mutually_exclusive_group()
+    maintenance.add_argument("--pause-for-rollback")
+    maintenance.add_argument("--reopen-after-rollback")
     parser.add_argument("--release-activation", help="Approved Actions activation receipt JSON.")
     args = parser.parse_args()
     config = settings()
@@ -241,11 +298,23 @@ def main() -> None:
         or not target.host.startswith("sql-aurora-connected-")
     ):
         parser.error("The evidence reader only accepts the dedicated Connected database.")
+    acceptance_values = (args.approved_incident, args.rejected_incident, args.commit)
+    operation = args.pause_for_rollback or args.reopen_after_rollback
+    if operation:
+        if any(acceptance_values) or args.release_activation:
+            parser.error("A rollback maintenance operation cannot publish or accept incident data.")
+        with SessionFactory() as db:
+            print(json.dumps(set_maintenance(db, operation, freeze=bool(args.pause_for_rollback))))
+        return
+    if not all(acceptance_values):
+        parser.error("The approved incident, rejected incident and commit are required.")
     activation_json = args.release_activation
-    request = AcceptanceInput(
-        approved_incident=UUID(args.approved_incident),
-        rejected_incident=UUID(args.rejected_incident),
-        commit=args.commit,
+    request = AcceptanceInput.model_validate(
+        {
+            "approved_incident": args.approved_incident,
+            "rejected_incident": args.rejected_incident,
+            "commit": args.commit,
+        }
     )
     with SessionFactory() as db:
         evidence = (

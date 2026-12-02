@@ -8,9 +8,14 @@ on:
         type: string
         required: true
       candidate_run:
-        description: Successful protected candidate run ID
+        description: Successful protected candidate or rollback run ID
         type: string
         required: true
+      activation_kind:
+        description: Deployment kind of the successful run
+        type: choice
+        options: [candidate, rollback]
+        default: candidate
       approved_incident:
         description: Actual Connected L3 incident ID with approval, one purchase and receipt
         type: string
@@ -42,6 +47,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
       CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      ACTIVATION_KIND: ${{ inputs.activation_kind }}
       APPROVED_INCIDENT: ${{ inputs.approved_incident }}
       REJECTED_INCIDENT: ${{ inputs.rejected_incident }}
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
@@ -70,6 +76,7 @@ jobs:
           .venv/bin/python -m pip install -r requirements.lock
           .venv/bin/python -m pip install --no-deps -e .
           .venv/bin/python -m connected.publish_release --candidate-run "$CANDIDATE_RUN" \
+            --activation-kind "$ACTIVATION_KIND" \
             --approved-incident "$APPROVED_INCIDENT" --rejected-incident "$REJECTED_INCIDENT" \
             --output-dir "$RUNNER_TEMP/connected-release"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

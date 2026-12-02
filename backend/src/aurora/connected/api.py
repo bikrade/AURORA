@@ -9,10 +9,19 @@ from sqlalchemy.exc import SQLAlchemyError
 from aurora import models as m
 from aurora.api import DB, User, app
 from aurora.config import settings
-from aurora.connected.models import ConsumerReceipt, OutboxDelivery
+from aurora.connected.models import ConsumerReceipt, OutboxDelivery, RuntimeGate
 from aurora.connected.releases import ReleaseHistory, history
 
 logger = logging.getLogger("aurora.connected.api")
+
+
+@app.get("/api/connected/admission", include_in_schema=False)
+def activation_admission(db: DB, response: Response) -> dict[str, str | int]:
+    response.headers["Cache-Control"] = "no-store"
+    gate = db.get(RuntimeGate, 1)
+    if settings().environment != "azure" or gate is None:
+        raise HTTPException(503, "Connected admission is unavailable.")
+    return {"schema_version": 1, "admission": "open" if gate.operation is None else "paused"}
 
 
 @app.get("/api/connected/delivery")

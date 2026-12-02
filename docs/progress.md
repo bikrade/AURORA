@@ -15,24 +15,30 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 54% overall; 78% of the first Retail Core release.**
+**Progress estimate: 58% overall; 83% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
-still **0 of 18 scenarios**. [PR #4](https://github.com/bikrade/AURORA/pull/4)
-is open at `e616e14424fe2e566738073f585e0b41b1fa8758`, pending human review
-and merge. The [preceding PR CI](https://github.com/bikrade/AURORA/actions/runs/46870511009)
+still **0 of 18 scenarios**. The owner merged
+[PR #4](https://github.com/bikrade/AURORA/pull/4) into `main` at
+`d6988a08ff69eb1c94f9826de1a22e63fbf92810`. Its reviewed-source head is
+`e616e14424fe2e566738073f585e0b41b1fa8758`; GitHub does not yet show the
+required owner review record for that SHA. The
+[preceding PR CI](https://github.com/bikrade/AURORA/actions/runs/46870511009)
 passed including all three container entrypoints; the parallel branch run
 found a timing-dependent polling test. Corrected it and observed **10/10**
 consecutive local browser runs on the affected case. The latest exact SHA
 passed [Connected PR CI](https://github.com/bikrade/AURORA/actions/runs/46871585415),
 [Connected branch CI](https://github.com/bikrade/AURORA/actions/runs/46871577149),
 and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46871585439).
-All ten GitHub checks are green. An actual owner review and merge are still
-required, followed by separate approval on the `connected` provisioning job.
-Runtime candidate work is tracked on `feat/connected-runtime-release`, separate
-from the foundation PR. [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46872674719)
-and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46872674941)
-also passed for the preceding candidate implementation (`5786dcc`).
+All ten checks were green, and [exact main CI](https://github.com/bikrade/AURORA/actions/runs/46876385643)
+also passed. [Foundation run 46877225973](https://github.com/bikrade/AURORA/actions/runs/46877225973)
+was dispatched on that merge commit. Its public Simulation fingerprint and
+browser preservation check passed. The `provision` job is waiting for human
+`connected` approval; it must also find the exact review record before any
+workload writes.
+[Draft PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
+runtime release work. Its [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46875938873)
+passed at `25ee13a`; later rollback changes require their own checks.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -166,6 +172,15 @@ also passed for the preceding candidate implementation (`5786dcc`).
   mypy and workflow actionlint passed. The Connected frontend again passed
   lint, type-check, build, **73 unit tests** and **30 local browser tests**.
   No post-activation sign-in or rollback was performed.
+- Added protected immutable rollback and a SQL maintenance interlock. It
+  refuses unknown or unresolved releases, drains business writes and
+  unhandled events, pins all four matching hosted role versions, verifies
+  the old build against its newly activated Azure revision, then reopens
+  writes. Interrupted rollback leaves the gate paused for review. Release
+  history retains the original artifact build and records the verified
+  rollback's own run/timestamp. **135 Python tests**, migration round trip,
+  strict type-check, Ruff and workflow actionlint passed. The rollback
+  implementation is not evidence that an Azure rollback ran.
 
 ### Diagram capability evidence
 

@@ -29,6 +29,9 @@ test('real Connected origin serves the exact artifact and refuses anonymous oper
   expect(runtimeResponse.ok()).toBe(true)
   const runtime = parseRuntimeConfig(await runtimeResponse.json())
   expect(runtime.revision).toBe(activation.serving_revisions.frontend)
+  const admission = await request.get('/api/connected/admission')
+  expect(admission.ok()).toBe(true)
+  expect(await admission.json()).toEqual({ schema_version: 1, admission: 'open' })
   expect((await request.get('/api/me')).status()).toBe(401)
   expect((await request.get('/api/connected/runtime')).status()).toBe(401)
 

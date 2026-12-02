@@ -6,11 +6,12 @@ from uuid import UUID
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, inspect, select, text
+from sqlalchemy import Connection, insert, inspect, select, text
 from sqlalchemy.orm import Session
 
 from aurora import models as m
 from aurora.config import settings
+from aurora.connected.models import RuntimeGate
 from aurora.db import engine, validate_azure_sql_url
 from aurora.seed import seed
 
@@ -118,6 +119,9 @@ def grant_user(
         ):
             connection.execute(text(f"GRANT SELECT ON OBJECT::[{table}] TO [{name}]"))
         connection.execute(
+            text(f"GRANT SELECT, UPDATE ON OBJECT::[connected_runtime_gate] TO [{name}]")
+        )
+        connection.execute(
             text(f"GRANT SELECT, INSERT ON OBJECT::[connected_verified_releases] TO [{name}]")
         )
         return
@@ -135,6 +139,7 @@ def grant_user(
             "connected_outbox_delivery",
             "connected_consumer_receipts",
             "connected_verified_releases",
+            "connected_runtime_gate",
         }
     for table in sorted(reads):
         connection.execute(text(f"GRANT SELECT ON OBJECT::[{table}] TO [{name}]"))
@@ -214,6 +219,9 @@ def main() -> None:
             if args.seed_empty:
                 with Session(connection, join_transaction_mode="rollback_only") as db:
                     seed_empty(db)
+            gate = connection.execute(select(RuntimeGate.id).where(RuntimeGate.id == 1)).scalar()
+            if gate is None:
+                connection.execute(insert(RuntimeGate).values(id=1))
             purposes: tuple[Literal["api", "worker", "release"], ...] = ("api", "worker", "release")
             for purpose in purposes:
                 identity = os.environ.get(f"AURORA_CONNECTED_SQL_{purpose.upper()}_OBJECT_ID")
