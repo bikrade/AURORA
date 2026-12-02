@@ -32,6 +32,12 @@ TMPDIR="$PWD/.cache" npm exec --yes --package=node@24 --package=npm@11 -- playwr
 TMPDIR="$PWD/.cache" npm exec --yes --package=node@24 --package=npm@11 -- npm run test:browser
 ```
 
+Connected CI passes `--workers=2` to the same test command. The two
+Playwright projects use separate preview origins, and mutable API fixtures
+are scoped to each test's browser context. No test shares a database.
+The local default, protected deployment checks and frozen Simulation CI
+are unchanged.
+
 `dist/` is the production artifact. **Never deploy `dist-e2e/`.** Only the
 separate `vite.e2e.config.ts` aliases authentication to a test-only module.
 That artifact has a persistent TEST ONLY banner and `verification: test-only`.
