@@ -34,8 +34,10 @@ Status: Approved scope - Connected Core implementation and validation pending; c
   non-secret target variables now identify the approved subscription, tenant,
   environment, group and `swedencentral` region; no deployment approval or
   client identity was added.
-- Feature CI passed, but the deployment workflows are not on `main`. No
-  source promotion, ARM validate/what-if or workload deployment was performed.
+- Feature CI passed and the user-authorized source was subsequently published
+  directly to `main`. All named branches were consolidated while preserving
+  the newer application tree; GitHub listed no open PRs. No ARM validate,
+  what-if or workload deployment was performed.
   See the [recorded gate check](../docs/progress.md#cloud-deployment-gate-check-2026-12-02).
 
 ## Planned components

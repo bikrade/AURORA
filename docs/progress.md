@@ -12,6 +12,21 @@ The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
+## Source consolidation (2026-12-02)
+
+- Published the AURORA 2.0 feature work and Sweden/Connected Core authorization
+  to `main` by a non-force fast-forward at `983a51b`, as explicitly requested.
+- All named local and `origin` branches are now ancestors of `main`. The two
+  unrelated local histories were pre-publication snapshots: their application
+  sources were already included in the published baseline. Verified that the
+  remaining differences were superseded publication documentation and 400
+  removed registry URLs with unchanged package versions and integrity.
+- Merge `7096a08` retains both historical ancestries without changing the
+  current application tree. No branches were deleted and no protections were
+  bypassed. GitHub listed no open pull requests to accept or merge.
+- Source consolidation does not complete Connected Core or enable cloud
+  deployment. The protected-environment gate remains unchanged.
+
 ## Connected Core authorization (2026-12-02)
 
 - The user selected full Connected Core implementation, confirmed the Sweden

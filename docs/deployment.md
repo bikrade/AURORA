@@ -252,9 +252,11 @@ validate and what-if for the Static foundation only. It never writes Azure
 resources. Missing group, permissions or unsupported changes fail the check.
 Source publication does not run Azure preflight.
 
-The Static Demo provisioning/deployment definitions remain on the feature
-branch, not `main`. Passing feature CI is not a release approval; publish
-reviewed changes through a PR before dispatching the `main` workflows.
+The existing Static Demo provisioning/deployment definitions are now on
+`main`, following the user's explicit direct-publication authorization.
+Historical local branches were consolidated without replacing current source.
+Passing source CI is not deployment approval; the `dev` protection and OIDC
+gates still apply before any workload workflow can run.
 
 Local compile without a cloud session or writes:
 
