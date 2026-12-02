@@ -21,6 +21,20 @@ fail closed outside local development. Production cannot be enabled before Entra
 verification and ingress authorization exist. Do not treat local identity as a
 customer-access solution or reuse it in a public deployment.
 
+The Azure API path verifies Microsoft Entra v2 bearer tokens against a fixed
+tenant JWKS/issuer and exact API audience, validates signature and lifetime,
+and requires the `access_as_user` delegated scope and actual assigned app roles.
+App-only tokens cannot become human
+approvers. Cloud mode never uses loopback authentication, role headers or
+forwarded identity assertions. Explicit HTTPS origins and hostnames are
+required. The unauthenticated `/healthz` reports process liveness only.
+
+Azure SQL connections reject passwords, insecure TLS options and SQLite cloud
+configuration. Each physical connection receives a fresh managed-identity
+SQL access token. The Linux backend image includes Microsoft ODBC Driver 18;
+SQL database users and data-plane permissions still require separate setup.
+These controls have offline tests, not live tenant/database acceptance.
+
 Browser Simulation contains only synthetic data and scripted role/tool outputs.
 It is not a production authorization boundary: users control local storage, and
 multiple tabs are not transaction-isolated. Connected records/credentials are

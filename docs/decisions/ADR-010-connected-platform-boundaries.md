@@ -1,6 +1,6 @@
 # ADR-010: Evidence, identities and state in Connected Experience
 
-Status: Accepted design; cloud implementation and authorization pending.
+Status: Accepted design; Connected Core scope approved, cloud implementation incomplete.
 
 Keep [ADR-009](ADR-009-dual-mode-demo.md) unchanged. Supersede the one-container
 target in [ADR-002](ADR-002-agent-hosting.md): four separately publishable

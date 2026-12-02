@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import String, cast, extract, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -15,7 +16,7 @@ from aurora.config import settings
 from aurora.db import session_dependency
 from aurora.readiness import DeploymentReadiness, check_readiness
 from aurora.schemas import DecisionInput, Page, ProposalInput, ScenarioInput
-from aurora.security import Principal, local_principal
+from aurora.security import Principal, authenticated_principal
 from aurora.services import (
     activate,
     analysis,
@@ -29,28 +30,25 @@ from aurora.services import (
 
 logger = logging.getLogger("aurora.api")
 app = FastAPI(title="AURORA Enterprise API", version="0.1.0")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings().allowed_hosts))
 app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"]
+    CORSMiddleware,
+    allow_origins=list(settings().allowed_origins),
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 DB = Annotated[Session, Depends(session_dependency)]
-User = Annotated[Principal, Depends(local_principal)]
+User = Annotated[Principal, Depends(authenticated_principal)]
 
 
 @app.middleware("http")
-async def local_origin_guard(
+async def request_origin_guard(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("origin")
-        if origin is not None and origin not in {
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:4173",
-            "http://127.0.0.1:4173",
-            "http://localhost:8000",
-            "http://127.0.0.1:8000",
-        }:
+        if origin is not None and origin not in settings().allowed_origins:
             return JSONResponse(status_code=403, content={"detail": "Untrusted request origin."})
     return await call_next(request)
 
@@ -64,11 +62,11 @@ async def conflict_handler(request: Request, error: IntegrityError) -> JSONRespo
 
 
 @app.get("/api/health")
-def health(db: DB) -> dict[str, Any]:
+def health(db: DB, _: User) -> dict[str, Any]:
     db.execute(text("SELECT 1"))
     return {
         "status": "ok",
-        "environment": "local",
+        "environment": settings().environment,
         "database": db.bind.dialect.name if db.bind else "",
         "foundry_configured": bool(
             settings().foundry_project_endpoint and settings().foundry_model
@@ -80,13 +78,33 @@ def health(db: DB) -> dict[str, Any]:
 
 
 @app.get("/api/me")
-def me(user: User) -> dict[str, str]:
-    return {"id": user.id, "role": user.role, "authentication": "loopback development only"}
+def me(user: User) -> dict[str, Any]:
+    return {
+        "id": user.id,
+        "role": user.role,
+        "roles": sorted(user.roles or {user.role}),
+        "authentication": (
+            "Microsoft Entra ID"
+            if settings().environment == "azure"
+            else "loopback development only"
+        ),
+    }
+
+
+@app.get("/healthz")
+def process_health() -> dict[str, str]:
+    return {"status": "ok", "component": "api"}
 
 
 @app.get("/api/readiness")
 def readiness(db: DB, user: User, response: Response) -> DeploymentReadiness:
     response.headers["Cache-Control"] = "no-store"
+    if settings().environment == "azure":
+        raise HTTPException(
+            503,
+            "Connected Core end-to-end execution is not verified. "
+            "The local rehearsal is not a cloud readiness substitute.",
+        )
     return check_readiness(db, user)
 
 
@@ -230,7 +248,9 @@ def overview(db: DB, _: User) -> dict[str, Any]:
 
 @app.post(f"/api/scenarios/{LOCAL_REHEARSAL_SCENARIO_ID}")
 def start(body: ScenarioInput, db: DB, user: User) -> dict[str, Any]:
-    return record_dict(activate(db, body.event_id, user))
+    return record_dict(
+        activate(db, body.event_id, user, autonomy_level=int(body.autonomy_level[1]))
+    )
 
 
 @app.get("/api/incidents")

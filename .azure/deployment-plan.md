@@ -64,6 +64,17 @@ Service Bus Standard, Container Apps, ACR and telemetry.
 
 ## Release gates
 
+The safety foundation now has offline tests for Entra verification, SQL
+managed-identity authentication, connected autonomy and the bounded Foundry
+role runner. The migration and local connected browser regression also pass.
+The Linux backend image includes the native SQL driver and defaults to
+fail-closed cloud configuration.
+
+This is not a validated full Connected Core implementation. Browser sign-in,
+durable orchestration/outbox delivery, independently hosted roles, telemetry,
+Connected infrastructure and real Azure SQL/security smoke checks remain
+incomplete. Do not mark the plan `Validated` or deploy the development adapter.
+
 1. Local deterministic business and governance tests, frontend build and browser tests.
 2. Explicit private repository creation approval; push and observe GitHub CI.
 3. Separate approval of subscription, resource inventory, region, ingress

@@ -61,8 +61,11 @@ shared engine and how to add a profile.
 Retail rehearsal. It uses backend records, not browser stubs.
 Unavailable services offer **Switch to Simulation** without silently mixing data
 or replaying a purchase. The local backend includes synthetic seed data; actual
-data requires a populated, schema-compatible database. Genuine Foundry inference
-and production authentication are not implemented yet.
+data requires a populated, schema-compatible database. Backend Entra token
+verification, Azure SQL token authentication and a bounded Foundry role runner
+have focused offline tests. Browser sign-in, durable cloud orchestration and
+hosted-agent deployment are not integrated or verified; no cloud readiness or
+genuine inference has been demonstrated.
 
 ## Architecture Gallery and EBC presentation
 
@@ -87,7 +90,7 @@ See the [briefing guide](docs/ebc-presentation-guide.md) and
 commands, VS Code tasks, portable build, standalone frontend container and Azure
 release gates. Simulation needs only the frontend host, even on Azure.
 
-**Verified locally:** 25 backend tests, 35 frontend unit tests and 41 browser
+**Verified locally:** 96 backend tests, 35 frontend unit tests and 41 browser
 tests; production build, lint, type checks and Static Demo Bicep compilation
 passed. Remote validation is tracked
 in [GitHub Actions](https://github.com/bikrade/AURORA/actions). No Azure deployment

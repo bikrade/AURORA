@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ScenarioInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     event_id: str = Field(min_length=8, max_length=36, pattern=r"^[a-zA-Z0-9-]+$")
+    autonomy_level: Literal["L1", "L2", "L3", "L4"] = "L3"
 
 
 class ProposalInput(BaseModel):

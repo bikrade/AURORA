@@ -12,6 +12,38 @@ The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
+## Connected Core safety foundation (2026-12-02)
+
+- Implemented server-side Entra v2 JWT validation with fixed tenant issuer/JWKS,
+  exact audience, lifetime and actual role checks. App-only tokens and forged
+  identity headers cannot approve transactions; Azure never falls back to the
+  development identity. API hosts/origins are explicit and fail closed.
+- Added encrypted Azure SQL managed-identity connections with fresh access
+  tokens per physical connection. The backend image defaults to cloud mode
+  and includes Microsoft ODBC Driver 18; a new CI job builds it and checks
+  process liveness and refusal of missing cloud identity configuration.
+  Container validation is not a live SQL connection test.
+- Added persisted connected autonomy levels: L1/L2 reject executable proposals,
+  L3 always requires human approval, and L4 refuses amounts above USD 5,000
+  instead of escalating. Existing manual local policy behavior is preserved.
+- Implemented a bounded four-role Foundry runner with role-specific read tools,
+  structured output/evidence validation, measured SDK metadata, conditional
+  execution leases and completed-step reuse. Model failures produce explicit
+  errors, never substitute inference. No real model call or hosted publication
+  was performed.
+- Ruff and format checks, strict mypy and **96 backend tests passed locally**.
+  The checkpoint migration passed upgrade/check/downgrade/re-upgrade checks
+  on a disposable SQLite database, and **8 connected Playwright tests passed**.
+  These tests do not establish Entra, broker, telemetry or Azure SQL acceptance.
+- Recorded `AURORA_OWNER=bikrade`, `AURORA_DEPLOYMENT_PROFILE=connected-core`
+  and `AURORA_MONTHLY_BUDGET_USD=500` in the disabled GitHub environment.
+  No federation, role assignment, new billable Azure resource or URL was created.
+- Full Connected Core remains incomplete: browser sign-in, Service Bus/outbox
+  delivery and consumer receipts, Durable Task orchestration, four hosted
+  endpoints, telemetry/evaluations, Connected templates and cloud smoke tests
+  must be implemented and verified. `/api/readiness` explicitly refuses to
+  advertise the local rehearsal as cloud readiness.
+
 ## Source consolidation (2026-12-02)
 
 - Published the AURORA 2.0 feature work and Sweden/Connected Core authorization
@@ -26,6 +58,9 @@ milestones. No hosted agent or deployed URL is claimed.
   bypassed. GitHub listed no open pull requests to accept or merge.
 - Source consolidation does not complete Connected Core or enable cloud
   deployment. The protected-environment gate remains unchanged.
+- [CI on consolidated main](https://github.com/bikrade/AURORA/actions/runs/46804620914)
+  passed infrastructure-offline, portable-demo and connected-local jobs,
+  including the existing frontend container build and smoke checks.
 
 ## Connected Core authorization (2026-12-02)
 
@@ -259,18 +294,22 @@ chart/network dependency chunk and a dependency's `use no memo` directive.
 - Simulation-only Azure hosting targets the adopted Sweden group but still
   requires reviewed inventory, ingress and verified regional price. No
   workload provisioning/deployment has occurred.
-- Connected cloud deployment requires Entra authentication/authorization, managed
-  identity, SQL users/drivers/concurrency tests and cloud-specific security checks.
-  Current API identity is loopback-only development Administrator.
-- Genuine four-role Agent Framework/Foundry inference and hosting are not
-  implemented; endpoint/model settings do not enable a working agent runtime.
+- Connected cloud deployment requires live Entra/browser sign-in, managed
+  identity, explicit SQL users/concurrency tests and cloud security acceptance.
+  Local development remains loopback-only; tested token-verification and SQL
+  adapters do not establish a deployed identity or database.
+- The four-role runner has offline tests, but real Foundry inference and hosted
+  publication are unverified and not wired to durable event execution.
 - Durable event worker, Service Bus delivery/outbox dispatch, cloud telemetry and
   evaluations are not implemented. Local outbox persistence is not dispatch.
 - Actual customer data requires a schema-compatible populated database; no
   generic enterprise data-ingestion connector is implemented.
-- `azd` is missing and Docker is unavailable locally. Existing Foundry account
-  and project metadata were discovered, but AURORA model deployment, hosted
-  runtime, quota, regional price and OIDC bootstrap remain unverified.
+- Session-local `azd` prerequisites are installed; Docker is unavailable locally.
+  Discovery found a pre-existing Kimi deployment and regional
+  `gpt-4.1-mini` Standard catalog/quota, but neither establishes an accepted
+  AURORA model or real inference. Durable Task supports Sweden Central but its
+  provider is not registered. No regional cost approval or OIDC bootstrap is
+  verified; the budget ceiling is not a current-price estimate or a hard cap.
 
 ## Resume
 

@@ -182,11 +182,18 @@ class Incident(Base):
 
 class Workflow(Base):
     __tablename__ = "workflow_runs"
+    __table_args__ = (
+        CheckConstraint("autonomy_level BETWEEN 1 AND 4", name="ck_workflow_autonomy"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     incident_id: Mapped[str] = mapped_column(ForeignKey("incidents.id"), unique=True)
     state: Mapped[str] = mapped_column(String(30), default="DETECTED")
     version: Mapped[int] = mapped_column(default=0)
     error: Mapped[str] = mapped_column(String(500), default="")
+    execution_mode: Mapped[str] = mapped_column(
+        String(20), default="manual", server_default="manual"
+    )
+    autonomy_level: Mapped[int] = mapped_column(default=3, server_default="3")
 
 
 class AgentExecution(Base):
@@ -199,6 +206,9 @@ class AgentExecution(Base):
     model: Mapped[str] = mapped_column(String(100))
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    lease_token: Mapped[str | None] = mapped_column(String(36))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class AgentMessage(Base):

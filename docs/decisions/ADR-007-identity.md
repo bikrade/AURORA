@@ -1,5 +1,5 @@
 # ADR-007: Identity and authorization
-Status: Local boundary accepted; cloud integration pending.
+Status: Local boundary accepted; cloud verification code tested offline, live integration pending.
 
 Context: Approval and transaction execution must not trust the browser/model.
 Decision: Server-side Entra app roles in cloud, separate workload identities,

@@ -1,7 +1,10 @@
+from uuid import UUID
+
 from aurora.api import app
 from aurora.catalog import scenario_catalog
 from aurora.config import settings
 from aurora.models import BusinessEvent, Quote
+from aurora.security import Principal, authenticated_principal
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 from sqlalchemy import delete
@@ -49,6 +52,24 @@ def test_readiness_is_not_exposed_to_remote_clients() -> None:
         response = remote_client.get("/api/readiness", headers={"X-Role": "Administrator"})
     assert response.status_code == 403
     assert "checks" not in response.json()
+
+
+def test_cloud_api_never_uses_loopback_identity_or_local_readiness(
+    client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings(), "environment", "azure")
+    monkeypatch.setattr(settings(), "entra_tenant_id", UUID("16b3c013-d300-468d-ac64-7eda0820b6d3"))
+    monkeypatch.setattr(settings(), "entra_api_audience", "api://test-only-api")
+    assert client.get("/api/me", headers={"X-Role": "Administrator"}).status_code == 401
+    assert client.get("/api/health").status_code == 401
+    assert client.get("/healthz").json() == {"status": "ok", "component": "api"}
+    app.dependency_overrides[authenticated_principal] = lambda: Principal("entra-user", "Operator")
+    try:
+        response = client.get("/api/readiness")
+        assert response.status_code == 503
+        assert "local rehearsal is not a cloud readiness substitute" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(authenticated_principal)
 
 
 def test_local_event_uses_the_shared_scenario_catalog(client: TestClient, db: Session) -> None:

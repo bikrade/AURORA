@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from aurora import models as m
 from aurora.catalog import local_rehearsal_scenario
+from aurora.config import settings
 from aurora.schemas import MarketData, PolicyResult, SupplierOption
 from aurora.security import Principal, require
 
@@ -58,8 +59,12 @@ def state(session: Session, incident: m.Incident, value: str) -> None:
     workflow.version += 1
 
 
-def activate(session: Session, event_id: str, principal: Principal) -> m.Incident:
+def activate(
+    session: Session, event_id: str, principal: Principal, *, autonomy_level: int = 3
+) -> m.Incident:
     require(principal, "Operator")
+    if autonomy_level not in {1, 2, 3, 4}:
+        raise HTTPException(422, "Autonomy must be between L1 and L4.")
     existing = session.scalar(select(m.Incident).where(m.Incident.event_id == event_id))
     if existing:
         return existing
@@ -68,7 +73,9 @@ def activate(session: Session, event_id: str, principal: Principal) -> m.Inciden
         id=event_id,
         event_type=local_rehearsal_scenario.event_type,
         correlation_id=event_id,
-        source="aurora.local.simulator",
+        source="aurora.connected"
+        if settings().environment == "azure"
+        else "aurora.local.simulator",
         payload={"scenario": "SUPPLIER_DISRUPTION_001", "supplier_id": 1, "days": 14},
     )
     session.add(event)
@@ -82,7 +89,14 @@ def activate(session: Session, event_id: str, principal: Principal) -> m.Inciden
     )
     session.add(incident)
     session.flush()
-    session.add(m.Workflow(incident_id=incident.id, state="DETECTED"))
+    session.add(
+        m.Workflow(
+            incident_id=incident.id,
+            state="DETECTED",
+            execution_mode="connected" if settings().environment == "azure" else "manual",
+            autonomy_level=autonomy_level,
+        )
+    )
     audit(
         session, incident.id, principal.id, "human", "Synthetic supplier disruption event recorded."
     )
@@ -186,6 +200,22 @@ def proposal_digest(proposal: m.Proposal) -> str:
 
 
 def evaluate(session: Session, proposal: m.Proposal) -> PolicyResult:
+    workflow = session.scalar(
+        select(m.Workflow).where(m.Workflow.incident_id == proposal.incident_id)
+    )
+    if workflow is not None and workflow.execution_mode == "connected":
+        if workflow.autonomy_level < 3:
+            return PolicyResult(
+                result="DENIED",
+                policy_ids=["OBSERVE_RECOMMEND_ONLY"],
+                reasons=["L1 and L2 do not authorize an executable proposal."],
+            )
+        if workflow.autonomy_level == 4 and proposal.total_cents > 500000:
+            return PolicyResult(
+                result="DENIED",
+                policy_ids=["AUTO_5000"],
+                reasons=["L4 stops above USD 5,000; it does not escalate to human approval."],
+            )
     supplier = get(session, m.Supplier, proposal.supplier_id)
     budget = get(session, m.Budget, proposal.budget_id)
     quote = get(session, m.Quote, proposal.quote_id)
@@ -226,11 +256,21 @@ def evaluate(session: Session, proposal: m.Proposal) -> PolicyResult:
             policy_ids=[code for code, _ in failed],
             reasons=[reason for _, reason in failed],
         )
-    if proposal.total_cents > 500000:
+    if proposal.total_cents > 500000 or (
+        workflow is not None
+        and workflow.execution_mode == "connected"
+        and workflow.autonomy_level == 3
+    ):
         executive = proposal.total_cents > 2500000
         return PolicyResult(
             result="APPROVAL_REQUIRED",
-            policy_ids=["EXECUTIVE_25000" if executive else "MANAGER_5000"],
+            policy_ids=[
+                "EXECUTIVE_25000"
+                if executive
+                else "L3_HUMAN_APPROVAL"
+                if proposal.total_cents <= 500000
+                else "MANAGER_5000"
+            ],
             reasons=["Human approval is required for this transaction value."],
             required_role="Executive Approver" if executive else "Manager Approver",
         )
@@ -250,6 +290,13 @@ def propose(
 ) -> m.Proposal:
     require(principal, "Operator")
     incident = get(session, m.Incident, incident_id)
+    workflow = session.scalar(select(m.Workflow).where(m.Workflow.incident_id == incident_id))
+    if (
+        workflow is not None
+        and workflow.execution_mode == "connected"
+        and workflow.autonomy_level < 3
+    ):
+        raise HTTPException(409, "L1 and L2 do not create executable proposals.")
     if incident.status not in {"DETECTED", "FAILED", "PLANNING"}:
         raise HTTPException(409, "The incident is not ready for a new proposal.")
     quote = get(session, m.Quote, quote_id)

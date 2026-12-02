@@ -7,7 +7,7 @@ and [operations](deployment.md) before approving any resources.
 | Profile | Scope | Current status |
 |---|---|---|
 | Static Demo | Existing nginx image; one Consumption Container Apps environment and app, Basic ACR, dedicated image-pull identity. No API, tenant data, Log Analytics, model, SQL or queue. | Templates, preflight and manual workflow code. Not provisioned or ARM-validated. |
-| Connected Core | Static frontend plus authenticated API, isolated synthetic Azure SQL data, Service Bus, durable worker and task hubs, four independently published Foundry workloads, model, managed identities, Monitor and budget alerts. | Target only. Do not deploy the local API to cloud ingress. |
+| Connected Core | Static frontend plus authenticated API, isolated synthetic Azure SQL data, Service Bus, durable worker and task hubs, four independently published Foundry workloads, model, managed identities, Monitor and budget alerts. | Safety foundation tested offline; durable delivery, hosted endpoints, browser sign-in, cloud templates and live acceptance incomplete. Not deployable yet. |
 | Enterprise Ecosystem | Connected Core plus explicitly selected services: Fabric capacity/workspace, mirrored tables and approved ingestion, IQ, APIM/Toolboxes, knowledge search, Agent 365, security and private connectivity. | Target only. Each feature needs separate scope/cost/security evidence. |
 
 ## Adopted regional target: Static Demo scope remains gated
