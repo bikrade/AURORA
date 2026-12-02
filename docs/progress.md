@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 48% overall; 70% of the first Retail Core release.**
+**Progress estimate: 54% overall; 78% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. [PR #4](https://github.com/bikrade/AURORA/pull/4)
@@ -30,7 +30,9 @@ and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46871585
 All ten GitHub checks are green. An actual owner review and merge are still
 required, followed by separate approval on the `connected` provisioning job.
 Runtime candidate work is tracked on `feat/connected-runtime-release`, separate
-from the foundation PR.
+from the foundation PR. [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46872674719)
+and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46872674941)
+also passed for the preceding candidate implementation (`5786dcc`).
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -142,6 +144,28 @@ from the foundation PR.
   public Simulation ARM/digest and HTML/asset hash checks passed again;
   three focused public browser journeys also passed after a transient HTTPS
   read timeout. No rollout occurred between the checks.
+- Added the protected Foundry child workflow and phased scope reconciliation
+  for the registry, broker topics/subscriptions, Durable task hub, isolated
+  Insights and new Foundry project. The Foundry workflow compiles and validates
+  Bicep, rejects any What-If modification/deletion and can create only the
+  exact project/model children. It needs no deployment-write permission in
+  the Static resource group. Revalidated with `ProviderNoRbac`: two intended
+  creates only, no existing resource changes. No temporary setup grants,
+  Foundry child deployment or model inference were executed.
+- Added Connected-only browser smoke tests at the actual serving origin and
+  protected release publication. The publisher requires a successful
+  candidate run with both Simulation checks and live browser smoke, rechecks
+  the artifact plus serving revision, and records release history only
+  after checking two actual post-activation Retail L3 incidents in
+  the dedicated SQL database. The deployment timestamp comes from ARM.
+  This is release verification, not full architecture acceptance. The
+  positive verification jobs remain unrun without a Connected origin.
+- Added a fail-closed Entra bootstrap for the exact verified redirect and
+  two distinct, explicitly approved internal operator/approver identities;
+  no users or customers have been assigned. **132 Python tests**, Ruff,
+  mypy and workflow actionlint passed. The Connected frontend again passed
+  lint, type-check, build, **73 unit tests** and **30 local browser tests**.
+  No post-activation sign-in or rollback was performed.
 
 ### Diagram capability evidence
 

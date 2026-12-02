@@ -92,18 +92,28 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    deployment without submitting it again. Stop on unknown ownership,
    authorization failure, another active root deployment or a change outside
    the separate scope. No local deploy as a workaround.
-5. Before runtime deployment, establish the reviewed Foundry child rollout and
-   strictly scoped grants. Use the separate registry and the new child project,
-   not the Static Demo registry or pre-existing Foundry project.
+5. After foundation succeeds, plan the exact post-foundation scopes with
+   `python -m connected.grants --foundation-commit <foundation-merge-sha> --prepare-foundry`.
+   Review that plan, then add `--apply-approved-bootstrap` in an authorized
+   Azure admin session for the already approved isolated bootstrap. Dispatch
+   the protected [Foundry child workflow](../.github/workflows/connected-foundry.yml);
+   it validates/previews Bicep and can create only the two exact children
+   on the adopted account. No deployment-write grant is needed or given
+   in the Static resource group. Once the children are verified, replace
+   `--prepare-foundry` with `--include-foundry` to plan and apply permanent
+   scopes and retire only the two temporary setup role assignments.
    The deployer needs `AcrPush` on the Connected registry and the exact
    project-scoped permission to publish hosted versions; the pull identity
    and child project identity need pull on that registry only. The worker
    needs Service Bus send/receive on the specified topics/subscriptions,
    Durable Task Data Contributor on the task hub, and Foundry Agent Consumer
-   on the four workload endpoints. Use Monitoring Metrics Publisher scoped
-   to `appi-aurora-connected` for the exporting identities; link only the new
-   Foundry project to this isolated telemetry destination. Keep the existing
-   Kimi, project and monitoring configuration unchanged.
+   scoped to the new child project, reserved for the four workloads.
+   [Link the new project](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/trace-ingestion-entra-authentication)
+   to `appi-aurora-connected` using Project Managed Identity, before starting
+   the candidate. Verify Monitoring Metrics Publisher at that Insights
+   component for the project and each platform-created hosting identity
+   before claiming trace ingestion. Keep the existing Kimi, project and
+   monitoring configuration unchanged.
    The role containers run bounded native inference against the approved
    model and do not have SQL access. Validate real published endpoints and
    version identities; no local inference substitution.
@@ -112,8 +122,7 @@ Do not grant roles to the Static Demo identity or use it for Connected.
    protected, serialized job. `aurora.connected.initialize` checks scope and
    provenance, holds a SQL application lock, migrates, seeds and creates exact
    DB users. It refuses unmarked nonempty data. Never use reset or apply
-   migrations to shared data. Populate the actual SPA `/redirect.html` URI
-   and assign approved test principals only after the Connected origin exists.
+   migrations to shared data.
 
 The [first-candidate workflow](../.github/workflows/connected-candidate.yml)
 on the runtime follow-up uses the successful foundation commit, a separate
@@ -122,16 +131,30 @@ It publishes immutable images and invokes the isolated migration job before
 deployment. It refuses to overwrite an existing activation or retry unknown
 SQL jobs. After rollout it compares actual Azure-ready revisions and traffic,
 the artifact and runtime metadata served at HTTPS, and anonymous API 401.
-The uploaded candidate manifest is **not** release acceptance.
+The browser job checks the real origin, exact build/revision, theme, mobile,
+keyboard and anonymous access. The uploaded candidate manifest is **not**
+release acceptance.
 
-The read-only `aurora.connected.acceptance` job checks two real L3 incident
+After the candidate is verified, use `python -m connected.demo_access` with
+the candidate receipt and two distinct approved Entra Member object IDs.
+It previews the exact SPA redirect and direct app assignments. Its explicit
+`--apply-approved-test-access` mode configures only the owned applications.
+No guest, customer, group, privileged directory role or credential is created.
+
+The `aurora.connected.acceptance` job checks two real L3 incident
 IDs from the same commit: human approval plus one received order and exact
 budget accounting, and rejection with no order. It checks all four hosted
 execution results/tool evidence plus SQL broker receipts. It does not replace
 real Entra browser, Azure SQL concurrency, pause/restart, dependency failure,
-telemetry or rollback acceptance. Those checks must succeed before publishing
-an activation with the build ID, serving revision, all digests, Azure timestamp
-and successful workflow run. No verified Connected release row exists.
+telemetry or rollback acceptance. The protected
+[release publication workflow](../.github/workflows/connected-publish.yml)
+requires a successful candidate workflow with both Simulation checks and live
+browser smoke, re-verifies current Azure metadata, and passes the two actual
+post-activation incident IDs to the SQL job. The row is inserted only after
+the evidence is validated. It binds the build ID, serving revision, three
+app image digests, ARM timestamp and successful candidate run. This records
+the verified release activation, not full architecture readiness.
+No verified Connected release row exists yet.
 For rollback, reactivate the last verified digest set and matching role versions
 in a protected job, preserve the forward-compatible schema, re-run the browser
 and cloud checks, and record a new verification timestamp/run for the older

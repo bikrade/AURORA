@@ -273,6 +273,7 @@ def first_candidate(output: Path, foundation_commit: str) -> None:
     )
     candidate = {
         "version": build["version"],
+        "summary": build["summary"],
         "build_id": build["build_id"],
         "commit": sha,
         "source_ref": build["source_ref"],

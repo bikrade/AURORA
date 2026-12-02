@@ -1,0 +1,31 @@
+name: Check unchanged public Simulation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  public-simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m connected.preserve_simulation --public
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        env:
+          AURORA_STATIC_TEST_URL: https://ca-aurora-static.blackriver-9f70cae0.swedencentral.azurecontainerapps.io
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.offline.config.ts

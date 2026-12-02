@@ -1,14 +1,55 @@
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
 import pytest
 from aurora import models as m
 from aurora.agents.contracts import ROLES
 from aurora.config import settings
-from aurora.connected.acceptance import incident_evidence
+from aurora.connected.acceptance import AcceptanceInput, incident_evidence, verify_and_record
 from aurora.connected.events import CONSUMER, envelope_for
-from aurora.connected.models import ConsumerReceipt
+from aurora.connected.models import ConsumerReceipt, VerifiedRelease
+from aurora.connected.releases import ReleaseActivation
 from aurora.security import Principal
 from aurora.services import activate, decide, execute, propose, receive
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+
+def test_release_cannot_publish_incidents_from_before_its_azure_activation(
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings(), "environment", "azure")
+    operator = Principal("test-operator", "Operator")
+    approved = activate(db, m.new_id(), operator, autonomy_level=3)
+    rejected = activate(db, m.new_id(), operator, autonomy_level=3)
+    activation = ReleaseActivation(
+        id="400-1",
+        build_id="gha-400-1",
+        commit="a" * 40,
+        version="2.1.0",
+        source_ref="refs/heads/main",
+        frontend_revision="ca-aurora-connected-web--r400-1",
+        images={
+            name: f"acrauroraconnected.azurecr.io/aurora-connected-{name}@sha256:{'a' * 64}"
+            for name in ("frontend", "api", "worker")
+        },
+        deployed_at=rejected.created_at.replace(tzinfo=UTC) + timedelta(seconds=1),
+        run_id="400",
+        summary="Test-only activation.",
+    )
+    with pytest.raises(RuntimeError, match="must occur after"):
+        verify_and_record(
+            db,
+            AcceptanceInput(
+                approved_incident=UUID(approved.id),
+                rejected_incident=UUID(rejected.id),
+                commit=activation.commit,
+            ),
+            activation,
+            datetime.now(UTC),
+        )
+    assert db.get(VerifiedRelease, activation.id) is None
 
 
 def test_acceptance_rejects_double_reservation_and_missing_delivery(

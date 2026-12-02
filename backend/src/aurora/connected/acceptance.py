@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+from datetime import UTC, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,7 +12,8 @@ from aurora import models as m
 from aurora.agents.contracts import ROLES
 from aurora.config import settings
 from aurora.connected.events import CONSUMER
-from aurora.connected.models import ConsumerReceipt
+from aurora.connected.models import ConsumerReceipt, VerifiedRelease
+from aurora.connected.releases import ReleaseActivation, ReleaseRecord, record_verified_release
 from aurora.db import SessionFactory, validate_azure_sql_url
 from aurora.services import proposal_digest
 
@@ -195,11 +197,35 @@ def verify(db: Session, request: AcceptanceInput) -> dict[str, object]:
     }
 
 
+def verify_and_record(
+    db: Session, request: AcceptanceInput, activation: ReleaseActivation, now: datetime
+) -> dict[str, object]:
+    require(activation.commit == request.commit, "approval evidence belongs to another commit")
+    deployed = activation.deployed_at.replace(tzinfo=None)
+    for incident_id in (request.approved_incident, request.rejected_incident):
+        incident = db.get(m.Incident, str(incident_id))
+        require(
+            incident is not None and incident.created_at >= deployed,
+            "acceptance must occur after the serving activation",
+        )
+    evidence = verify(db, request)
+    existing = db.get(VerifiedRelease, activation.id)
+    record = ReleaseRecord.model_validate(
+        {
+            **activation.model_dump(),
+            "verified_at": existing.verified_at if existing is not None else now,
+        }
+    )
+    record_verified_release(db, record)
+    return {**evidence, "verified_release": record.model_dump(mode="json")}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Read actual Azure SQL acceptance evidence.")
     parser.add_argument("--approved-incident", required=True)
     parser.add_argument("--rejected-incident", required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--release-activation", help="Approved Actions activation receipt JSON.")
     args = parser.parse_args()
     config = settings()
     if (
@@ -215,8 +241,24 @@ def main() -> None:
         or not target.host.startswith("sql-aurora-connected-")
     ):
         parser.error("The evidence reader only accepts the dedicated Connected database.")
+    activation_json = args.release_activation
+    request = AcceptanceInput(
+        approved_incident=UUID(args.approved_incident),
+        rejected_incident=UUID(args.rejected_incident),
+        commit=args.commit,
+    )
     with SessionFactory() as db:
-        print(json.dumps(verify(db, AcceptanceInput.model_validate(vars(args))), sort_keys=True))
+        evidence = (
+            verify_and_record(
+                db,
+                request,
+                ReleaseActivation.model_validate_json(activation_json),
+                datetime.now(UTC),
+            )
+            if activation_json is not None
+            else verify(db, request)
+        )
+        print(json.dumps(evidence, sort_keys=True))
 
 
 if __name__ == "__main__":
