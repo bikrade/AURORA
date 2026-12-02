@@ -16,6 +16,7 @@ MODEL = f"{ACCOUNT}/deployments/{MODEL_DEPLOYMENT}"
 PUBLISHER_ROLE = str(uuid5(NAMESPACE_URL, PROJECT.lower() + "/version-publisher"))
 FOUNDRY_SETUP_ROLE = str(uuid5(NAMESPACE_URL, ACCOUNT.lower() + "/connected-child-setup"))
 FOUNDRY_PREVIEW_ROLE = str(uuid5(NAMESPACE_URL, ACCOUNT.lower() + "/connected-arm-preview"))
+BUDGET_ROLE = str(uuid5(NAMESPACE_URL, SCOPE.lower() + "/budget-alert-operator"))
 FOUNDRY_GROUP_SCOPE = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg-aurora-dev"
 READER = "acdd72a7-3385-48ef-bd42-f606fba81ae7"
 ACR_PUSH = "8311e382-0749-4cb8-b61a-304f252e45ec"
@@ -85,13 +86,19 @@ def plan(outputs: dict, principals: dict[str, str], project_principal: str | Non
 
 
 def ensure_custom_role(
-    role_id: str, name: str, description: str, actions: list[str], data_actions: list[str]
+    role_id: str,
+    name: str,
+    description: str,
+    actions: list[str],
+    data_actions: list[str],
+    *,
+    scope: str = FOUNDRY_GROUP_SCOPE,
 ) -> None:
     role = {
         "roleName": name,
         "description": description,
         "type": "CustomRole",
-        "assignableScopes": [FOUNDRY_GROUP_SCOPE],
+        "assignableScopes": [scope],
         "permissions": [
             {
                 "actions": actions,
@@ -192,8 +199,29 @@ def retire_temporary_setup(principal: str) -> None:
                 az("role", "assignment", "delete", "--ids", item["id"])
 
 
+def make_budget_role() -> None:
+    ensure_custom_role(
+        BUDGET_ROLE,
+        "AURORA Connected budget alert operator",
+        "Read currency and configure email thresholds only within the isolated Connected group.",
+        [
+            "Microsoft.CostManagement/query/action",
+            "Microsoft.CostManagement/budgets/read",
+            "Microsoft.Consumption/budgets/read",
+            "Microsoft.Consumption/budgets/write",
+        ],
+        [],
+        scope=SCOPE,
+    )
+
+
 def reconcile(
-    foundation_commit: str, include_foundry: bool, prepare_foundry: bool, apply: bool
+    foundation_commit: str,
+    include_foundry: bool,
+    prepare_foundry: bool,
+    apply: bool,
+    *,
+    enable_budget: bool = False,
 ) -> dict:
     check_source()
     before = check_live()
@@ -223,6 +251,8 @@ def reconcile(
         if project_principal in principals.values():
             raise RuntimeError("Foundry must not reuse a Connected application identity.")
     grants = plan(outputs, principals, project_principal)
+    if enable_budget:
+        grants.append(Grant(principals["github"], BUDGET_ROLE, SCOPE))
     if prepare_foundry:
         parent = az("resource", "show", "--ids", ACCOUNT, "--api-version", "2025-06-01")
         if (
@@ -239,6 +269,8 @@ def reconcile(
         )
     if apply:
         try:
+            if enable_budget:
+                make_budget_role()
             if prepare_foundry:
                 make_temporary_setup_roles()
             if project_principal:
@@ -261,6 +293,7 @@ def main() -> None:
     foundry = parser.add_mutually_exclusive_group()
     foundry.add_argument("--include-foundry", action="store_true")
     foundry.add_argument("--prepare-foundry", action="store_true")
+    parser.add_argument("--enable-budget", action="store_true")
     parser.add_argument("--apply-approved-bootstrap", action="store_true")
     args = parser.parse_args()
     result = reconcile(
@@ -268,6 +301,7 @@ def main() -> None:
         args.include_foundry,
         args.prepare_foundry,
         args.apply_approved_bootstrap,
+        enable_budget=args.enable_budget,
     )
     print(json.dumps(result, indent=2))
 

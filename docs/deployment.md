@@ -210,6 +210,28 @@ Disruption at L3, inspect the recorded role/tool evidence, use a separate
 approver, and demonstrate exactly one authorization/purchase and a separate
 goods receipt. Explicit Simulation failover transfers no transaction or data.
 
+### Connected spending alert
+
+After foundation deployment, review the additional group-only alert grant
+using `python -m connected.grants --foundation-commit <foundation-merge-sha> --enable-budget`.
+Use `--apply-approved-bootstrap` only for the approved role. Set
+`AURORA_BUDGET_ALERT_CONTACT` as a secret in the protected `connected`
+environment to the explicitly intended internal recipient; never put the
+address in a workflow input, commit, receipt or console log.
+
+Dispatch [Configure isolated Connected spending alerts](../.github/workflows/connected-budget.yml)
+from exact CI-verified, human-reviewed `main` and approve its `connected`
+job. It reads billing currency, checks Azure validate/What-If, and refuses
+unproven USD or changes to any existing budget. If Azure throttles the billing
+query or returns no group usage yet, wait for trustworthy billing evidence
+rather than forcing a USD amount. Confirm the observed thresholds are
+50/80/100% actual and 100% forecast. Configuration is not proof of alert
+delivery. Do not induce charges just to test email.
+
+The alert only covers `rg-aurora-connected`; it excludes charges attributed
+to the adopted Foundry account and does not enforce a cap. No alert has been
+deployed or sent.
+
 ## Browser-only demo (recommended)
 
 Use Node.js 24 and npm 11:

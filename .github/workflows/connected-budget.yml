@@ -1,0 +1,56 @@
+name: Configure isolated Connected spending alerts
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_reference:
+        description: Reviewed isolated Core alert and approved recipient reference
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurora-connected
+  cancel-in-progress: false
+
+jobs:
+  budget:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: connected
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APPROVAL_REFERENCE: ${{ inputs.approval_reference }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      AURORA_DEPLOYMENT_PROFILE: ${{ vars.AURORA_DEPLOYMENT_PROFILE }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Validate billing currency and apply the exact isolated alert only
+        env:
+          AURORA_BUDGET_ALERT_CONTACT: ${{ secrets.AURORA_BUDGET_ALERT_CONTACT }}
+        run: |
+          set -euo pipefail
+          python3 -m connected.budget --receipt "$RUNNER_TEMP/connected-budget.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: connected-budget-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/connected-budget.json
+          if-no-files-found: error

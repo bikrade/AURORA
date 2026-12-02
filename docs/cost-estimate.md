@@ -71,6 +71,15 @@ idleness/retention, SQL/network charges and telemetry in the first real run.
 Abuse, traffic, retries or changed meters can exceed modeled usage. An Azure
 Budget is an alert, not an automatic stop; deploy and test alerts separately.
 
+The [protected Connected alert runbook](deployment.md#connected-spending-alert)
+configures a USD 500 **group-scoped alert** for 50%, 80% and 100% actual usage
+plus 100% forecast. ARM validation and What-If showed the single intended
+create. The subscription billing property reported USD, but the Usage Query
+API returned HTTP 429 during preflight. There is no configured budget or
+observed notification. Keep separate evidence of Foundry costs: usage billed
+to the adopted account in `rg-aurora-dev` is outside the alert's scope. Do not
+give the alert access to the Static Demo group or label it an all-Core cap.
+
 ## Sweden Central: full architecture planning subtotal
 
 Illustration at 1,000 Core demos/month, 730 hours for continuously running

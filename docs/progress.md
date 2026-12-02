@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 60% overall; 85% of the first Retail Core release.**
+**Progress estimate: 61% overall; 86% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -201,6 +201,16 @@ It is ready for human review but is not merged.
   actionlint passed, including denial of an unsafe restart and detection of a
   changed checkpoint. A local CLI invocation was refused. Azure restart and
   post-restart purchase/receipt have not run.
+- Added the separate, protected **resource-group spending alert** with USD
+  500 monthly amount, 50/80/100% actual thresholds and 100% forecast threshold.
+  Read-only billing property returned USD. The subscription and group usage
+  endpoints returned HTTP 429; the automation refuses missing or non-USD
+  evidence instead of assuming currency. Budget inventory returned zero.
+  Read-only ARM validate and What-If found one exact budget create and six
+  ignored managed identities. **146 local Python tests** passed, including
+  rejecting ambiguous billing, out-of-scope changes or recipient drift.
+  No budget, role grant or notification was created. This alert excludes
+  adopted-account Foundry charges and does not cap or stop spending.
 
 ### Diagram capability evidence
 
