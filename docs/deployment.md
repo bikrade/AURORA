@@ -144,6 +144,24 @@ It previews the exact SPA redirect and direct app assignments. Its explicit
 `--apply-approved-test-access` mode configures only the owned applications.
 No guest, customer, group, privileged directory role or credential is created.
 
+For signed-in browser proof, run the manual acceptance harness from
+`connected/web` with the candidate's actual `candidate-activation.json`:
+
+```bash
+AURORA_MANUAL_RETAIL_ACCEPTANCE=1 \
+  AURORA_CLOUD_ACTIVATION_FILE=/absolute/path/to/candidate-activation.json \
+  npx playwright test --config playwright.acceptance.config.ts
+```
+
+It verifies the exact immutable build and serving revision first, then opens
+two independent local browser contexts. Two approved internal humans sign in,
+create the two synthetic L3 cases, and issue all approval, denial and receipt
+actions themselves. No CI secret, credential fixture, token export, recorded
+browser session, screenshot or trace is used. Use the resulting approved and
+rejected incident IDs to run SQL release acceptance. Do not rerun after an
+uncertain transaction until its original event or order has been reconciled.
+This harness does not establish worker restart, concurrency or rollback.
+
 The `aurora.connected.acceptance` job checks two real L3 incident
 IDs from the same commit: human approval plus one received order and exact
 budget accounting, and rejection with no order. It checks all four hosted

@@ -15,7 +15,7 @@ remain separate, incomplete milestones.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 
-**Progress estimate: 58% overall; 83% of the first Retail Core release.**
+**Progress estimate: 59% overall; 84% of the first Retail Core release.**
 These are engineering milestone estimates, not runtime readiness. Audit and
 local implementation have advanced; verified Connected cloud coverage is
 still **0 of 18 scenarios**. The owner merged
@@ -36,9 +36,11 @@ was dispatched on that merge commit. Its public Simulation fingerprint and
 browser preservation check passed. The `provision` job is waiting for human
 `connected` approval; it must also find the exact review record before any
 workload writes.
-[Draft PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
-runtime release work. Its [Connected CI](https://github.com/bikrade/AURORA/actions/runs/46875938873)
-passed at `25ee13a`; later rollback changes require their own checks.
+[PR #5](https://github.com/bikrade/AURORA/pull/5) contains the separate
+runtime release work. All ten checks are green at `2714b5f`, including
+[Connected CI](https://github.com/bikrade/AURORA/actions/runs/46878152147)
+and [existing AURORA CI](https://github.com/bikrade/AURORA/actions/runs/46878152259).
+It is ready for human review but is not merged.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
@@ -181,6 +183,15 @@ passed at `25ee13a`; later rollback changes require their own checks.
   rollback's own run/timestamp. **135 Python tests**, migration round trip,
   strict type-check, Ruff and workflow actionlint passed. The rollback
   implementation is not evidence that an Azure rollback ran.
+- Added the separate, human-operated Retail browser acceptance harness.
+  It validates the deployed commit/build/revision before opening two
+  independent Entra browser contexts, observes the two exact L3 transactions
+  and captures only synthetic record and inference references for SQL
+  acceptance. It never submits an approval or stores authentication state.
+  Frontend lint, builds, **81 unit tests** and **30 local browser tests**
+  passed; the config refused execution without deliberate opt-in, in CI,
+  or against a Simulation receipt. No live sign-in, model call, approval,
+  denial, purchase or receipt was run.
 
 ### Diagram capability evidence
 

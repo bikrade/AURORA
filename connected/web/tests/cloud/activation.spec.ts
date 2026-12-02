@@ -1,18 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { parseRuntimeConfig } from '../../src/contracts/runtime'
 import { match, object } from '../../src/contracts/validate'
+import { readCloudActivation } from './receipt'
 
-interface Activation {
-  origin: string
-  commit: string
-  build_id: string
-  serving_revisions: { frontend: string }
-}
-
-const path = process.env.AURORA_CLOUD_ACTIVATION_FILE
-if (!path) throw new Error('A real Connected activation receipt is required.')
-const activation = JSON.parse(readFileSync(path, 'utf8')) as Activation
+const activation = readCloudActivation()
 
 test('real Connected origin serves the exact artifact and refuses anonymous operations', async ({ page, request }, info) => {
   const buildResponse = await request.get('/build.json')
@@ -22,13 +13,13 @@ test('real Connected origin serves the exact artifact and refuses anonymous oper
   expect(build.schema_version).toBe(1)
   expect(build.environment).toBe('connected')
   expect(build.commit).toBe(activation.commit)
-  expect(build.build_id).toBe(activation.build_id)
+  expect(build.build_id).toBe(activation.buildId)
   expect(build.verification).toBe('github-actions')
 
   const runtimeResponse = await request.get('/runtime.json')
   expect(runtimeResponse.ok()).toBe(true)
   const runtime = parseRuntimeConfig(await runtimeResponse.json())
-  expect(runtime.revision).toBe(activation.serving_revisions.frontend)
+  expect(runtime.revision).toBe(activation.servingRevision)
   const admission = await request.get('/api/connected/admission')
   expect(admission.ok()).toBe(true)
   expect(await admission.json()).toEqual({ schema_version: 1, admission: 'open' })

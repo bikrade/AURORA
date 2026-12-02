@@ -177,3 +177,12 @@ Simulation is only a user-initiated external link to the original public URL,
 with no referrer, query, transaction, event or record transfer. No automatic
 fallback or mutation replay occurs. Cloud deployment and acceptance belong to
 the parent delivery workflow; this package does not provision or deploy.
+
+## Live signed-in acceptance
+
+The [manual acceptance runbook](../../docs/deployment.md#isolated-connected-release)
+uses a verified candidate activation receipt and separate ephemeral browser
+contexts for the two approved Entra users. The test only observes human-issued
+commands and server responses, and never saves authentication state. It is
+disabled by default, rejects Simulation/other origins, and cannot run in CI.
+It is not a substitute for Azure SQL, worker-restart or rollback acceptance.
