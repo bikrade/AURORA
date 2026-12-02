@@ -35,12 +35,12 @@ Entra identity. This proves that specific network and read-authentication path.
 Only a pre-existing model was listed; no AURORA model inference, hosted role,
 or application workflow was invoked.
 
-The end-to-end Connected application cannot presently run against Azure.
-The adopted group has no isolated Azure SQL database, Service Bus or Durable
-Task resources, and those providers are not registered in the subscription.
-The Azure database adapter expects a managed identity, not the developer CLI
+The isolated Azure Connected release is separate from this picker.
+Its foundation is queued in a protected GitHub environment; no Connected
+runtime is verified yet. SQL, Service Bus and Durable Task providers are
+registered, but registration is not proof of running infrastructure. The
+Azure database adapter expects a managed identity, not the developer CLI
 identity. Keep the loopback rehearsal on its isolated synthetic SQLite
-database. Do not point it at existing operational data or weaken cloud
-authentication to make a local run succeed. Browser Entra sign-in, an approved
-model and hosted roles, authorized SQL users, durable delivery and real
-end-to-end acceptance remain separate gates.
+database, and do not point it at operational data or weaken cloud
+authentication. See the [deployment gates](deployment.md#isolated-connected-release)
+and [current evidence](progress.md#connected-isolation-and-release-work-2026-12-02-in-progress).

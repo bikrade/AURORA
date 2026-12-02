@@ -1,8 +1,10 @@
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,6 +25,13 @@ class AcceptanceInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     approved_incident: UUID
     rejected_incident: UUID
+    commit: str = Field(pattern=r"^[a-f0-9]{40}$")
+
+
+class RestartTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    incident_id: UUID
+    approval_id: UUID
     commit: str = Field(pattern=r"^[a-f0-9]{40}$")
 
 
@@ -221,9 +230,9 @@ def verify_and_record(
     return {**evidence, "verified_release": record.model_dump(mode="json")}
 
 
-def check_quiescence(db: Session) -> dict[str, int]:
+def check_quiescence(db: Session, *, paused_incident: str | None = None) -> dict[str, int]:
     """Prevent worker replacement while purchases or durable side effects are unresolved."""
-    open_workflows = db.execute(
+    unfinished = (
         select(func.count())
         .select_from(m.Workflow)
         .where(
@@ -231,7 +240,10 @@ def check_quiescence(db: Session) -> dict[str, int]:
             m.Workflow.state.not_in(("REJECTED", "CANCELLED", "RESOLVED")),
             ~((m.Workflow.autonomy_level.in_((1, 2))) & (m.Workflow.state == "MONITORING")),
         )
-    ).scalar_one()
+    )
+    if paused_incident is not None:
+        unfinished = unfinished.where(m.Workflow.incident_id != paused_incident)
+    open_workflows = db.execute(unfinished).scalar_one()
     unhandled_events = db.execute(
         select(func.count())
         .select_from(m.OutboxEvent)
@@ -246,30 +258,114 @@ def check_quiescence(db: Session) -> dict[str, int]:
     ).scalar_one()
     require(
         open_workflows == 0 and unhandled_events == 0,
-        "drain or reconcile all Connected workflows and broker receipts before rollback",
+        "drain or reconcile all other Connected workflows and broker receipts first",
     )
     return {"open_workflows": open_workflows, "unhandled_events": unhandled_events}
 
 
-def set_maintenance(db: Session, operation: str, *, freeze: bool) -> dict[str, object]:
-    if not re.fullmatch(r"rb[1-9]\d{0,20}-[1-9]\d{0,6}", operation):
-        raise ValueError("An exact rollback operation ID is required.")
+def paused_checkpoint(db: Session, target: RestartTarget, *, freeze: bool) -> str:
+    incident_id = str(target.incident_id)
+    incident = db.get(m.Incident, incident_id)
+    workflow = db.scalar(select(m.Workflow).where(m.Workflow.incident_id == incident_id))
+    require(
+        incident is not None
+        and incident.status == "AWAITING_APPROVAL"
+        and workflow is not None
+        and workflow.state == "AWAITING_APPROVAL"
+        and workflow.execution_mode == "connected"
+        and workflow.autonomy_level == 3,
+        "restart requires the exact durable L3 approval pause",
+    )
+    if workflow is None:
+        raise RuntimeError("The workflow disappeared before restart verification.")
+    proposal = db.scalar(select(m.Proposal).where(m.Proposal.incident_id == incident_id))
+    approval = db.get(m.Approval, str(target.approval_id))
+    deadline = m.utcnow() + timedelta(minutes=8 if freeze else 0)
+    if (
+        proposal is None
+        or proposal.status != "AWAITING_APPROVAL"
+        or approval is None
+        or approval.proposal_id != proposal.id
+        or approval.status != "PENDING"
+        or approval.digest != proposal.digest
+        or proposal.digest != proposal_digest(proposal)
+        or approval.expires_at <= deadline
+    ):
+        raise RuntimeError("The exact bound approval is not pending with enough time left.")
+    require(
+        db.scalar(select(m.PurchaseOrder.id).where(m.PurchaseOrder.proposal_id == proposal.id))
+        is None,
+        "the paused proposal already has an order",
+    )
+    executions = list(
+        db.scalars(
+            select(m.AgentExecution).where(
+                m.AgentExecution.incident_id == incident_id, m.AgentExecution.status == "COMPLETED"
+            )
+        )
+    )
+    require(
+        {record.agent_id for record in executions} == set(ROLES)
+        and all(
+            record.result.get("hosted_release", {}).get("commit") == target.commit
+            and bool(record.result.get("telemetry", {}).get("response_id"))
+            for record in executions
+        ),
+        "the approval pause must belong to this release's four observed role executions",
+    )
+    binding = json.dumps(
+        [
+            incident_id,
+            workflow.id,
+            workflow.version,
+            proposal.id,
+            approval.id,
+            approval.digest,
+            approval.expires_at.isoformat(),
+            sorted(record.id for record in executions),
+        ],
+        separators=(",", ":"),
+    ).encode()
+    return base64.urlsafe_b64encode(hashlib.sha256(binding).digest()).decode().rstrip("=")
+
+
+def set_maintenance(
+    db: Session, operation: str, *, freeze: bool, restart: RestartTarget | None = None
+) -> dict[str, object]:
+    prefix = "rs" if restart is not None else "rb"
+    if not re.fullmatch(rf"{prefix}[1-9]\d{{0,20}}-[1-9]\d{{0,6}}", operation):
+        raise ValueError("An exact protected release operation ID is required.")
     gate = db.execute(select(RuntimeGate.operation).where(RuntimeGate.id == 1)).one_or_none()
     require(gate is not None, "the SQL maintenance gate was never initialized")
     existing: str | None = gate.operation if gate is not None else None
+    owned = existing is not None and (
+        existing.startswith(f"{operation}:") if restart is not None else existing == operation
+    )
     if freeze:
-        require(existing in (None, operation), "a different release operation owns the write gate")
+        require(existing is None or owned, "a different release operation owns the write gate")
     else:
-        require(existing == operation, "only the same observed rollback may reopen writes")
+        require(owned, "only the same observed rollback or restart may reopen writes")
     changed = db.execute(
         update(RuntimeGate)
         .where(RuntimeGate.id == 1, RuntimeGate.operation == existing)
-        .values(operation=operation if freeze else None)
+        .values(operation=operation)
         .returning(RuntimeGate.id)
     ).scalar_one_or_none()
     require(changed == 1, "the release operation lost the write gate")
-    if freeze:
+    updated: str | None = operation if freeze else None
+    if restart is not None:
+        check_quiescence(db, paused_incident=str(restart.incident_id))
+        checkpoint = paused_checkpoint(db, restart, freeze=freeze)
+        exact_binding = f"{operation}:{checkpoint}"
+        require(
+            existing is None or existing == exact_binding,
+            "the exact paused approval checkpoint changed; do not reopen writes",
+        )
+        if freeze:
+            updated = exact_binding
+    elif freeze:
         check_quiescence(db)
+    db.execute(update(RuntimeGate).where(RuntimeGate.id == 1).values(operation=updated))
     db.commit()
     return {"operation": operation, "admission": "paused" if freeze else "open"}
 
@@ -282,6 +378,11 @@ def main() -> None:
     maintenance = parser.add_mutually_exclusive_group()
     maintenance.add_argument("--pause-for-rollback")
     maintenance.add_argument("--reopen-after-rollback")
+    maintenance.add_argument("--pause-for-restart")
+    maintenance.add_argument("--reopen-after-restart")
+    parser.add_argument(
+        "--restart-target", help="Exact incident, approval and serving commit JSON."
+    )
     parser.add_argument("--release-activation", help="Approved Actions activation receipt JSON.")
     args = parser.parse_args()
     config = settings()
@@ -299,13 +400,30 @@ def main() -> None:
     ):
         parser.error("The evidence reader only accepts the dedicated Connected database.")
     acceptance_values = (args.approved_incident, args.rejected_incident, args.commit)
-    operation = args.pause_for_rollback or args.reopen_after_rollback
+    restart_operation = args.pause_for_restart or args.reopen_after_restart
+    operation = args.pause_for_rollback or args.reopen_after_rollback or restart_operation
     if operation:
         if any(acceptance_values) or args.release_activation:
-            parser.error("A rollback maintenance operation cannot publish or accept incident data.")
+            parser.error("A maintenance operation cannot publish or accept incident data.")
+        if bool(restart_operation) != bool(args.restart_target):
+            parser.error("A worker restart requires the exact incident, approval and release.")
+        restart_target = (
+            RestartTarget.model_validate_json(args.restart_target) if args.restart_target else None
+        )
         with SessionFactory() as db:
-            print(json.dumps(set_maintenance(db, operation, freeze=bool(args.pause_for_rollback))))
+            print(
+                json.dumps(
+                    set_maintenance(
+                        db,
+                        operation,
+                        freeze=bool(args.pause_for_rollback or args.pause_for_restart),
+                        restart=restart_target,
+                    )
+                )
+            )
         return
+    if args.restart_target:
+        parser.error("A restart target is only valid for a protected maintenance operation.")
     if not all(acceptance_values):
         parser.error("The approved incident, rejected incident and commit are required.")
     activation_json = args.release_activation

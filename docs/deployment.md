@@ -144,6 +144,38 @@ It previews the exact SPA redirect and direct app assignments. Its explicit
 `--apply-approved-test-access` mode configures only the owned applications.
 No guest, customer, group, privileged directory role or credential is created.
 
+For signed-in browser proof, run the manual acceptance harness from
+`connected/web` with the candidate's actual `candidate-activation.json`:
+
+```bash
+AURORA_MANUAL_RETAIL_ACCEPTANCE=1 \
+  AURORA_CLOUD_ACTIVATION_FILE=/absolute/path/to/candidate-activation.json \
+  npx playwright test --config playwright.acceptance.config.ts
+```
+
+It verifies the exact immutable build and serving revision first, then opens
+two independent local browser contexts. Two approved internal humans sign in,
+create the two synthetic L3 cases, and issue all approval, denial and receipt
+actions themselves. No CI secret, credential fixture, token export, recorded
+browser session, screenshot or trace is used. Use the resulting approved and
+rejected incident IDs to run SQL release acceptance. Do not rerun after an
+uncertain transaction until its original event or order has been reconciled.
+To exercise restart at the approval pause, use the protected
+[worker restart workflow](../.github/workflows/connected-restart-check.yml)
+from reviewed source **included in the candidate build**. Submit the activation
+run, incident ID and pending approval ID shown by the acceptance harness.
+Keep that approval undecided until the exercise succeeds. It takes a SQL
+write fence only if the exact L3 proposal is pending with at least eight
+minutes before expiry, no order, all four executions, and no unrelated
+active incident or undelivered outbox event. It then verifies a replacement
+process on the **same Connected worker revision** and the same SQL checkpoint
+before reopening writes. If the run is interrupted after the fence, keep its
+operation ID and inspect the reconciliation artifact; do not retry an uncertain
+restart or force the gate open. Use the same incident for subsequent human
+approval and receipt; check purchase and reservation separately in SQL.
+Neither browser nor restart observations establish Azure SQL concurrency or
+an Azure rollback.
+
 The `aurora.connected.acceptance` job checks two real L3 incident
 IDs from the same commit: human approval plus one received order and exact
 budget accounting, and rejection with no order. It checks all four hosted
@@ -177,6 +209,28 @@ the release badge, authenticate with assigned Entra access, run Supplier
 Disruption at L3, inspect the recorded role/tool evidence, use a separate
 approver, and demonstrate exactly one authorization/purchase and a separate
 goods receipt. Explicit Simulation failover transfers no transaction or data.
+
+### Connected spending alert
+
+After foundation deployment, review the additional group-only alert grant
+using `python -m connected.grants --foundation-commit <foundation-merge-sha> --enable-budget`.
+Use `--apply-approved-bootstrap` only for the approved role. Set
+`AURORA_BUDGET_ALERT_CONTACT` as a secret in the protected `connected`
+environment to the explicitly intended internal recipient; never put the
+address in a workflow input, commit, receipt or console log.
+
+Dispatch [Configure isolated Connected spending alerts](../.github/workflows/connected-budget.yml)
+from exact CI-verified, human-reviewed `main` and approve its `connected`
+job. It reads billing currency, checks Azure validate/What-If, and refuses
+unproven USD or changes to any existing budget. If Azure throttles the billing
+query or returns no group usage yet, wait for trustworthy billing evidence
+rather than forcing a USD amount. Confirm the observed thresholds are
+50/80/100% actual and 100% forecast. Configuration is not proof of alert
+delivery. Do not induce charges just to test email.
+
+The alert only covers `rg-aurora-connected`; it excludes charges attributed
+to the adopted Foundry account and does not enforce a cap. No alert has been
+deployed or sent.
 
 ## Browser-only demo (recommended)
 

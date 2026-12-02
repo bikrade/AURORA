@@ -1,12 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
+import { readCloudActivation } from './tests/cloud/receipt'
 
-const receipt = process.env.AURORA_CLOUD_ACTIVATION_FILE
-if (!receipt) throw new Error('A real Connected activation receipt is required.')
-const { origin } = JSON.parse(readFileSync(receipt, 'utf8')) as { origin?: unknown }
-if (typeof origin !== 'string' || !/^https:\/\/ca-aurora-connected-web\.[a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(origin)) {
-  throw new Error('Cloud smoke tests only accept the isolated Sweden Central Connected origin.')
-}
+const { origin } = readCloudActivation()
 
 export default defineConfig({
   testDir: './tests/cloud',
