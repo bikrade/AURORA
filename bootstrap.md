@@ -211,9 +211,11 @@ GitHub runners.
 
 ## CI/CD and environment
 
-Target `aurora-dev`, `rg-aurora-dev`, preferred `southeastasia`, project `aurora`,
+Target `aurora-dev`, adopted `rg-aurora-dev` in `swedencentral`, project `aurora`,
 deployment `aurora-reasoning`. Model/version/capacity/owner are configurable.
-Verify hosted region, model quota, data residency and price before approval;
+The user approved the Sweden target on 2026-12-02. Preserve existing Foundry
+and monitoring resources; adoption does not verify model hosting or inference.
+Verify model quota, data residency and regional price before workload approval;
 another geography needs explicit approval.
 
 CI is offline: Ruff/format/mypy/pytest, TypeScript/ESLint/Vitest/build,

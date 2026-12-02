@@ -4,12 +4,46 @@
 
 Source control is hosted in the private
 [AURORA repository](https://github.com/bikrade/AURORA). This is not an application
-deployment. No Azure provisioning or OIDC bootstrap has occurred. Interactive
+deployment. No Static Demo workload provisioning or OIDC bootstrap has occurred. Interactive
 authentication is not proof of GitHub Actions OIDC. Never change shared resources.
 
 Initial read-only discovery found no dedicated AURORA resource group or Foundry
-project. The local Foundry prerequisite check did not pass. No model deployment,
-hosted region, quota, pricing or cloud access is verified.
+project. The [2026-12-02 live gate check](progress.md#cloud-deployment-gate-check-2026-12-02)
+instead found an Enabled subscription and an existing
+`rg-aurora-dev` in `swedencentral` containing Foundry and monitoring resources.
+The user subsequently approved the Sweden target. Only group metadata was
+adopted by merging `Project=AURORA` and `ManagedBy=GitHubActions`; existing
+resource configurations and tags were preserved. The local Foundry prerequisite
+check did not pass; existing resource metadata does not verify AURORA model
+deployment, hosting, quota or pricing.
+
+GitHub partially created `dev` before rejecting required reviewers with
+HTTP 422. Its selected-branch policy now has no allowed branches or tags,
+disabling deployments. Do not configure federation, credentials or Azure
+deployment roles against this placeholder. Resolve reviewer entitlement before
+enabling it.
+
+The following non-secret target coordinates are persisted in the disabled
+`dev` environment:
+
+```text
+AZURE_SUBSCRIPTION_ID=f4174c61-23f2-4e12-b3dd-b449020a99e3
+AZURE_TENANT_ID=16b3c013-d300-468d-ac64-7eda0820b6d3
+AZURE_ENV_NAME=aurora-dev
+AZURE_RESOURCE_GROUP=rg-aurora-dev
+AZURE_LOCATION=swedencentral
+```
+
+The user subsequently approved full Connected Core implementation, `bikrade`
+as owner/reviewer, a USD 500 monthly estimated-cost ceiling, public HTTPS with
+Azure's hostname, and scoped identity bootstrap. Verify actual Sweden pricing,
+runtime behavior and reviewer protections before provisioning. The Bicep
+templates already accept the location parameter; do not recreate or relocate
+the group.
+
+The user explicitly authorized direct, non-force publication of this work to
+`main`. Preserve remote protection rules and deployment approvals; source
+publication is not authorization to approve a protected job as the human.
 
 ## Browser-only demo (recommended)
 
@@ -185,8 +219,9 @@ Apps and a dedicated registry. Foundry, SQL, Service Bus, a worker and backend A
 for it. Retain the startup choice. Configure ingress access controls before
 sharing; do not attach the loopback development identity to cloud ingress.
 
-**Not deployed:** no Azure resource, billable service or OIDC identity has been
-created for AURORA. The local Docker daemon is unavailable. GitHub CI includes
+**Not deployed:** no Static Demo workload, billable service or OIDC identity has
+been created by these workflows. The existing Foundry resources are not a
+Static Demo deployment. The local Docker daemon is unavailable. GitHub CI includes
 a container build and checks for frontend health, SPA deep links and the default
 API failure. See [Actions](https://github.com/bikrade/AURORA/actions) for its
 result. The production static frontend has passed local browser tests.
@@ -217,6 +252,10 @@ validate and what-if for the Static foundation only. It never writes Azure
 resources. Missing group, permissions or unsupported changes fail the check.
 Source publication does not run Azure preflight.
 
+The Static Demo provisioning/deployment definitions remain on the feature
+branch, not `main`. Passing feature CI is not a release approval; publish
+reviewed changes through a PR before dispatching the `main` workflows.
+
 Local compile without a cloud session or writes:
 
 ```bash
@@ -230,10 +269,11 @@ bash -n scripts/azure-static.sh
 2. Observe CI on `main`; use pull requests for follow-up changes. Configure
    the protected `dev` environment only when preparing the Azure release.
 3. Authorize dedicated Entra OIDC bootstrap; no permanent client secret.
-4. Approve subscription, region, inventory, estimate and bootstrap roles.
+4. Retain the adopted Sweden target; approve workload inventory, the Sweden
+   estimate and bootstrap roles.
    Configure non-secret `dev` variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
-   `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME=aurora-dev`, `AZURE_LOCATION`,
-   `AZURE_RESOURCE_GROUP`, `AURORA_OWNER`, and
+   `AZURE_SUBSCRIPTION_ID`, `AZURE_ENV_NAME=aurora-dev`,
+   `AZURE_LOCATION=swedencentral`, `AZURE_RESOURCE_GROUP=rg-aurora-dev`, `AURORA_OWNER`, and
    `AURORA_DEPLOYMENT_PROFILE=static-demo`. Do not bypass reviewer restrictions
    if the private repository plan does not support them.
 5. Run read-only preflight. Compare its preview with the recorded approval.

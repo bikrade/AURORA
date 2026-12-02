@@ -10,14 +10,31 @@ and [operations](deployment.md) before approving any resources.
 | Connected Core | Static frontend plus authenticated API, isolated synthetic Azure SQL data, Service Bus, durable worker and task hubs, four independently published Foundry workloads, model, managed identities, Monitor and budget alerts. | Target only. Do not deploy the local API to cloud ingress. |
 | Enterprise Ecosystem | Connected Core plus explicitly selected services: Fabric capacity/workspace, mirrored tables and approved ingestion, IQ, APIM/Toolboxes, knowledge search, Agent 365, security and private connectivity. | Target only. Each feature needs separate scope/cost/security evidence. |
 
-## Proposed first approval: Static Demo only
+## Adopted regional target: Static Demo scope remains gated
 
-Use `aurora-dev`, dedicated resource group `rg-aurora-dev`, and
-`southeastasia` as a proposal. Confirm an **Enabled** approved subscription
-and that the group is dedicated, provisionable and tagged
-`Project=AURORA, ManagedBy=GitHubActions`. The latest discovery did not find
-that group in the selected subscription and reported `Warned`; it did not
-inspect or change other subscriptions. No `dev` GitHub environment was listed.
+Use `aurora-dev`, existing resource group `rg-aurora-dev`, and
+`swedencentral`, adopted by the user on 2026-12-02. Live ARM reports the
+selected subscription as Enabled, despite stale local CLI `Warned` metadata.
+Merged and verified `Project=AURORA` and `ManagedBy=GitHubActions` on the group
+only. Preserve its existing Foundry and monitoring resource configurations and
+tags; they are not provisioned or managed by the Static Demo templates.
+
+The disabled GitHub `dev` environment now holds the five non-secret target
+coordinates documented in [operations](deployment.md#current-boundary).
+This does not approve workloads, bootstrap roles or public ingress. Verify
+Sweden regional prices before using any [cost estimate](cost-estimate.md).
+
+The user subsequently selected full Connected Core implementation, confirmed
+the group is dedicated to AURORA, and approved scoped identity bootstrap and
+public HTTPS under a USD 500 monthly estimated-cost ceiling. Use `bikrade`
+as owner/reviewer and Azure's hostname. That approval does not establish
+implementation, supported reviewer protections, regional price or cloud
+acceptance. Optional Enterprise Ecosystem services remain out of scope.
+
+GitHub rejected required reviewers for the private repository with HTTP 422.
+The partially created `dev` environment has a selected-branch policy with no
+allowed branches or tags and is disabled. It must not receive federated Azure
+trust until real reviewer protections are supported and configured.
 
 Approve or reject public HTTPS for synthetic demo assets before releasing the
 app. The default container refuses all `/api` requests. If public ingress is
@@ -26,8 +43,9 @@ Review the private repository's entitlement to required reviewers and branch
 restrictions, and require a protected `dev` environment before federating.
 Approval variables are audit guards, not substitutes for reviewer protection.
 
-An authorized administrator bootstraps the dedicated resource group and a
-deployment identity, not a subscription-wide Owner grant. Use Entra federation
+An authorized administrator bootstraps a deployment identity for the adopted
+group, not a subscription-wide Owner grant. Do not recreate the group.
+Use Entra federation
 with subject `repo:OWNER/REPO:environment:dev`. Give the deployment identity
 only the resource-group permissions required for ARM validation, what-if
 and deployment. After provisioning the dedicated registry, separately grant

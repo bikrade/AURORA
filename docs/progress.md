@@ -12,6 +12,63 @@ The website opens in light theme by default.
 Cloud autonomous operation and Azure deployment remain separate, incomplete
 milestones. No hosted agent or deployed URL is claimed.
 
+## Connected Core authorization (2026-12-02)
+
+- The user selected full Connected Core implementation, confirmed the Sweden
+  group is dedicated to AURORA, approved a USD 500 monthly estimate ceiling
+  and public HTTPS using the Azure-provided hostname, and authorized narrowly
+  scoped OIDC identities and role grants. Use `bikrade` as owner/reviewer.
+- Direct, non-force source publication to `main` is explicitly authorized for
+  this work. Do not equate that source authorization with a supported
+  reviewer-protected deployment environment or approve jobs as the human.
+- Continue with isolated synthetic Retail data. No enterprise-data ingestion
+  or optional Fabric, APIM, Search, Agent 365 or security-plan purchase is
+  included. Implementation, regional pricing and cloud acceptance are not
+  complete merely because scope is approved.
+
+## Sweden target adoption (2026-12-02)
+
+- The user approved adopting existing `rg-aurora-dev` in `swedencentral`.
+  Live ARM confirms the selected subscription is Enabled and the group is
+  provisioned. Merged and verified only `Project=AURORA` and
+  `ManagedBy=GitHubActions` on the group. Existing Foundry, monitoring and
+  smart-detection resources were not reconfigured, retagged or recreated.
+- Persisted five non-secret target variables in GitHub `dev`: subscription,
+  tenant, `AZURE_ENV_NAME=aurora-dev`, `AZURE_RESOURCE_GROUP=rg-aurora-dev`
+  and `AZURE_LOCATION=swedencentral`. Its deployment allowlist remains empty;
+  no client identity, federation, role grant or release approval was added.
+- Updated the requirements, deployment plan and operations/profile guidance
+  to the adopted target. The older cost tables remain explicitly labeled
+  Singapore examples; Sweden prices are not yet verified or approved.
+- GitHub reviewer entitlement, reviewed source promotion, scoped identity
+  bootstrap and workload cost/ingress approvals remain open. No ARM validate,
+  what-if, image push or workload deployment was performed.
+
+## Cloud deployment gate check (2026-12-02)
+
+- Live ARM reports the user-selected subscription as **Enabled**. The local
+  Azure CLI profile still reported `Warned`; that cached value is not current
+  subscription-state evidence.
+- `rg-aurora-dev` exists in `swedencentral` and contains a Foundry account and
+  project, Log Analytics and Application Insights. At this earlier check,
+  the group and resources had no AURORA ownership tags. The creation guard
+  stopped without changing them; subsequent approved group adoption is
+  recorded above.
+- GitHub rejected required deployment reviewers with HTTP 422 because the
+  private repository's plan does not support that protection. The failed
+  request partially created `dev`. It is now disabled with a selected-branch
+  policy and a verified empty branch/tag allowlist. This is not a
+  reviewer-protected deployment environment; do not federate an identity or
+  grant Azure deployment permissions to it.
+- The feature commit `28758e2305fa6ec151e5262b8e83c7f3c59ff941` has a
+  [successful GitHub CI run](https://github.com/bikrade/AURORA/actions/runs/46684142802).
+  Its provisioning/deployment workflows are not on `main`. The feature is
+  nine commits and 176 files ahead; no PR or automatic merge was performed.
+  `main` is unprotected and its recorded CI run was cancelled.
+- No Azure resources, identities or role grants were created by this attempt.
+  No ARM validate, what-if, image push or workload deployment was run.
+  Existing Foundry resources do not establish working AURORA inference.
+
 ## Flagship Platform Overview
 
 - Featured card and slide 01 use the two [approved theme assets](architecture-gallery.md#approved-platform-overview-artwork)
@@ -65,9 +122,9 @@ milestones. No hosted agent or deployed URL is claimed.
   with readiness and insights loaded separately. Existing large-chunk and
   dependency-directive warnings remain.
 - First cloud gate: approved group/region/ingress and cost, **Enabled**
-  subscription, protected `dev` and scoped OIDC. The selected subscription
-  was `Warned`, the target resource group was absent and GitHub listed no
-  deployment environments. Local `azd` and the Docker daemon are not available.
+  subscription, protected `dev` and scoped OIDC. Earlier discovery reported
+  `Warned` and no dedicated group; the live findings and remaining blockers
+  are recorded above. Local `azd` and the Docker daemon are not available.
   See [cost](cost-estimate.md) and the independent follow-on work in the
   [backlog](aurora-2.0-modernization.md#implementation-backlog).
 
@@ -181,10 +238,12 @@ chart/network dependency chunk and a dependency's `use no memo` directive.
 
 - Local Docker daemon is unavailable; container build and runtime checks are
   part of the GitHub workflow.
-- Cloud OIDC bootstrap and the protected deployment environment still require
-  separate authorization.
-- Simulation-only Azure hosting still requires approved inventory, ingress,
-  region and verified price. No provisioning/deployment has occurred.
+- Cloud OIDC bootstrap requires a genuinely reviewer-protected deployment
+  environment. Resolve the private repository's reviewer entitlement; the
+  disabled `dev` placeholder is not an approval gate.
+- Simulation-only Azure hosting targets the adopted Sweden group but still
+  requires reviewed inventory, ingress and verified regional price. No
+  workload provisioning/deployment has occurred.
 - Connected cloud deployment requires Entra authentication/authorization, managed
   identity, SQL users/drivers/concurrency tests and cloud-specific security checks.
   Current API identity is loopback-only development Administrator.
@@ -194,8 +253,9 @@ chart/network dependency chunk and a dependency's `use no memo` directive.
   evaluations are not implemented. Local outbox persistence is not dispatch.
 - Actual customer data requires a schema-compatible populated database; no
   generic enterprise data-ingestion connector is implemented.
-- `azd` is missing and Docker is unavailable locally. No Foundry project/model,
-  hosted runtime, model quota, region, price or OIDC bootstrap is verified.
+- `azd` is missing and Docker is unavailable locally. Existing Foundry account
+  and project metadata were discovered, but AURORA model deployment, hosted
+  runtime, quota, regional price and OIDC bootstrap remain unverified.
 
 ## Resume
 

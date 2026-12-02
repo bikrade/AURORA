@@ -1,12 +1,20 @@
 # Preliminary Azure cost estimate
 
-USD public list-rate planning estimate, 2026-12-01, `southeastasia`.
+The adopted deployment target is now `swedencentral` (2026-12-02).
+Sweden regional pricing has not yet been verified or approved. Do not use
+the historical tables below as a Sweden quote or a provisioning approval.
+The user authorized full Connected Core under a USD 500 monthly estimated-cost
+ceiling on 2026-12-02. Stop before provisioning if the verified complete
+estimate exceeds that amount. This is not an enforced bill cap.
+
+Historical USD public list-rate planning estimate, 2026-12-01, `southeastasia`.
 Not a quote, approval, guaranteed bill or test of quota/availability.
 See the [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)
 and [Container Apps billing](https://learn.microsoft.com/en-us/azure/container-apps/billing).
 Recheck selected subscription, credits, SKU support, tax, egress, storage and
-current prices before approval. The existing $150 monthly alert target is
-configurable; it would not cap spend. No budget or resources have been created.
+current prices before approval. The approved $500 monthly estimate ceiling
+does not cap spend. No Static Demo budget or workload resources
+have been created by these workflows.
 
 ## Static Demo: estimated base and usage
 
