@@ -182,19 +182,26 @@ four agent names, and never starts another migration if one already ran.
 If a later operation has an uncertain outcome, reconcile it before any
 retry; this recovery does not cover it.
 
-For the [failed SQL initialization](https://github.com/bikrade/AURORA/actions/runs/46917935701),
-dispatch the reviewed successor with `recover_prior_run=46917935701` and the
-original successful foundation commit. Recovery requires the exact owned jobs,
-image and single failed execution, no verification execution and no Connected
-app. The protected job enables ARM-audience authentication on the dedicated
-registry for [managed-identity image pulls](https://learn.microsoft.com/azure/container-apps/managed-identity-image-pull);
-it does not enable registry admin access, create credentials or change RBAC.
-It updates only the two owned job templates and retries initialization once.
-Under its SQL lock, the initializer refuses any existing schema or seed marker
-before making changes. Its three contained workload users bind to the managed
-identities' **client IDs**, not Entra object IDs. The two prior Foundry builds
-remain intact. If another migration executes or fails, reconcile it rather
-than dispatching again. Only real HTTPS smoke can establish a serving candidate.
+For the [SQL migration failure](https://github.com/bikrade/AURORA/actions/runs/47639914703),
+dispatch the reviewed successor with `recover_prior_run=47639914703` and the
+original successful foundation commit. Both known failed executions and their
+immutable images must match reviewed rollout evidence; the owned jobs must
+match the last failed candidate, with no verification execution or Connected
+app. The isolated registry still needs ARM-audience authentication for
+[managed-identity image pulls](https://learn.microsoft.com/azure/container-apps/managed-identity-image-pull).
+No registry admin access, credentials or RBAC changes are needed.
+
+Recovery updates only the two owned jobs. Under its SQL lock, the initializer
+refuses an existing schema or seed marker and uses one transaction for
+migrations, seed data and contained users. The initializer binds the three
+contained users to managed identity client IDs, not Entra object IDs. The
+reviewed source must first pass CI on disposable SQL Server using the same
+migration, seed, rollback and retry code; SQLite alone cannot cover SQL Server
+migration behavior. That check does not establish Azure Entra connectivity.
+If a new failure occurs, collect logs for the exact execution with
+`az containerapp job logs show --container migrate --execution <execution>`
+before the replica is cleaned up. Reconcile it rather than dispatching again.
+Only real HTTPS smoke can establish a serving candidate.
 
 After the candidate is verified, use `python -m connected.demo_access` with
 the candidate receipt and two distinct approved Entra Member object IDs.

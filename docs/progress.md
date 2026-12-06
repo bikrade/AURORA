@@ -22,13 +22,13 @@ never ran, and ARM lists no Connected apps. Both Simulation preservation jobs
 passed. No historical replica or console logs were available to confirm the
 exact runtime error.
 
-The dedicated registry had ARM-audience authentication disabled, which blocks
-Container Apps' managed-identity image pulls. The recovery enables the required
-setting only on that registry, verifies the exact failed execution and refuses
-to initialize anything other than an empty database. It also binds the SQL
-users to their managed identities' client IDs. A reviewed, protected candidate
-run and its live smoke results are still required; signed-in acceptance remains
-separate.
+The dedicated registry had ARM-audience authentication disabled, contrary to
+the documented Container Apps requirement for managed-identity image pulls.
+Azure SQL metrics nevertheless recorded a successful connection in the first
+failure window; missing logs prevent attributing that failure to the registry.
+The recovery enables the documented setting only on that registry, verifies
+the failed execution and refuses to initialize anything other than an empty
+database. It also binds the SQL users to their managed identities' client IDs.
 
 Local checks passed: 180 Python tests, Ruff, mypy, SQLite migration round trip,
 the Connected web build and 81 web unit tests. Read-only Azure validation and
@@ -36,6 +36,24 @@ What-If proposed only two owned job updates and three Connected app creates.
 The two retained versions for each Foundry role are active. The original
 Simulation still matches its ARM revision, image and HTTPS content fingerprints.
 No Azure changes were applied during this recovery check.
+
+### Second initialization failure and SQL Server validation
+
+[Run 47639914703](https://github.com/bikrade/AURORA/actions/runs/47639914703)
+enabled the registry policy. Container Apps events confirmed a successful
+managed-identity image pull. The new job connected to Azure SQL, acquired the
+initializer lock, then its console reported `NotImplementedError` in Alembic
+revision `453aad8f18a9`: SQLAlchemy's MSSQL dialect does not implement
+`get_unique_constraints`. This is separate from the registry prerequisite.
+The workflow stopped before seeding or deploying an app.
+
+The migration now finds the exact server-named `purchase_orders.proposal_id`
+constraint through SQL Server's catalog and replaces it with a filtered unique
+index, allowing multiple seed orders without proposals. Connected CI runs the
+same SQL migration and first-seed code against disposable SQL Server, then
+verifies rollback and retry, both seed counts and the filtered index. Recovery
+requires both verified failed execution records and refuses any unexpected
+history or nonempty database. No third Azure execution has run.
 
 ## Connected isolation and release work (2026-12-02, in progress)
 

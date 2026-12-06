@@ -92,12 +92,31 @@ def upgrade() -> None:
         "proposed_actions",
         sa.Column("policy_digest", sa.String(length=64), server_default="", nullable=False),
     )
-    if op.get_bind().dialect.name == "mssql":
-        for constraint in sa.inspect(op.get_bind()).get_unique_constraints("purchase_orders"):
-            if constraint["column_names"] == ["proposal_id"]:
-                if not constraint["name"]:
-                    raise RuntimeError("The legacy SQL Server uniqueness constraint is unnamed.")
-                op.drop_constraint(constraint["name"], "purchase_orders", type_="unique")
+    if op.get_context().dialect.name == "mssql":
+        # SQLAlchemy cannot reflect the legacy constraint's server-generated name on MSSQL.
+        op.execute(
+            """
+            DECLARE @constraint sysname, @matches int;
+            SELECT @constraint = MIN(kc.name), @matches = COUNT(*)
+            FROM sys.key_constraints AS kc
+            JOIN sys.index_columns AS ic
+              ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id
+              AND ic.key_ordinal = 1
+            JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+            WHERE kc.parent_object_id = OBJECT_ID(N'dbo.purchase_orders', N'U')
+              AND kc.type = N'UQ' AND c.name = N'proposal_id'
+              AND NOT EXISTS (
+                SELECT 1 FROM sys.index_columns AS extra
+                WHERE extra.object_id = ic.object_id AND extra.index_id = ic.index_id
+                  AND extra.key_ordinal > 1
+              );
+            IF @matches <> 1
+                THROW 51000, 'Expected one legacy purchase order proposal constraint.', 1;
+            DECLARE @drop nvarchar(512) =
+                N'ALTER TABLE [dbo].[purchase_orders] DROP CONSTRAINT ' + QUOTENAME(@constraint);
+            EXEC sys.sp_executesql @drop;
+            """
+        )
     op.create_index(
         "ux_purchase_orders_proposal",
         "purchase_orders",

@@ -97,6 +97,23 @@ jobs:
           curl --fail --silent --show-error --retry 8 --retry-all-errors --max-time 5 \
             "http://$(docker port "$web" 8080/tcp)/build.json" | jq -e --arg sha "$GITHUB_SHA" \
               '.commit == $sha and .verification == "github-actions"'
+      - name: Run Connected migrations and seed on SQL Server
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          network=aurora-ci-sql
+          docker network create --internal "$network"
+          trap 'docker rm --force aurora-ci-sql >/dev/null 2>&1 || true; docker network rm "$network" >/dev/null' EXIT
+          MSSQL_SA_PASSWORD=$(python -c 'import secrets; print("Aa1!" + secrets.token_urlsafe(24))')
+          printf '::add-mask::%s\n' "$MSSQL_SA_PASSWORD"
+          export MSSQL_SA_PASSWORD
+          docker run --detach --network "$network" --name aurora-ci-sql \
+            -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD \
+            mcr.microsoft.com/mssql/server:2022-CU23-ubuntu-22.04@sha256:0ec7739e1c5ec2f57861facbe1f2b74f1d3e147c7c97edf91eeea920c5944d9c
+          AURORA_CI_SQL_PASSWORD="$MSSQL_SA_PASSWORD" \
+          docker run --rm --network "$network" -e AURORA_ENVIRONMENT=local -e AURORA_CI_SQL_PASSWORD \
+            -v "$GITHUB_WORKSPACE/backend/tests/test_connected_mssql.py:/tmp/test_connected_mssql.py:ro" \
+            aurora-connected-api:"$GITHUB_SHA" python /tmp/test_connected_mssql.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
