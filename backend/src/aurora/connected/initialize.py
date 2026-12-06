@@ -183,6 +183,28 @@ def require_safe_target(existing: set[str], marker: str | None, *, first_seed: b
         raise RuntimeError("Unmarked nonempty target; no schema or data changes were attempted.")
 
 
+def initialize_schema(connection: Connection, *, first_seed: bool) -> None:
+    if connection.dialect.name != "mssql" or not connection.in_transaction():
+        raise RuntimeError("Connected initialization requires a SQL Server transaction.")
+    existing = set(inspect(connection).get_table_names(schema="dbo"))
+    marker = connection.execute(
+        text(
+            "SELECT CAST(value AS nvarchar(200)) FROM sys.extended_properties "
+            "WHERE class = 0 AND name = N'AURORA_SYNTHETIC_SEED'"
+        )
+    ).scalar()
+    require_safe_target(existing, marker, first_seed=first_seed)
+    migration = Config("alembic.ini")
+    migration.attributes["connection"] = connection
+    command.upgrade(migration, "head")
+    if first_seed:
+        with Session(connection, join_transaction_mode="rollback_only") as db:
+            seed_empty(db)
+    gate = connection.execute(select(RuntimeGate.id).where(RuntimeGate.id == 1)).scalar()
+    if gate is None:
+        connection.execute(insert(RuntimeGate).values(id=1))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Controlled, serialized Connected SQL migration.")
     parser.add_argument(
@@ -214,30 +236,18 @@ def main() -> None:
             raise RuntimeError("Another migration/seed job owns the SQL application lock.")
         connection.commit()
         try:
-            existing = set(inspect(connection).get_table_names(schema="dbo"))
-            marker = connection.execute(
-                text(
-                    "SELECT CAST(value AS nvarchar(200)) FROM sys.extended_properties "
-                    "WHERE class = 0 AND name = N'AURORA_SYNTHETIC_SEED'"
+            with connection.begin():
+                initialize_schema(connection, first_seed=args.seed_empty)
+                purposes: tuple[Literal["api", "worker", "release"], ...] = (
+                    "api",
+                    "worker",
+                    "release",
                 )
-            ).scalar()
-            require_safe_target(existing, marker, first_seed=args.seed_empty)
-            migration = Config("alembic.ini")
-            migration.attributes["connection"] = connection
-            command.upgrade(migration, "head")
-            if args.seed_empty:
-                with Session(connection, join_transaction_mode="rollback_only") as db:
-                    seed_empty(db)
-            gate = connection.execute(select(RuntimeGate.id).where(RuntimeGate.id == 1)).scalar()
-            if gate is None:
-                connection.execute(insert(RuntimeGate).values(id=1))
-            purposes: tuple[Literal["api", "worker", "release"], ...] = ("api", "worker", "release")
-            for purpose in purposes:
-                client_id = os.environ.get(f"AURORA_CONNECTED_SQL_{purpose.upper()}_CLIENT_ID")
-                if client_id is None:
-                    raise RuntimeError(f"The approved SQL {purpose} identity is missing.")
-                grant_user(connection, f"aurora-connected-{purpose}", client_id, purpose)
-            connection.commit()
+                for purpose in purposes:
+                    client_id = os.environ.get(f"AURORA_CONNECTED_SQL_{purpose.upper()}_CLIENT_ID")
+                    if client_id is None:
+                        raise RuntimeError(f"The approved SQL {purpose} identity is missing.")
+                    grant_user(connection, f"aurora-connected-{purpose}", client_id, purpose)
         finally:
             if connection.in_transaction():
                 connection.rollback()

@@ -18,9 +18,11 @@ from connected.publish_roles import publish, verify_adopted_project
 MIGRATION_JOB = "job-aurora-connected-migrate"
 ACCEPTANCE_JOB = "job-aurora-connected-verify"
 OPERATIONS_JOBS = {MIGRATION_JOB, ACCEPTANCE_JOB}
-FAILED_SQL_RUN = "46917935701"
-FAILED_SQL_EXECUTION = "job-aurora-connected-migrate-1hsuha3"
 PREVIOUS_CPU_RUN = "46912601606"
+SQL_FAILURES = (
+    ("46917935701", "job-aurora-connected-migrate-1hsuha3"),
+    ("47639914703", "job-aurora-connected-migrate-bdskl3q"),
+)
 
 
 def deploy_template(
@@ -229,27 +231,25 @@ def job_executions(job: str) -> list[dict]:
     return command("az", "containerapp", "job", "execution", "list", *job_scope(job))
 
 
-def migration_history(prior_image: str | None) -> None:
+def migration_history(expected: dict[str, str]) -> None:
     executions = job_executions(MIGRATION_JOB)
-    if prior_image is None and not executions:
-        return
-    if prior_image is not None and len(executions) == 1:
-        prior = executions[0]
-        if (
-            prior["name"] == FAILED_SQL_EXECUTION
-            and prior["properties"]["status"] == "Failed"
-            and [container["image"] for container in prior["properties"]["template"]["containers"]]
-            == [prior_image]
-        ):
-            return
-    raise RuntimeError(
-        "Unexpected migration history; reconcile the exact execution before retrying."
-    )
+    matched = {
+        execution["name"]
+        for execution in executions
+        if execution["name"] in expected
+        and execution["properties"]["status"] == "Failed"
+        and [container["image"] for container in execution["properties"]["template"]["containers"]]
+        == [expected[execution["name"]]]
+    }
+    if len(executions) != len(expected) or matched != expected.keys():
+        raise RuntimeError(
+            "Unexpected migration history; reconcile the exact execution before retrying."
+        )
 
 
-def run_migration(expected_image: str, *, prior_image: str | None = None) -> str:
+def run_migration(expected_image: str, prior_executions: dict[str, str]) -> str:
     scope = job_scope(MIGRATION_JOB)
-    migration_history(prior_image)
+    migration_history(prior_executions)
     job_info = command("az", "containerapp", "job", "show", *scope)
     containers = job_info["properties"]["template"]["containers"]
     if len(containers) != 1 or (
@@ -353,22 +353,34 @@ def failed_operations_build(run_id: str) -> tuple[str, str]:
 
 
 def recover_failed_migration(
-    jobs: dict[str, dict], foundation: dict
-) -> tuple[tuple[tuple[str, str], ...], str]:
-    build, deployment = failed_candidate_operations(FAILED_SQL_RUN)
-    params = deployment.get("parameters") or {}
-    image = params.get("backendImage", {}).get("value", "")
+    prior_run: str, jobs: dict[str, dict], foundation: dict
+) -> tuple[tuple[tuple[str, str], ...], dict[str, str]]:
+    if set(jobs) != OPERATIONS_JOBS:
+        raise RuntimeError("The failed candidate's exact pair of owned jobs is required.")
     image_prefix = f"{foundation['registryLoginServer']}/aurora-connected-api@sha256:"
-    if (
-        build[0] != f"gha-{FAILED_SQL_RUN}-1"
-        or deployment["provisioningState"] != "Succeeded"
-        or params.get("seedEmpty", {}).get("value") is not True
-        or re.fullmatch(re.escape(image_prefix) + r"[a-f0-9]{64}", image) is None
-        or set(jobs) != OPERATIONS_JOBS
-    ):
-        raise RuntimeError(
-            "The known failed migration is not backed by its exact operations rollout."
-        )
+    retained = [failed_operations_build(PREVIOUS_CPU_RUN)]
+    prior_executions = {}
+    for run_id, execution in SQL_FAILURES:
+        build, deployment = failed_candidate_operations(run_id)
+        params = deployment.get("parameters") or {}
+        image = params.get("backendImage", {}).get("value", "")
+        if (
+            build[0] != f"gha-{run_id}-1"
+            or deployment["provisioningState"] != "Succeeded"
+            or params.get("seedEmpty", {}).get("value") is not True
+            or re.fullmatch(re.escape(image_prefix) + r"[a-f0-9]{64}", image) is None
+        ):
+            raise RuntimeError(
+                "The known failed migration is not backed by its exact operations rollout."
+            )
+        prior_executions[execution] = image
+        # Starting with the first SQL recovery, role publication waited for a successful seed.
+        if run_id == SQL_FAILURES[0][0]:
+            retained.append(build)
+        if run_id == prior_run:
+            break
+    else:
+        raise RuntimeError("Unknown migration recovery run.")
     for name, job in jobs.items():
         expected_id = f"{SCOPE}/providers/Microsoft.App/jobs/{name}"
         if (
@@ -378,12 +390,12 @@ def recover_failed_migration(
             or [c["image"] for c in job["properties"]["template"]["containers"]] != [image]
         ):
             raise RuntimeError("The existing jobs no longer match the owned failed candidate.")
-    migration_history(image)
+    migration_history(prior_executions)
     if job_executions(ACCEPTANCE_JOB):
         raise RuntimeError(
             "Unexpected Connected verification executions; do not retry initialization."
         )
-    return (failed_operations_build(PREVIOUS_CPU_RUN), build), image
+    return tuple(retained), prior_executions
 
 
 def first_candidate(output: Path, foundation_commit: str, prior_run: str | None = None) -> None:
@@ -404,9 +416,9 @@ def first_candidate(output: Path, foundation_commit: str, prior_run: str | None 
         if item["name"] in OPERATIONS_JOBS
     }
     retained: tuple[tuple[str, str], ...] = ()
-    prior_image: str | None = None
-    if prior_run == FAILED_SQL_RUN:
-        retained, prior_image = recover_failed_migration(jobs, foundation)
+    prior_executions: dict[str, str] = {}
+    if prior_run is not None and any(prior_run == run_id for run_id, _ in SQL_FAILURES):
+        retained, prior_executions = recover_failed_migration(prior_run, jobs, foundation)
     elif jobs:
         raise RuntimeError(
             "A prior runtime operation exists; inspect/reconcile its exact jobs first."
@@ -416,7 +428,7 @@ def first_candidate(output: Path, foundation_commit: str, prior_run: str | None 
     audience = str(UUID(os.environ["ENTRA_API_APP_ID"]))
     spa = str(UUID(os.environ["ENTRA_SPA_CLIENT_ID"]))
     compile_templates(output)
-    ensure_registry_pull_policy(foundation["registryName"], repair=prior_image is not None)
+    ensure_registry_pull_policy(foundation["registryName"], repair=bool(prior_executions))
     build, images = build_images(foundation, sha)
     suffix = "r" + build["build_id"].removeprefix("gha-")
     deploy_template(
@@ -425,9 +437,9 @@ def first_candidate(output: Path, foundation_commit: str, prior_run: str | None 
         suffix,
         {"apiApplicationId": audience, "backendImage": images["api"], "seedEmpty": "true"},
         {f"jobs/{name}" for name in OPERATIONS_JOBS},
-        allow_owned_update=prior_image is not None,
+        allow_owned_update=bool(prior_executions),
     )
-    migration = run_migration(images["api"], prior_image=prior_image)
+    migration = run_migration(images["api"], prior_executions)
     versions = publish(images["role"], build, output, retained=retained)
     role_endpoints = {
         role: {field: info[field] for field in ("version", "commit", "endpoint")}

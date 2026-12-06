@@ -160,19 +160,31 @@ def test_recovery_requires_preservation_and_the_known_pre_seed_failure(
 
 
 @pytest.mark.parametrize(
-    "drift", ["none", "job-image", "execution-image", "extra", "still-running"]
+    "drift", ["none", "job-image", "execution-image", "extra", "missing", "still-running"]
 )
 def test_sql_recovery_accepts_only_the_exact_failed_job(
     monkeypatch: pytest.MonkeyPatch, drift: str
 ) -> None:
-    build = (f"gha-{candidate.FAILED_SQL_RUN}-1", "b" * 40)
     registry = f"acrauroraconnected{SUFFIX}.azurecr.io"
-    image = f"{registry}/aurora-connected-api@sha256:{'c' * 64}"
-    environment = f"{PROVIDERS}/Microsoft.App/managedEnvironments/cae-aurora-connected"
-    deployment = {
-        "provisioningState": "Succeeded",
-        "parameters": {"backendImage": {"value": image}, "seedEmpty": {"value": True}},
+    (first_run, first_execution), (second_run, second_execution) = candidate.SQL_FAILURES
+    builds = {
+        first_run: (f"gha-{first_run}-1", "a" * 40),
+        second_run: (f"gha-{second_run}-1", "b" * 40),
     }
+    images = {
+        first_execution: f"{registry}/aurora-connected-api@sha256:{'c' * 64}",
+        second_execution: f"{registry}/aurora-connected-api@sha256:{'d' * 64}",
+    }
+    image = images[second_execution]
+    environment = f"{PROVIDERS}/Microsoft.App/managedEnvironments/cae-aurora-connected"
+
+    def deployment(run_id: str) -> tuple[tuple[str, str], dict]:
+        ref = images[dict(candidate.SQL_FAILURES)[run_id]]
+        return builds[run_id], {
+            "provisioningState": "Succeeded",
+            "parameters": {"backendImage": {"value": ref}, "seedEmpty": {"value": True}},
+        }
+
     jobs = {
         name: {
             "id": f"{PROVIDERS}/Microsoft.App/jobs/{name}",
@@ -186,28 +198,36 @@ def test_sql_recovery_accepts_only_the_exact_failed_job(
         }
         for name in candidate.OPERATIONS_JOBS
     }
-    prior = {
-        "name": candidate.FAILED_SQL_EXECUTION,
-        "properties": {
-            "status": "Running" if drift == "still-running" else "Failed",
-            "template": {
-                "containers": [{"image": "different" if drift == "execution-image" else image}]
+    prior = [
+        {
+            "name": execution,
+            "properties": {
+                "status": "Running" if drift == "still-running" else "Failed",
+                "template": {
+                    "containers": [{"image": "different" if drift == "execution-image" else ref}]
+                },
             },
-        },
-    }
-    executions = {candidate.MIGRATION_JOB: [prior], candidate.ACCEPTANCE_JOB: []}
+        }
+        for execution, ref in images.items()
+    ]
+    executions = {candidate.MIGRATION_JOB: prior, candidate.ACCEPTANCE_JOB: []}
     if drift == "extra":
-        executions[candidate.MIGRATION_JOB].append(prior)
-    old_build = (f"gha-{candidate.PREVIOUS_CPU_RUN}-1", "a" * 40)
-    monkeypatch.setattr(candidate, "failed_candidate_operations", lambda _: (build, deployment))
+        prior.append(prior[-1])
+    if drift == "missing":
+        prior.pop()
+    old_build = (f"gha-{candidate.PREVIOUS_CPU_RUN}-1", "e" * 40)
+    monkeypatch.setattr(candidate, "failed_candidate_operations", deployment)
     monkeypatch.setattr(candidate, "failed_operations_build", lambda _: old_build)
     monkeypatch.setattr(candidate, "job_executions", executions.__getitem__)
     foundation = {"registryLoginServer": registry, "environmentId": environment}
     if drift == "none":
-        assert candidate.recover_failed_migration(jobs, foundation) == ((old_build, build), image)
+        assert candidate.recover_failed_migration(second_run, jobs, foundation) == (
+            (old_build, builds[first_run]),
+            images,
+        )
     else:
         with pytest.raises(RuntimeError, match="owned failed candidate|migration history"):
-            candidate.recover_failed_migration(jobs, foundation)
+            candidate.recover_failed_migration(second_run, jobs, foundation)
 
 
 @pytest.mark.parametrize(
