@@ -175,17 +175,17 @@ def candidate_version(
     name: str,
     versions: list[AgentVersionDetails],
     current: tuple[str, str],
-    retained: tuple[str, str] | None,
+    retained: tuple[tuple[str, str], ...],
 ) -> AgentVersionDetails | None:
     matched: dict[tuple[str, str], AgentVersionDetails] = {}
     for version in versions:
         metadata = version.metadata or {}
         binding = (metadata.get("aurora_build_id", ""), metadata.get("aurora_commit", ""))
-        if binding not in (current, retained) or binding in matched:
+        if (binding != current and binding not in retained) or binding in matched:
             raise RuntimeError(f"{name} has unexpected or ambiguous hosted versions.")
         matched[binding] = version
-    if retained is not None and (
-        retained not in matched or matched[retained].get("status") != "active"
+    if any(
+        binding not in matched or matched[binding].get("status") != "active" for binding in retained
     ):
         raise RuntimeError(f"{name} does not have the confirmed active version to retain.")
     return matched.get(current)
@@ -221,7 +221,7 @@ def pin_role_version(
 
 
 def publish(
-    image: str, build: dict, output: Path, *, recovered_from: tuple[str, str] | None = None
+    image: str, build: dict, output: Path, *, retained: tuple[tuple[str, str], ...] = ()
 ) -> dict:
     from connected.azure import require_workflow
 
@@ -246,7 +246,7 @@ def publish(
             except ResourceNotFoundError:
                 previous = []
             existing[role] = candidate_version(
-                name, previous, (build["build_id"], build["commit"]), recovered_from
+                name, previous, (build["build_id"], build["commit"]), retained
             )
         for role in ROLES:
             name, label = f"aurora-{role}", f"{build['version']}-{build['build_id']}"
@@ -312,7 +312,7 @@ def publish(
                 "status": "active",
                 "agent_identity": principal,
             }
-        if recovered_from is not None:
+        if retained:
             for role, info in versions.items():
                 name = f"aurora-{role}"
                 endpoint = project.agents.get(agent_name=name).agent_endpoint

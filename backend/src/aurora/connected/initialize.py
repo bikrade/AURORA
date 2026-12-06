@@ -87,12 +87,13 @@ def seed_empty(db: Session) -> bool:
 def grant_user(
     connection: Connection,
     name: str,
-    object_id: str,
+    client_id: str,
     purpose: Literal["api", "worker", "release"],
 ) -> None:
     if purpose not in {"api", "worker", "release"} or name != f"aurora-connected-{purpose}":
         raise ValueError("SQL users must be explicit, allowlisted Connected workloads.")
-    sid = UUID(object_id).bytes_le.hex()
+    # Contained Entra service principals use the application client ID as their SID.
+    sid = UUID(client_id).bytes_le.hex()
     existing = connection.execute(
         text("SELECT CONVERT(varchar(32), sid, 2) FROM sys.database_principals WHERE name=:name"),
         {"name": name},
@@ -100,7 +101,7 @@ def grant_user(
     if existing is None:
         connection.execute(text(f"CREATE USER [{name}] WITH SID=0x{sid}, TYPE=E"))
     elif existing.lower() != sid:
-        raise RuntimeError(f"SQL user {name} already belongs to a different Entra object.")
+        raise RuntimeError(f"SQL user {name} already belongs to a different Entra application.")
     if purpose == "release":
         for table in (
             "incidents",
@@ -169,9 +170,24 @@ def grant_user(
         connection.execute(text(f"GRANT INSERT, UPDATE ON OBJECT::[{table}] TO [{name}]"))
 
 
+def require_safe_target(existing: set[str], marker: str | None, *, first_seed: bool) -> None:
+    if first_seed:
+        if existing or marker is not None:
+            raise RuntimeError(
+                "First initialization requires an empty, unmarked target; "
+                "no schema or seed changes were attempted."
+            )
+    elif not existing:
+        raise RuntimeError("The initial empty target requires --seed-empty.")
+    elif marker != "retail-20261201-v1":
+        raise RuntimeError("Unmarked nonempty target; no schema or data changes were attempted.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Controlled, serialized Connected SQL migration.")
-    parser.add_argument("--seed-empty", action="store_true")
+    parser.add_argument(
+        "--seed-empty", action="store_true", help="Require an empty database and initialize it."
+    )
     args = parser.parse_args()
     config = settings()
     target = validate_azure_sql_url(config.database_url)
@@ -205,14 +221,7 @@ def main() -> None:
                     "WHERE class = 0 AND name = N'AURORA_SYNTHETIC_SEED'"
                 )
             ).scalar()
-            if existing and marker != "retail-20261201-v1":
-                raise RuntimeError(
-                    "Unmarked nonempty target; no schema or data changes were attempted."
-                )
-            if not existing and not args.seed_empty:
-                raise RuntimeError("The initial empty target requires --seed-empty.")
-            if not existing and marker is not None:
-                raise RuntimeError("The seed marker does not match the empty target.")
+            require_safe_target(existing, marker, first_seed=args.seed_empty)
             migration = Config("alembic.ini")
             migration.attributes["connection"] = connection
             command.upgrade(migration, "head")
@@ -224,10 +233,10 @@ def main() -> None:
                 connection.execute(insert(RuntimeGate).values(id=1))
             purposes: tuple[Literal["api", "worker", "release"], ...] = ("api", "worker", "release")
             for purpose in purposes:
-                identity = os.environ.get(f"AURORA_CONNECTED_SQL_{purpose.upper()}_OBJECT_ID")
-                if identity is None:
+                client_id = os.environ.get(f"AURORA_CONNECTED_SQL_{purpose.upper()}_CLIENT_ID")
+                if client_id is None:
                     raise RuntimeError(f"The approved SQL {purpose} identity is missing.")
-                grant_user(connection, f"aurora-connected-{purpose}", identity, purpose)
+                grant_user(connection, f"aurora-connected-{purpose}", client_id, purpose)
             connection.commit()
         finally:
             if connection.in_transaction():

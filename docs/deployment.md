@@ -182,6 +182,20 @@ four agent names, and never starts another migration if one already ran.
 If a later operation has an uncertain outcome, reconcile it before any
 retry; this recovery does not cover it.
 
+For the [failed SQL initialization](https://github.com/bikrade/AURORA/actions/runs/46917935701),
+dispatch the reviewed successor with `recover_prior_run=46917935701` and the
+original successful foundation commit. Recovery requires the exact owned jobs,
+image and single failed execution, no verification execution and no Connected
+app. The protected job enables ARM-audience authentication on the dedicated
+registry for [managed-identity image pulls](https://learn.microsoft.com/azure/container-apps/managed-identity-image-pull);
+it does not enable registry admin access, create credentials or change RBAC.
+It updates only the two owned job templates and retries initialization once.
+Under its SQL lock, the initializer refuses any existing schema or seed marker
+before making changes. Its three contained workload users bind to the managed
+identities' **client IDs**, not Entra object IDs. The two prior Foundry builds
+remain intact. If another migration executes or fails, reconcile it rather
+than dispatching again. Only real HTTPS smoke can establish a serving candidate.
+
 After the candidate is verified, use `python -m connected.demo_access` with
 the candidate receipt and two distinct approved Entra Member object IDs.
 It previews the exact SPA redirect and direct app assignments. Its explicit
