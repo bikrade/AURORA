@@ -69,7 +69,7 @@ def test_child_preview_refuses_existing_changes_and_unrelated_creates() -> None:
 
 
 def test_recovery_keeps_only_the_confirmed_previous_build_and_accepts_one_new_version() -> None:
-    retained = ("gha-123-1", "a" * 40)
+    retained = (("gha-123-1", "a" * 40), ("gha-125-1", "c" * 40))
     repaired = ("gha-124-1", "b" * 40)
 
     def version(number: str, build: tuple[str, str]) -> AgentVersionDetails:
@@ -81,13 +81,16 @@ def test_recovery_keeps_only_the_confirmed_previous_build_and_accepts_one_new_ve
             }
         )
 
-    old, new = version("1", retained), version("2", repaired)
-    assert publish_roles.candidate_version("aurora-finance", [old], repaired, retained) is None
-    assert publish_roles.candidate_version("aurora-finance", [old, new], repaired, retained) is new
+    old = [version(str(index), binding) for index, binding in enumerate(retained, 1)]
+    new = version("3", repaired)
+    assert publish_roles.candidate_version("aurora-finance", old, repaired, retained) is None
+    assert publish_roles.candidate_version("aurora-finance", [*old, new], repaired, retained) is new
+    with pytest.raises(RuntimeError, match="version to retain"):
+        publish_roles.candidate_version("aurora-finance", old[:1], repaired, retained)
     with pytest.raises(RuntimeError, match="unexpected"):
-        publish_roles.candidate_version("aurora-finance", [old], repaired, None)
+        publish_roles.candidate_version("aurora-finance", old, repaired, ())
     with pytest.raises(RuntimeError, match="ambiguous"):
-        publish_roles.candidate_version("aurora-finance", [old, new, new], repaired, retained)
+        publish_roles.candidate_version("aurora-finance", [*old, new, new], repaired, retained)
 
 
 @pytest.mark.parametrize(
@@ -154,6 +157,87 @@ def test_recovery_requires_preservation_and_the_known_pre_seed_failure(
     else:
         assert candidate.failed_operations_build("123") == ("gha-123-1", sha)
         assert reviewed == [sha]
+
+
+@pytest.mark.parametrize(
+    "drift", ["none", "job-image", "execution-image", "extra", "still-running"]
+)
+def test_sql_recovery_accepts_only_the_exact_failed_job(
+    monkeypatch: pytest.MonkeyPatch, drift: str
+) -> None:
+    build = (f"gha-{candidate.FAILED_SQL_RUN}-1", "b" * 40)
+    registry = f"acrauroraconnected{SUFFIX}.azurecr.io"
+    image = f"{registry}/aurora-connected-api@sha256:{'c' * 64}"
+    environment = f"{PROVIDERS}/Microsoft.App/managedEnvironments/cae-aurora-connected"
+    deployment = {
+        "provisioningState": "Succeeded",
+        "parameters": {"backendImage": {"value": image}, "seedEmpty": {"value": True}},
+    }
+    jobs = {
+        name: {
+            "id": f"{PROVIDERS}/Microsoft.App/jobs/{name}",
+            "tags": TAGS,
+            "properties": {
+                "environmentId": environment,
+                "template": {
+                    "containers": [{"image": "different" if drift == "job-image" else image}]
+                },
+            },
+        }
+        for name in candidate.OPERATIONS_JOBS
+    }
+    prior = {
+        "name": candidate.FAILED_SQL_EXECUTION,
+        "properties": {
+            "status": "Running" if drift == "still-running" else "Failed",
+            "template": {
+                "containers": [{"image": "different" if drift == "execution-image" else image}]
+            },
+        },
+    }
+    executions = {candidate.MIGRATION_JOB: [prior], candidate.ACCEPTANCE_JOB: []}
+    if drift == "extra":
+        executions[candidate.MIGRATION_JOB].append(prior)
+    old_build = (f"gha-{candidate.PREVIOUS_CPU_RUN}-1", "a" * 40)
+    monkeypatch.setattr(candidate, "failed_candidate_operations", lambda _: (build, deployment))
+    monkeypatch.setattr(candidate, "failed_operations_build", lambda _: old_build)
+    monkeypatch.setattr(candidate, "job_executions", executions.__getitem__)
+    foundation = {"registryLoginServer": registry, "environmentId": environment}
+    if drift == "none":
+        assert candidate.recover_failed_migration(jobs, foundation) == ((old_build, build), image)
+    else:
+        with pytest.raises(RuntimeError, match="owned failed candidate|migration history"):
+            candidate.recover_failed_migration(jobs, foundation)
+
+
+@pytest.mark.parametrize(
+    "status,repair", [("disabled", False), ("disabled", True), ("enabled", True)]
+)
+def test_registry_arm_policy_only_changes_for_reviewed_recovery(
+    monkeypatch: pytest.MonkeyPatch, status: str, repair: bool
+) -> None:
+    registry = f"acrauroraconnected{SUFFIX}"
+    initial_status = status
+    writes = []
+
+    def acr(*args: str) -> object:
+        nonlocal status
+        assert args[:4] == ("az", "acr", "config", "authentication-as-arm")
+        assert args[5:9] == ("--resource-group", candidate.GROUP, "--registry", registry)
+        if args[4] == "update":
+            assert args[-2:] == ("--status", "enabled")
+            status = "enabled"
+            writes.append(args)
+        return {"status": status}
+
+    monkeypatch.setattr(candidate, "command", acr)
+    if not repair:
+        with pytest.raises(RuntimeError, match="must allow ARM tokens"):
+            candidate.ensure_registry_pull_policy(registry, repair=repair)
+    else:
+        candidate.ensure_registry_pull_policy(registry, repair=repair)
+        assert status == "enabled"
+    assert len(writes) == int(repair and initial_status == "disabled")
 
 
 @pytest.mark.parametrize("existing", ["missing", "owned", "other-target", "key-auth"])

@@ -13,6 +13,30 @@ The [public Static Demo](https://ca-aurora-static.blackriver-9f70cae0.swedencent
 is verified. Connected Core, cloud autonomous operation and hosted agents
 remain separate, incomplete milestones.
 
+## Connected first-candidate recovery (2026-12-06)
+
+The [protected rollout](https://github.com/bikrade/AURORA/actions/runs/46917935701)
+created both jobs, but Azure reports the only initialization execution
+(`job-aurora-connected-migrate-1hsuha3`) as `Failed`. The verification job
+never ran, and ARM lists no Connected apps. Both Simulation preservation jobs
+passed. No historical replica or console logs were available to confirm the
+exact runtime error.
+
+The dedicated registry had ARM-audience authentication disabled, which blocks
+Container Apps' managed-identity image pulls. The recovery enables the required
+setting only on that registry, verifies the exact failed execution and refuses
+to initialize anything other than an empty database. It also binds the SQL
+users to their managed identities' client IDs. A reviewed, protected candidate
+run and its live smoke results are still required; signed-in acceptance remains
+separate.
+
+Local checks passed: 180 Python tests, Ruff, mypy, SQLite migration round trip,
+the Connected web build and 81 web unit tests. Read-only Azure validation and
+What-If proposed only two owned job updates and three Connected app creates.
+The two retained versions for each Foundry role are active. The original
+Simulation still matches its ARM revision, image and HTTPS content fingerprints.
+No Azure changes were applied during this recovery check.
+
 ## Connected isolation and release work (2026-12-02, in progress)
 
 **Progress estimate: 69% overall; 94% of the first Retail Core release.**

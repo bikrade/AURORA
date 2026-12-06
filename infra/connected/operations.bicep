@@ -98,16 +98,16 @@ resource migrate 'Microsoft.App/jobs@2026-01-01' = {
               value: migrationIdentity.properties.clientId
             }
             {
-              name: 'AURORA_CONNECTED_SQL_API_OBJECT_ID'
-              value: apiIdentity.properties.principalId
+              name: 'AURORA_CONNECTED_SQL_API_CLIENT_ID'
+              value: apiIdentity.properties.clientId
             }
             {
-              name: 'AURORA_CONNECTED_SQL_WORKER_OBJECT_ID'
-              value: workerIdentity.properties.principalId
+              name: 'AURORA_CONNECTED_SQL_WORKER_CLIENT_ID'
+              value: workerIdentity.properties.clientId
             }
             {
-              name: 'AURORA_CONNECTED_SQL_RELEASE_OBJECT_ID'
-              value: releaseIdentity.properties.principalId
+              name: 'AURORA_CONNECTED_SQL_RELEASE_CLIENT_ID'
+              value: releaseIdentity.properties.clientId
             }
           ])
         }

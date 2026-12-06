@@ -15,6 +15,13 @@ from connected.bootstrap import GROUP, LOCATION, REPO, SCOPE, TAGS, TENANT, comm
 from connected.preserve_simulation import ROOT, check_public
 from connected.publish_roles import publish, verify_adopted_project
 
+MIGRATION_JOB = "job-aurora-connected-migrate"
+ACCEPTANCE_JOB = "job-aurora-connected-verify"
+OPERATIONS_JOBS = {MIGRATION_JOB, ACCEPTANCE_JOB}
+FAILED_SQL_RUN = "46917935701"
+FAILED_SQL_EXECUTION = "job-aurora-connected-migrate-1hsuha3"
+PREVIOUS_CPU_RUN = "46912601606"
+
 
 def deploy_template(
     output: Path,
@@ -52,8 +59,8 @@ def deploy_template(
             )
         if allow_owned_update:
             existing = command("az", "resource", "show", "--ids", resource_id, "--output", "json")
-            if any(existing["tags"].get(key) != value for key, value in TAGS.items()):
-                raise RuntimeError("Rollback cannot modify resources not owned by Connected.")
+            if any((existing.get("tags") or {}).get(key) != value for key, value in TAGS.items()):
+                raise RuntimeError("Cannot modify resources not owned by Connected.")
     (output / f"{template}-what-if.json").write_text(json.dumps(plan, indent=2))
     command("az", "deployment", "group", "create", *args, "--mode", "Incremental", "--no-wait")
     deadline = time.monotonic() + 1200
@@ -127,6 +134,22 @@ def validate_owned_foundation(commit: str) -> dict:
     return outputs
 
 
+def ensure_registry_pull_policy(registry: str, *, repair: bool = False) -> None:
+    if re.fullmatch(r"acrauroraconnected[a-z0-9]{13}", registry) is None:
+        raise RuntimeError("Only the owned Connected registry may be checked or repaired.")
+    args = ("--resource-group", GROUP, "--registry", registry, "--output", "json")
+    prefix = ("az", "acr", "config", "authentication-as-arm")
+    status = command(*prefix, "show", *args)["status"]
+    if status == "enabled":
+        return
+    if status != "disabled" or not repair:
+        raise RuntimeError("The Connected registry must allow ARM tokens for managed image pulls.")
+    command(*prefix, "update", *args, "--status", "enabled")
+    if command(*prefix, "show", *args)["status"] != "enabled":
+        raise RuntimeError("Azure did not confirm ARM token authentication on Connected ACR.")
+    print("Enabled ARM token authentication on the owned Connected registry.", flush=True)
+
+
 def run_checked(*args: str, cwd: Path = ROOT, timeout: int = 480) -> None:
     subprocess.run(args, cwd=cwd, check=True, timeout=timeout)
 
@@ -198,15 +221,45 @@ def build_images(foundation: dict, sha: str) -> tuple[dict, dict[str, str]]:
     return metadata, refs
 
 
-def run_migration(expected_image: str) -> str:
-    job = "job-aurora-connected-migrate"
-    scope = ["--resource-group", GROUP, "--name", job, "--output", "json"]
-    active = command("az", "containerapp", "job", "execution", "list", *scope)
-    if active:
-        raise RuntimeError("This job already ran; reconcile the exact execution before retrying.")
+def job_scope(job: str) -> tuple[str, ...]:
+    return ("--resource-group", GROUP, "--name", job, "--output", "json")
+
+
+def job_executions(job: str) -> list[dict]:
+    return command("az", "containerapp", "job", "execution", "list", *job_scope(job))
+
+
+def migration_history(prior_image: str | None) -> None:
+    executions = job_executions(MIGRATION_JOB)
+    if prior_image is None and not executions:
+        return
+    if prior_image is not None and len(executions) == 1:
+        prior = executions[0]
+        if (
+            prior["name"] == FAILED_SQL_EXECUTION
+            and prior["properties"]["status"] == "Failed"
+            and [container["image"] for container in prior["properties"]["template"]["containers"]]
+            == [prior_image]
+        ):
+            return
+    raise RuntimeError(
+        "Unexpected migration history; reconcile the exact execution before retrying."
+    )
+
+
+def run_migration(expected_image: str, *, prior_image: str | None = None) -> str:
+    scope = job_scope(MIGRATION_JOB)
+    migration_history(prior_image)
     job_info = command("az", "containerapp", "job", "show", *scope)
-    if job_info["properties"]["template"]["containers"][0]["image"] != expected_image:
-        raise RuntimeError("The migration job does not use this candidate's immutable image.")
+    containers = job_info["properties"]["template"]["containers"]
+    if len(containers) != 1 or (
+        containers[0]["image"] != expected_image
+        or containers[0].get("command") != ["python", "-m", "aurora.connected.initialize"]
+        or containers[0].get("args") != ["--seed-empty"]
+    ):
+        raise RuntimeError(
+            "The migration job must use this candidate's image and empty-seed guard."
+        )
     execution = command("az", "containerapp", "job", "start", *scope)["name"]
     deadline = time.monotonic() + 960
     while time.monotonic() < deadline:
@@ -225,12 +278,15 @@ def run_migration(expected_image: str) -> str:
         if status == "Succeeded":
             return execution
         if status in {"Failed", "Stopped", "Degraded"}:
-            raise RuntimeError("SQL initialization did not pass; do not activate the application.")
+            raise RuntimeError(
+                f"SQL initialization {execution} ended as {status}; "
+                "do not activate the application."
+            )
         time.sleep(15)
     raise TimeoutError(f"Inspect migration execution {execution}; do not start a duplicate.")
 
 
-def failed_operations_build(run_id: str) -> tuple[str, str]:
+def failed_candidate_operations(run_id: str) -> tuple[tuple[str, str], dict]:
     if not re.fullmatch(r"[1-9][0-9]{0,20}", run_id):
         raise ValueError("Provide the original failed Connected candidate run ID.")
     run_path = f"repos/{REPO}/actions/runs/{run_id}"
@@ -276,6 +332,11 @@ def failed_operations_build(run_id: str) -> tuple[str, str]:
         "--output",
         "json",
     )["properties"]
+    return (f"gha-{run_id}-{attempt}", run["head_sha"]), deployment
+
+
+def failed_operations_build(run_id: str) -> tuple[str, str]:
+    build, deployment = failed_candidate_operations(run_id)
     errors = (deployment.get("error") or {}).get("details") or []
     if (
         deployment["provisioningState"] != "Failed"
@@ -288,7 +349,41 @@ def failed_operations_build(run_id: str) -> tuple[str, str]:
         )
     ):
         raise RuntimeError("Recovery is limited to the known pre-migration CPU validation failure.")
-    return f"gha-{run_id}-{attempt}", run["head_sha"]
+    return build
+
+
+def recover_failed_migration(
+    jobs: dict[str, dict], foundation: dict
+) -> tuple[tuple[tuple[str, str], ...], str]:
+    build, deployment = failed_candidate_operations(FAILED_SQL_RUN)
+    params = deployment.get("parameters") or {}
+    image = params.get("backendImage", {}).get("value", "")
+    image_prefix = f"{foundation['registryLoginServer']}/aurora-connected-api@sha256:"
+    if (
+        build[0] != f"gha-{FAILED_SQL_RUN}-1"
+        or deployment["provisioningState"] != "Succeeded"
+        or params.get("seedEmpty", {}).get("value") is not True
+        or re.fullmatch(re.escape(image_prefix) + r"[a-f0-9]{64}", image) is None
+        or set(jobs) != OPERATIONS_JOBS
+    ):
+        raise RuntimeError(
+            "The known failed migration is not backed by its exact operations rollout."
+        )
+    for name, job in jobs.items():
+        expected_id = f"{SCOPE}/providers/Microsoft.App/jobs/{name}"
+        if (
+            job["id"].lower() != expected_id.lower()
+            or any((job.get("tags") or {}).get(key) != value for key, value in TAGS.items())
+            or job["properties"]["environmentId"].lower() != foundation["environmentId"].lower()
+            or [c["image"] for c in job["properties"]["template"]["containers"]] != [image]
+        ):
+            raise RuntimeError("The existing jobs no longer match the owned failed candidate.")
+    migration_history(image)
+    if job_executions(ACCEPTANCE_JOB):
+        raise RuntimeError(
+            "Unexpected Connected verification executions; do not retry initialization."
+        )
+    return (failed_operations_build(PREVIOUS_CPU_RUN), build), image
 
 
 def first_candidate(output: Path, foundation_commit: str, prior_run: str | None = None) -> None:
@@ -301,31 +396,39 @@ def first_candidate(output: Path, foundation_commit: str, prior_run: str | None 
         raise RuntimeError(
             "First candidate cannot replace a live revision. Inspect the prior release."
         )
-    jobs = command(
-        "az", "containerapp", "job", "list", "--resource-group", GROUP, "--output", "json"
-    )
-    if any(
-        item["name"] in {"job-aurora-connected-migrate", "job-aurora-connected-verify"}
-        for item in jobs
-    ):
+    jobs = {
+        item["name"]: item
+        for item in command(
+            "az", "containerapp", "job", "list", "--resource-group", GROUP, "--output", "json"
+        )
+        if item["name"] in OPERATIONS_JOBS
+    }
+    retained: tuple[tuple[str, str], ...] = ()
+    prior_image: str | None = None
+    if prior_run == FAILED_SQL_RUN:
+        retained, prior_image = recover_failed_migration(jobs, foundation)
+    elif jobs:
         raise RuntimeError(
             "A prior runtime operation exists; inspect/reconcile its exact jobs first."
         )
+    elif prior_run:
+        retained = (failed_operations_build(prior_run),)
     audience = str(UUID(os.environ["ENTRA_API_APP_ID"]))
     spa = str(UUID(os.environ["ENTRA_SPA_CLIENT_ID"]))
-    recovered_from = failed_operations_build(prior_run) if prior_run else None
     compile_templates(output)
+    ensure_registry_pull_policy(foundation["registryName"], repair=prior_image is not None)
     build, images = build_images(foundation, sha)
-    versions = publish(images["role"], build, output, recovered_from=recovered_from)
     suffix = "r" + build["build_id"].removeprefix("gha-")
     deploy_template(
         output,
         "operations",
         suffix,
         {"apiApplicationId": audience, "backendImage": images["api"], "seedEmpty": "true"},
-        {"jobs/job-aurora-connected-migrate", "jobs/job-aurora-connected-verify"},
+        {f"jobs/{name}" for name in OPERATIONS_JOBS},
+        allow_owned_update=prior_image is not None,
     )
-    migration = run_migration(images["api"])
+    migration = run_migration(images["api"], prior_image=prior_image)
+    versions = publish(images["role"], build, output, retained=retained)
     role_endpoints = {
         role: {field: info[field] for field in ("version", "commit", "endpoint")}
         for role, info in versions.items()

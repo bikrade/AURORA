@@ -59,6 +59,8 @@ module registry 'br/public:avm/res/container-registry/registry:0.13.3' = {
     acrSku: 'Basic'
     acrAdminUserEnabled: false
     anonymousPullEnabled: false
+    // Container Apps needs ARM-audience tokens for managed-identity image pulls.
+    azureADAuthenticationAsArmPolicyStatus: 'enabled'
     // Explicit public access makes this AVM send network rules that Basic does not support.
     enableTelemetry: false
     tags: tags

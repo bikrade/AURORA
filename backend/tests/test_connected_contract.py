@@ -1,10 +1,9 @@
 from unittest.mock import Mock
 
 import pytest
-from aurora import models as m
 from aurora.config import settings
 from aurora.connected import api
-from aurora.connected.initialize import grant_user
+from aurora.connected.initialize import grant_user, require_safe_target
 from fastapi import Response
 from sqlalchemy.orm import Session
 
@@ -32,8 +31,17 @@ def test_only_the_worker_sql_identity_can_write_role_and_tool_records() -> None:
     for purpose in ("api", "worker"):
         connection = Mock()
         connection.execute.return_value.scalar.return_value = None
-        grant_user(connection, f"aurora-connected-{purpose}", m.new_id(), purpose)
+        grant_user(
+            connection,
+            f"aurora-connected-{purpose}",
+            "00112233-4455-6677-8899-aabbccddeeff",
+            purpose,
+        )
         statements = [str(call.args[0]) for call in connection.execute.call_args_list]
+        assert (
+            f"CREATE USER [aurora-connected-{purpose}] "
+            "WITH SID=0x33221100554477668899aabbccddeeff, TYPE=E"
+        ) in statements
         for table in ("agent_executions", "tool_executions"):
             granted = any(
                 f"GRANT INSERT, UPDATE ON OBJECT::[{table}]" in statement
@@ -45,3 +53,15 @@ def test_only_the_worker_sql_identity_can_write_role_and_tool_records() -> None:
                 "GRANT INSERT, UPDATE ON OBJECT::[procurement_budgets]" in statement
                 for statement in statements
             )
+
+
+@pytest.mark.parametrize(
+    "tables,marker",
+    [({"alembic_version"}, None), ({"countries"}, "retail-20261201-v1"), (set(), "stale")],
+)
+def test_first_seed_refuses_remaining_schema_or_marker(
+    tables: set[str], marker: str | None
+) -> None:
+    with pytest.raises(RuntimeError, match="empty, unmarked target"):
+        require_safe_target(tables, marker, first_seed=True)
+    require_safe_target(set(), None, first_seed=True)
