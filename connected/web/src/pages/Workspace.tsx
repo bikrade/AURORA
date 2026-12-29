@@ -1,32 +1,29 @@
 import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, Cloud, Eye, Hand, Lightbulb, Play, RefreshCw, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Cloud, RefreshCw, ShieldCheck } from 'lucide-react'
 import { createApi, RequestError } from '../api'
 import { useAuth } from '../auth/context'
-import type { Approval, AutonomyLevel, IncidentDetail } from '../contracts/api'
-import { date, label, money } from '../format'
+import type { Approval, IncidentDetail, StartCommand } from '../contracts/api'
+import { date, label, money, receiptLabels } from '../format'
 import { readCommandReference, saveCommandReference, type CommandReference } from '../journal'
 import { boundedReadInterval, maximumAutomaticReads } from '../polling'
 import { ConfirmationDialog } from '../ui/ConfirmationDialog'
 import { Badge, Button, Card, Empty, Failure, Footer, Loading, SimulationLink } from '../ui/Primitives'
+import { AzureEvidencePanel } from './AzureEvidence'
 import { ApprovalFacts, ApprovalsView, ExecutionsView, IncidentView } from './RecordViews'
+import { ScenarioPicker, type RunChoice } from './ScenarioPicker'
 
 type Selection = { kind: 'decision'; approval: Approval; decision: 'APPROVED' | 'REJECTED' } | { kind: 'receipt'; incident: IncidentDetail }
-type Command = { kind: 'start'; eventId: string; level: AutonomyLevel } | Selection
+type Command = { kind: 'start'; start: StartCommand } | Selection
 
-const levels: { value: AutonomyLevel; name: string; detail: string; icon: typeof Eye }[] = [
-  { value: 'L1', name: 'Observe', detail: 'Read evidence only. No proposal or purchase.', icon: Eye },
-  { value: 'L2', name: 'Advise', detail: 'Recommend a response. No executable proposal.', icon: Lightbulb },
-  { value: 'L3', name: 'Human approval', detail: 'Pause for a binding, authorized human decision.', icon: Hand },
-  { value: 'L4', name: 'Within limits', detail: 'At most USD 5,000, within server policy and budget. Above-limit actions stop.', icon: ShieldCheck },
-]
+const settled = ['RESOLVED', 'REJECTED', 'FAILED', 'CANCELLED', 'OBSERVED', 'RECOMMENDED']
 
 function commandReference(command: Command): CommandReference {
   return {
     id: crypto.randomUUID(), kind: command.kind, phase: 'pending',
-    reference: command.kind === 'start' ? command.eventId : command.kind === 'decision' ? command.approval.id : command.incident.id,
-    event_id: command.kind === 'start' ? command.eventId : command.kind === 'receipt' ? command.incident.event_id ?? null : null,
+    reference: command.kind === 'start' ? command.start.eventId : command.kind === 'decision' ? command.approval.id : command.incident.id,
+    event_id: command.kind === 'start' ? command.start.eventId : command.kind === 'receipt' ? command.incident.event_id ?? null : null,
     target_status: command.kind === 'decision' ? command.decision : command.kind === 'receipt' ? 'RECEIVED' : null,
   }
 }
@@ -38,7 +35,8 @@ export function Workspace() {
   const location = useLocation()
   const navigate = useNavigate()
   const selectedId = /^\/incidents\/([A-Za-z0-9_-]+)$/.exec(location.pathname)?.[1]
-  const [level, setLevel] = useState<AutonomyLevel>('L3')
+  const [industryId, setIndustryId] = useState('retail')
+  const [choice, setChoice] = useState<RunChoice>({ scenarioId: 'supplier-disruption', level: 'L3', injectFailure: false, resetBaseline: true })
   const [selection, setSelection] = useState<Selection | null>(null)
   const [journal, setJournalState] = useState<CommandReference | null>(readCommandReference)
   const journalRef = useRef(journal)
@@ -55,7 +53,13 @@ export function Workspace() {
   const executions = useQuery({ queryKey: ['connected', 'executions'], queryFn: ({ signal }) => api.executions(signal), enabled, refetchInterval: boundedReadInterval })
   const incident = useQuery({
     queryKey: ['connected', 'incident', selectedId], queryFn: ({ signal }) => api.incident(selectedId!, signal), enabled: enabled && Boolean(selectedId),
-    refetchInterval: (query) => query.state.data && ['RESOLVED', 'REJECTED', 'FAILED', 'CANCELLED', 'OBSERVED', 'RECOMMENDED'].includes(query.state.data.status) ? false : boundedReadInterval(query),
+    refetchInterval: (query) => query.state.data && settled.includes(query.state.data.status) ? false : boundedReadInterval(query),
+  })
+  const catalog = useQuery({ queryKey: ['connected', 'catalog'], queryFn: ({ signal }) => api.catalog(signal), enabled })
+  const summary = useQuery({ queryKey: ['connected', 'summary'], queryFn: ({ signal }) => api.summary(signal), enabled, refetchInterval: boundedReadInterval })
+  const evidence = useQuery({
+    queryKey: ['connected', 'evidence', selectedId], queryFn: ({ signal }) => api.evidence(selectedId!, signal), enabled: enabled && Boolean(selectedId),
+    refetchInterval: (query) => incident.data && settled.includes(incident.data.status) ? false : boundedReadInterval(query),
   })
 
   function setJournal(value: CommandReference | null) {
@@ -67,14 +71,14 @@ export function Workspace() {
   const mutation = useMutation({
     retry: false,
     mutationFn: async (command: Command) => {
-      if (command.kind === 'start') return { kind: 'start' as const, record: await api.start(command.eventId, command.level) }
+      if (command.kind === 'start') return { kind: 'start' as const, record: await api.start(command.start) }
       if (command.kind === 'decision') return { kind: 'decision' as const, record: await api.decide(command.approval.id, command.decision, command.approval.digest) }
       return { kind: 'receipt' as const, record: await api.receive(command.incident.id) }
     },
     onMutate(command) {
       setJournal(commandReference(command))
       setFeedback(null)
-      if (command.kind === 'start') setLastEvent(command.eventId)
+      if (command.kind === 'start') setLastEvent(command.start.eventId)
     },
     onSuccess(result) {
       setJournal(null)
@@ -106,7 +110,10 @@ export function Workspace() {
 
   const refresh = () => { void cache.invalidateQueries({ queryKey: ['connected'] }) }
   const blocked = mutation.isPending || journal !== null
-  const availableScenario = runtime.data?.available_scenarios.some((item) => item.industry_id === 'retail' && item.scenario_id === 'supplier-disruption') ?? false
+  const availableScenario = runtime.data?.available_scenarios.some((item) => item.industry_id === industryId && item.scenario_id === choice.scenarioId) ?? false
+  const industryName = catalog.data?.find((item) => item.id === industryId)?.name ?? 'Retail'
+  const receipt = selection?.kind === 'receipt' ? receiptLabels(selection.incident.scenario) : null
+  const industryIncidents = incidents.data?.filter((item) => (item.industry_id ?? 'retail') === industryId)
   const matchedIncident = journal?.kind === 'start' && journal.event_id ? incidents.data?.find((item) => item.event_id === journal.event_id) : undefined
   const reconciled = Boolean(matchedIncident ||
     (journal?.kind === 'decision' && approvals.data?.some((item) => item.id === journal.reference && item.status === journal.target_status)) ||
@@ -114,7 +121,7 @@ export function Workspace() {
   const page = location.pathname === '/approvals' ? 'approvals' : location.pathname === '/executions' ? 'executions' : 'console'
 
   return <main id="main-content" className="workspace" tabIndex={-1}>
-    <div className="workspace-ribbon"><div><Cloud size={18} aria-hidden="true" /><strong>Connected · Retail</strong><span>Backend records only</span></div>
+    <div className="workspace-ribbon"><div><Cloud size={18} aria-hidden="true" /><strong>Connected · {selectedId && incident.data ? incident.data.scenario.industry : industryName}</strong><span>Backend records only</span></div>
       <SimulationLink compact /></div>
     <nav className="workspace-nav" aria-label="Connected workspace">
       <NavLink end to="/">Command centre</NavLink><NavLink to="/approvals">Approval centre</NavLink><NavLink to="/executions">Recorded executions</NavLink>
@@ -160,28 +167,28 @@ export function Workspace() {
       </> : selectedId ? <>
         {incident.isPending && <Loading />}{incident.error && <Failure error={incident.error} retry={() => { void incident.refetch() }} />}
         {incident.data && <IncidentView incident={incident.data} blocked={blocked} onReceipt={(record, trigger) => openSelection({ kind: 'receipt', incident: record }, trigger)} />}
+        {evidence.error && <Failure title="Azure evidence unavailable" error={evidence.error} retry={() => { void evidence.refetch() }} />}
+        {incident.data && evidence.data && <AzureEvidencePanel evidence={evidence.data} incident={incident.data} />}
       </> : <section className="stack">
-        <div className="page-title"><p className="eyebrow">Retail · One connected acceptance boundary</p><h1>Supplier disruption command centre</h1><p className="secondary">Submit an explicit event. Follow the worker’s actual progress, authorize exact server proposals, then separately confirm receipt.</p></div>
-        <Card title="Choose the next run’s autonomy" note={<Badge tone="primary">{level}</Badge>}>
-          <fieldset className="autonomy-grid"><legend className="sr-only">Autonomy level for the next supplier-disruption event</legend>{levels.map(({ value, name, detail, icon: Icon }) => <label className="autonomy-option" key={value}>
-            <span className="autonomy-heading"><Icon size={18} aria-hidden="true" /><strong>{value} · {name}</strong><input type="radio" name="autonomy" value={value} checked={value === level} disabled={blocked} onChange={() => setLevel(value)} /></span><span>{detail}</span>
-          </label>)}</fieldset>
-          <div className="scenario-action"><div><p>Only Retail Supplier Disruption is exposed.</p><small>Submitting an event does not establish cloud acceptance. The API enforces the chosen level.</small></div>
-            <Button disabled={blocked || !availableScenario} onClick={() => issue({ kind: 'start', eventId: crypto.randomUUID(), level })}><Play size={15} aria-hidden="true" />{mutation.isPending ? 'Awaiting server response…' : 'Submit supplier disruption'}</Button></div>
-          {!availableScenario && <p className="warning-text">This backend has not advertised the supported scenario. Submission is unavailable.</p>}
-        </Card>
-        <Card title="Server incidents">
+        {catalog.isPending && <Loading>Reading the industry catalog…</Loading>}
+        {catalog.error && <Failure title="Industry catalog unavailable" error={catalog.error} retry={() => { void catalog.refetch() }} />}
+        {catalog.data && catalog.data.length > 0 && <ScenarioPicker industries={catalog.data} summaries={summary.data ?? []} industryId={industryId} choice={choice}
+          blocked={blocked} pending={mutation.isPending} available={availableScenario}
+          onIndustry={(id) => { setIndustryId(id); setChoice({ ...choice, scenarioId: catalog.data.find((item) => item.id === id)?.scenarios[0]?.id ?? choice.scenarioId }) }}
+          onChoice={setChoice}
+          onStart={() => issue({ kind: 'start', start: { industryId, eventId: crypto.randomUUID(), ...choice } })} />}
+        <Card title={`${industryName} server incidents`}>
           {incidents.isPending && <Loading />}{incidents.error && <Failure error={incidents.error} retry={() => { void incidents.refetch() }} />}
-          {incidents.data?.length === 0 && <Empty title="No incidents recorded">Start an explicit supplier-disruption event when the authenticated backend advertises the scenario.</Empty>}
-          <ul className="incident-list">{incidents.data?.map((record) => <li key={record.id}><Link to={`/incidents/${record.id}`}><div><strong>{record.title}</strong><p>{record.summary || 'No server summary recorded yet.'}</p><small className="mono">{record.id}</small></div><Badge>{label(record.status)}</Badge><ArrowRight size={17} aria-hidden="true" /></Link></li>)}</ul>
+          {industryIncidents?.length === 0 && <Empty title="No incidents recorded">Submit a scenario above to create the first one.</Empty>}
+          <ul className="incident-list">{industryIncidents?.map((record) => <li key={record.id}><Link to={`/incidents/${record.id}`}><div><strong>{record.title}</strong><p>{record.summary || 'No server summary recorded yet.'}</p><small className="mono">{record.id}</small></div><Badge>{label(record.status)}</Badge><ArrowRight size={17} aria-hidden="true" /></Link></li>)}</ul>
         </Card>
       </section>}
     </>}
     <div className="boundary-strip"><ShieldCheck size={17} aria-hidden="true" /><p>SQL, server policy and exact-parameter approvals own consequential actions. This app has no direct purchase, reset or seed endpoint. Failover is an external link, never a transaction transfer.</p></div>
     <Footer />
     <ConfirmationDialog open={selection !== null} pending={mutation.isPending} disabled={journal?.phase === 'uncertain'} returnFocus={triggerRef}
-      title={selection?.kind === 'decision' ? selection.decision === 'APPROVED' ? 'Approve this exact proposal?' : 'Reject this exact proposal?' : 'Record goods received?'}
-      description={selection?.kind === 'decision' ? 'Review the supplier, quantity, total and binding below. This decision applies only to this server proposal.' : 'Confirm actual receipt against the server order below. Only the API can update inventory.'}
+      title={selection?.kind === 'decision' ? selection.decision === 'APPROVED' ? 'Approve this exact proposal?' : 'Reject this exact proposal?' : receipt?.title ?? 'Record goods received?'}
+      description={selection?.kind === 'decision' ? 'Review the supplier, quantity, total and binding below. This decision applies only to this server proposal.' : 'Confirm actual completion against the server order below. Only the API can update inventory.'}
       destructive={selection?.kind === 'decision' && selection.decision === 'REJECTED'}
       confirmLabel={selection?.kind === 'decision' ? selection.decision === 'APPROVED' ? 'Confirm approval' : 'Confirm rejection' : 'Confirm receipt'}
       onClose={() => { setSelection(null); mutation.reset() }} onConfirm={() => { if (selection) issue(selection) }}>

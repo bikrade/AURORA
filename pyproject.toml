@@ -44,7 +44,7 @@ dev = [
 where = ["backend/src", "frontend/contracts"]
 
 [tool.setuptools.package-data]
-aurora = ["agents/prompts/*.txt", "agents/skills/*/SKILL.md"]
+aurora = ["industries.json", "agents/prompts/*.txt", "agents/skills/*/SKILL.md"]
 aurora_contracts = ["*.json"]
 
 [tool.pytest.ini_options]

@@ -57,6 +57,7 @@ class MarketData(TypedDict):
     code: str
     stock: int
     daily_demand: int
+    recent_daily_quantity: int | None
     coverage_days: str
 
 
@@ -65,6 +66,7 @@ class SupplierOption(TypedDict):
     supplier_id: int
     supplier: str
     country: str
+    response: str | None
     total_cents: int
     lead_days: int
     quantity: int

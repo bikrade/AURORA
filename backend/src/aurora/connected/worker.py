@@ -33,12 +33,14 @@ from aurora.connected.events import (
     settle_outbox,
 )
 from aurora.connected.workflow import (
+    check_failure_injection,
     execute_action,
     guarded_activity,
     instance_id,
     mark_failure,
+    open_scenario,
     prepare_action,
-    retail_workflow,
+    scenario_workflow,
     verify_receipt,
 )
 from aurora.db import SessionFactory
@@ -55,6 +57,7 @@ class RoleTask(BaseModel):
 def assess_role(_: task.ActivityContext, data: dict[str, str]) -> dict[str, Any]:
     invocation = RoleTask.model_validate(data)
     incident_id, role = str(invocation.incident_id), invocation.role
+    check_failure_injection(incident_id, role)
     published = connected_settings().role_endpoints[role]
     client_id = settings().managed_identity_client_id
 
@@ -86,6 +89,10 @@ def assess_role(_: task.ActivityContext, data: dict[str, str]) -> dict[str, Any]
     return {"role": role, "execution_id": recorded["task_id"]}
 
 
+def start_case(_: task.ActivityContext, incident_id: str) -> dict[str, Any]:
+    return open_scenario(str(UUID(incident_id)))
+
+
 def plan_action(_: task.ActivityContext, incident_id: str) -> dict[str, Any]:
     return prepare_action(str(UUID(incident_id)))
 
@@ -110,7 +117,7 @@ def deliver_to_scheduler(client: DurableTaskSchedulerClient, envelope: Envelope)
         if existing is None:
             try:
                 client.schedule_new_orchestration(
-                    retail_workflow,
+                    scenario_workflow,
                     input=incident_id,
                     instance_id=instance,
                     tags={"application": "aurora-connected", "incident": incident_id},
@@ -125,7 +132,7 @@ def deliver_to_scheduler(client: DurableTaskSchedulerClient, envelope: Envelope)
                 existing = client.get_orchestration_state(instance)
         if (
             existing is None
-            or existing.name != "retail_workflow"
+            or existing.name != "scenario_workflow"
             or existing.serialized_input is None
             or json.loads(existing.serialized_input) != incident_id
         ):
@@ -170,8 +177,9 @@ def main() -> None:
                 maximum_thread_pool_workers=4,
             ),
         )
-        worker.add_orchestrator(retail_workflow)
+        worker.add_orchestrator(scenario_workflow)
         for activity in (
+            start_case,
             assess_role,
             plan_action,
             commit_action,

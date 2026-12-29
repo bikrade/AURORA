@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import type { AutonomyLevel } from '../../src/contracts/api'
 import { parseApproval, parseIncident } from '../../src/contracts/api'
 import {
-  approval, incident, incidentDetail, order, releaseHistory, runtimeConfig, runtimeEvidence,
+  approval, catalog, evidence, incident, incidentDetail, order, releaseHistory, runtimeConfig, runtimeEvidence, summary,
 } from '../fixtures/records'
 
 export async function mockConnected(page: Page, empty = false) {
@@ -41,11 +41,14 @@ export async function mockConnected(page: Page, empty = false) {
       } })
       if (path === '/api/approvals') return route.fulfill({ json: [state.approval] })
       if (path === '/api/agents/executions') return route.fulfill({ json: [] })
+      if (path === '/api/connected/catalog') return route.fulfill({ json: catalog })
+      if (path === '/api/connected/summary') return route.fulfill({ json: summary })
+      if (path === `/api/connected/incidents/${state.current.id}/evidence`) return route.fulfill({ json: evidence })
     }
     if (request.method() === 'POST') {
       const body = request.postDataJSON() as Record<string, unknown>
       state.posts.push({ path, body })
-      if (path === '/api/scenarios/supplier-disruption') {
+      if (path.startsWith('/api/connected/scenarios/')) {
         const level = body.autonomy_level as AutonomyLevel
         state.current = {
           ...state.current, event_id: String(body.event_id), autonomy_level: level,

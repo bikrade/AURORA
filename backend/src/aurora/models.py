@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    false,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -60,6 +61,7 @@ class Product(Base):
     category: Mapped[str] = mapped_column(String(60))
     price_cents: Mapped[int]
     cost_cents: Mapped[int]
+    exposure_per_unit_cents: Mapped[int | None]
 
 
 class Supplier(Base):
@@ -133,6 +135,7 @@ class Forecast(Base):
     country_id: Mapped[int] = mapped_column(ForeignKey("countries.id"))
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
     daily_quantity: Mapped[int]
+    recent_daily_quantity: Mapped[int | None]
 
 
 class Quote(Base):
@@ -145,6 +148,7 @@ class Quote(Base):
     total_cents: Mapped[int]
     lead_days: Mapped[int]
     valid_until: Mapped[datetime] = mapped_column(DateTime)
+    response: Mapped[str | None] = mapped_column(String(120))
 
 
 class Budget(Base):
@@ -184,6 +188,10 @@ class Incident(Base):
     title: Mapped[str] = mapped_column(String(180))
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
     disruption_days: Mapped[int]
+    industry_id: Mapped[str] = mapped_column(String(20), default="retail", server_default="retail")
+    scenario_id: Mapped[str] = mapped_column(
+        String(40), default="supplier-disruption", server_default="supplier-disruption"
+    )
     status: Mapped[str] = mapped_column(String(30), default="DETECTED", index=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     summary: Mapped[str] = mapped_column(String(1000), default="")
@@ -203,6 +211,8 @@ class Workflow(Base):
         String(20), default="manual", server_default="manual"
     )
     autonomy_level: Mapped[int] = mapped_column(default=3, server_default="3")
+    inject_failure: Mapped[bool] = mapped_column(default=False, server_default=false())
+    reset_baseline: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class AgentExecution(Base):

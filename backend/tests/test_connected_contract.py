@@ -22,8 +22,9 @@ def test_runtime_returns_numeric_evidence_counts_before_first_workflow(
     assert result["quarantined_outbox_events"] == 0
     assert result["status"] == "acceptance-required"
     assert response.headers["Cache-Control"] == "no-store"
-    assert result["available_scenarios"] == [
-        {"industry_id": "retail", "scenario_id": "supplier-disruption"}
+    assert len(result["available_scenarios"]) == 18
+    assert {"industry_id": "banking", "scenario_id": "demand-surge"} in result[
+        "available_scenarios"
     ]
 
 

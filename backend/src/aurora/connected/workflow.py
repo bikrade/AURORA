@@ -12,8 +12,9 @@ from aurora import models as m
 from aurora.agents.contracts import ROLES
 from aurora.connected.events import Sessions
 from aurora.db import SessionFactory
+from aurora.industries import industry
 from aurora.security import Principal
-from aurora.services import audit, execute, get, propose, state
+from aurora.services import apply_scenario_baseline, audit, execute, get, propose, state
 
 WORKER = Principal("aurora-connected-worker", "Operator", kind="workload")
 
@@ -21,6 +22,7 @@ WORKER = Principal("aurora-connected-worker", "Operator", kind="workload")
 class ActivityResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     state: Literal[
+        "READY",
         "OBSERVATION_ONLY",
         "ADVICE_ONLY",
         "DENIED",
@@ -42,7 +44,36 @@ def activity_result(value: object) -> dict[str, Any]:
 
 
 def instance_id(incident_id: str) -> str:
-    return f"retail-{UUID(incident_id)}"
+    return f"aurora-{UUID(incident_id)}"
+
+
+def open_scenario(incident_id: str, *, sessions: Sessions = SessionFactory) -> dict[str, Any]:
+    with sessions() as db:
+        incident = get(db, m.Incident, incident_id)
+        workflow = db.scalar(select(m.Workflow).where(m.Workflow.incident_id == incident_id))
+        if workflow is None or workflow.execution_mode != "connected":
+            raise ValueError("A durable run requires a persisted Connected workflow.")
+        if incident.status == "DETECTED":
+            if workflow.reset_baseline:
+                apply_scenario_baseline(db, incident)
+            state(db, incident, "ASSESSING")
+            db.commit()
+    return {"state": "READY"}
+
+
+def check_failure_injection(
+    incident_id: str, role: str, *, sessions: Sessions = SessionFactory
+) -> None:
+    """A presenter-chosen failure that exercises the real retry and dead-end path."""
+    if role != "supply-chain":
+        return
+    with sessions() as db:
+        workflow = db.scalar(select(m.Workflow).where(m.Workflow.incident_id == incident_id))
+        if workflow is None or not workflow.inject_failure:
+            return
+        audit(db, incident_id, WORKER.id, "error", "Injected demo tool failure: inventory read.")
+        db.commit()
+    raise RuntimeError("InjectedDemoToolFailure")
 
 
 def prepare_action(incident_id: str, *, sessions: Sessions = SessionFactory) -> dict[str, Any]:
@@ -76,7 +107,14 @@ def prepare_action(incident_id: str, *, sessions: Sessions = SessionFactory) -> 
         quote_id = chief.result.get("quote_id")
         if type(quote_id) is not int or quote_id <= 0:
             raise ValueError("The supervisor did not return an exact proposed quote ID.")
-        proposed = propose(db, incident_id, quote_id, 1, WORKER, origin="agent")
+        proposed = propose(
+            db,
+            incident_id,
+            quote_id,
+            industry(incident.industry_id).budget_id,
+            WORKER,
+            origin="agent",
+        )
         return {"state": proposed.status, "proposal_id": proposed.id}
 
 
@@ -118,7 +156,7 @@ def mark_failure(
     return {"state": "FAILED", "code": code}
 
 
-def _retail_steps(
+def _scenario_steps(
     ctx: task.OrchestrationContext, incident_id: str
 ) -> Generator[task.Task[Any], Any, dict[str, Any]]:
     retry = task.RetryPolicy(
@@ -127,6 +165,7 @@ def _retail_steps(
         backoff_coefficient=2,
         retry_timeout=timedelta(minutes=5),
     )
+    yield ctx.call_activity("start_case", input=incident_id, retry_policy=retry)
     for role in ROLES:
         yield ctx.call_activity(
             "assess_role",
@@ -175,11 +214,11 @@ def _retail_steps(
     )
 
 
-def retail_workflow(
+def scenario_workflow(
     ctx: task.OrchestrationContext, incident_id: str
 ) -> Generator[task.Task[Any], Any, dict[str, Any]]:
     try:
-        return (yield from _retail_steps(ctx, incident_id))
+        return (yield from _scenario_steps(ctx, incident_id))
     except task.TaskFailedError:
         return activity_result(
             (

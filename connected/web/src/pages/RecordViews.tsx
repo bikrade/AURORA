@@ -1,7 +1,7 @@
 import { Check, PackageCheck, ShieldCheck, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Approval, Execution, IncidentDetail } from '../contracts/api'
-import { date, label, money } from '../format'
+import { date, label, money, receiptLabels } from '../format'
 import { Badge, Button, Card, Empty } from '../ui/Primitives'
 
 export function ApprovalFacts({ approval }: { approval: Approval }) {
@@ -54,8 +54,12 @@ export function ExecutionsView({ executions }: { executions: Execution[] }) {
 export function IncidentView({ incident, blocked, onReceipt }: {
   incident: IncidentDetail; blocked: boolean; onReceipt(incident: IncidentDetail, trigger: HTMLButtonElement): void
 }) {
+  const { scenario } = incident
+  const labels = receiptLabels(scenario)
+  const sales = scenario.impact === 'sales'
+  const rate = scenario.time_unit === 'hour' ? 'hourly' : 'daily'
   return <section className="stack">
-    <div className="page-title"><Link className="text-link" to="/">← Command centre</Link><h1>{incident.title}</h1>
+    <div className="page-title"><Link className="text-link" to="/">← Command centre</Link><p className="eyebrow">{scenario.industry} · {scenario.name}</p><h1>{incident.title}</h1>
       <div className="inline-actions"><Badge tone={incident.status === 'FAILED' ? 'error' : 'primary'}>{label(incident.status)}</Badge>{incident.autonomy_level && <Badge>{incident.autonomy_level}</Badge>}
         <a className="text-link" href="#incident-outcome">View decision &amp; outcome ↓</a></div>
       <p className="secondary">{incident.summary || 'The server has not recorded a summary yet.'}</p>
@@ -64,9 +68,9 @@ export function IncidentView({ incident, blocked, onReceipt }: {
     <div className="incident-grid">
       <div className="stack"><Card title="Operational context">
         <h3>{incident.analysis.product.name}</h3><p className="secondary">{incident.analysis.product.sku}</p>
-        <dl className="facts"><div><dt>At-risk revenue</dt><dd className="financial">{money(incident.analysis.at_risk_cents)}</dd></div></dl>
+        <dl className="facts"><div><dt>{sales ? 'At-risk revenue' : 'Estimated delay cost'}</dt><dd className="financial">{money(incident.analysis.at_risk_cents)}</dd></div></dl>
         <p className="fine-print">Server estimate, not realized benefit. {incident.analysis.methodology}</p>
-        {incident.analysis.markets.map((market) => <div className="market-record" key={market.country}><strong>{market.country}</strong><p>{market.stock.toLocaleString('en-US')} in stock · {market.daily_demand.toLocaleString('en-US')} daily demand</p><small>{market.coverage_days} days’ cover (server)</small></div>)}
+        {incident.analysis.markets.map((market) => <div className="market-record" key={market.country}><strong>{market.country}</strong><p>{market.stock.toLocaleString('en-US')} {scenario.buffer === 'capacity' ? 'capacity available' : 'in stock'} · {market.daily_demand.toLocaleString('en-US')} {rate} demand{scenario.unit_label === 'units' ? '' : ` (${scenario.unit_label})`}</p><small>{market.coverage_days} {scenario.time_unit}s’ cover (server)</small></div>)}
       </Card><Card title="Workflow checkpoint"><Badge>{incident.workflow ? label(incident.workflow.state) : 'Not recorded'}</Badge>
         {incident.workflow && <p className="fine-print">Checkpoint version {incident.workflow.version}</p>}
         {incident.workflow?.error && <p className="warning-text">The server recorded a workflow error. Review authorized server telemetry before further action. No inference was substituted.</p>}
@@ -87,20 +91,20 @@ export function IncidentView({ incident, blocked, onReceipt }: {
           <div><dt>Proposal ID</dt><dd className="mono">{incident.proposal.id}</dd></div>
         </dl></> : <p className="secondary">No executable proposal recorded. L1 observes and L2 advises; neither authorizes a purchase.</p>}
         <Link className="button button-secondary" to="/approvals">Review server approvals</Link>
-        {incident.order ? <div className="order-record"><h3>Purchase order</h3><dl className="facts">
+        {incident.order ? <div className="order-record"><h3>{labels.order}</h3><dl className="facts">
           <div><dt>Order</dt><dd className="mono">{incident.order.id}</dd></div><div><dt>Status</dt><dd>{label(incident.order.status)}</dd></div>
           <div><dt>Server total</dt><dd className="financial">{money(incident.order.total_cents)}</dd></div>
-        </dl>{incident.order.status === 'ORDERED' && <Button disabled={blocked} onClick={(event) => onReceipt(incident, event.currentTarget)}><PackageCheck size={16} aria-hidden="true" />Confirm goods received</Button>}</div> :
+        </dl>{incident.order.status === 'ORDERED' && <Button disabled={blocked} onClick={(event) => onReceipt(incident, event.currentTarget)}><PackageCheck size={16} aria-hidden="true" />{labels.button}</Button>}</div> :
           <p className="fine-print">No purchase order is recorded. This browser cannot place one directly.</p>}
         <p className="fine-print">Receipt is separate from purchase. Only the server changes stock or budget.</p>
       </Card></div>
     </div>
-    {incident.analysis.options.length > 0 && <Card title="Server supplier comparison">
+    {incident.analysis.options.length > 0 && <Card title={scenario.action === 'mitigation' ? 'Server response comparison' : 'Server supplier comparison'}>
       <p className="fine-print">All values and eligibility come from the API; no totals or recommendations are calculated in the browser.</p>
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Supplier comparison, horizontally scrollable"><table><thead><tr>
-        <th>Supplier / quote</th><th>Quantity</th><th>Procurement</th><th>Lead time</th><th>Expected lost revenue</th><th>Total business cost</th><th>Server eligibility</th>
-      </tr></thead><tbody>{incident.analysis.options.map((option) => <tr key={option.quote_id}><td>{option.supplier}<small>{option.country} · Quote {option.quote_id}{option.quote_id === incident.analysis.recommended_quote_id ? ' · Recommended by server' : ''}</small></td>
-        <td>{option.quantity.toLocaleString('en-US')}</td><td>{money(option.total_cents)}</td><td>{option.lead_days} days</td><td>{money(option.lost_revenue_cents)}</td><td>{money(option.business_cost_cents)}</td><td>{option.eligible ? 'Eligible' : 'Ineligible'}</td>
+        <th>{scenario.action === 'mitigation' ? 'Response / quote' : 'Supplier / quote'}</th><th>Quantity ({scenario.unit_label})</th><th>{scenario.action === 'mitigation' ? 'Response cost' : 'Procurement'}</th><th>Lead time</th><th>{sales ? 'Expected lost revenue' : 'Expected delay cost'}</th><th>Total business cost</th><th>Server eligibility</th>
+      </tr></thead><tbody>{incident.analysis.options.map((option) => <tr key={option.quote_id}><td>{option.response ?? option.supplier}<small>{option.response ? `${option.supplier} · ` : ''}{option.country} · Quote {option.quote_id}{option.quote_id === incident.analysis.recommended_quote_id ? ' · Recommended by server' : ''}</small></td>
+        <td>{option.quantity.toLocaleString('en-US')}</td><td>{money(option.total_cents)}</td><td>{option.lead_days} {scenario.time_unit}{option.lead_days === 1 ? '' : 's'}</td><td>{money(option.lost_revenue_cents)}</td><td>{money(option.business_cost_cents)}</td><td>{option.eligible ? 'Eligible' : 'Ineligible'}</td>
       </tr>)}</tbody></table></div>
     </Card>}
   </section>
