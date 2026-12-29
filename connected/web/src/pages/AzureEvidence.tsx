@@ -10,7 +10,7 @@ export function AzureEvidencePanel({ evidence, incident }: { evidence: AzureEvid
   const stages = [
     { icon: Database, service: 'Azure SQL', fact: `${evidence.events.length} business event${evidence.events.length === 1 ? '' : 's'} committed with the incident`, done: evidence.events.length > 0 },
     { icon: Network, service: 'Azure Service Bus', fact: `${published} published · ${consumed} consumed`, done: consumed > 0 },
-    { icon: Workflow, service: 'Azure Durable Task', fact: `Instance ${evidence.workflow_instance}`, done: completed > 0 },
+    { icon: Workflow, service: 'Azure Durable Task', fact: evidence.workflow_instance ? `Instance ${evidence.workflow_instance}` : 'Not scheduled yet', done: evidence.workflow_instance !== null },
     { icon: Bot, service: 'Microsoft Foundry', fact: `${completed} of 4 role inferences with response IDs`, done: completed === 4 },
     { icon: ShieldCheck, service: 'Server policy', fact: incident.proposal ? `Proposal ${label(incident.proposal.status)}` : 'No executable proposal', done: Boolean(incident.proposal) },
     { icon: CircleCheck, service: 'Governed action', fact: incident.order ? `Order ${label(incident.order.status)}` : 'No order recorded', done: Boolean(incident.order) },

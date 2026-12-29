@@ -76,13 +76,21 @@ CLOSED = ("RESOLVED", "REJECTED", "FAILED", "CANCELLED")
 def open_runs(
     session: Session, industry_id: str, scenario_id: str | None = None, *, exclude: str = ""
 ) -> list[str]:
+    # A failed run whose order is still undelivered can yet change stock and capacity.
+    undelivered = (
+        select(m.PurchaseOrder.id)
+        .join(m.Proposal, m.PurchaseOrder.proposal_id == m.Proposal.id)
+        .where(m.Proposal.incident_id == m.Incident.id, m.PurchaseOrder.status != "RECEIVED")
+        .correlate(m.Incident)
+        .exists()
+    )
     query = (
         select(m.Incident.id)
         .join(m.Workflow, m.Workflow.incident_id == m.Incident.id)
         .where(
             m.Incident.industry_id == industry_id,
             m.Incident.id != exclude,
-            m.Incident.status.not_in(CLOSED),
+            m.Incident.status.not_in(CLOSED) | ((m.Incident.status == "FAILED") & undelivered),
             # L1/L2 end in MONITORING with nothing left to decide or deliver.
             ~((m.Workflow.autonomy_level < 3) & (m.Incident.status == "MONITORING")),
         )
@@ -120,12 +128,28 @@ def activate(
             workflow is None
             or workflow.autonomy_level != autonomy_level
             or (existing.industry_id, existing.scenario_id) != (industry_id, scenario_id)
+            or (workflow.inject_failure, workflow.reset_baseline)
+            != (inject_failure, reset_baseline)
         ):
             raise HTTPException(409, "An event ID cannot be replayed with different parameters.")
         return existing
     # Restoring readings under another open run of this scenario would change its facts.
-    if connected and reset_baseline and open_runs(session, industry_id, scenario_id):
-        raise HTTPException(409, "Finish the open run of this scenario before starting another.")
+    if connected:
+        others = open_runs(session, industry_id, scenario_id)
+        pending_restore = session.scalar(
+            select(m.Workflow.id)
+            .join(m.Incident, m.Workflow.incident_id == m.Incident.id)
+            .where(
+                m.Workflow.incident_id.in_(others),
+                m.Workflow.reset_baseline.is_(True),
+                m.Incident.status == "DETECTED",
+            )
+            .limit(1)
+        )
+        if pending_restore is not None or (reset_baseline and others):
+            raise HTTPException(
+                409, "Finish the open run of this scenario before starting another."
+            )
     get(session, m.Product, selected.product.id)
     event = m.BusinessEvent(
         id=event_id,
@@ -177,27 +201,49 @@ def apply_scenario_baseline(session: Session, incident: m.Incident) -> None:
             )
             .values(quantity=market.stock)
         )
-    session.execute(
-        update(m.Supplier)
-        .where(m.Supplier.id.in_({quote.supplier_id for quote in selected.quotes}))
-        .values(capacity=SUPPLIER_CAPACITY)
-    )
-    budget_note = "Budget unchanged: other runs in this industry are open."
+    budget_note = "Budget and supplier capacity unchanged: other runs in this industry are open."
     if not open_runs(session, incident.industry_id, exclude=incident.id):
+        # Partners and budgets are shared within an industry, so only an idle one is replenished.
+        session.execute(
+            update(m.Supplier)
+            .where(m.Supplier.id.in_({quote.supplier_id for quote in selected.quotes}))
+            .values(capacity=SUPPLIER_CAPACITY)
+        )
         # Reservations back recorded orders, so replenish the allocation instead of erasing them.
         session.execute(
             update(m.Budget)
             .where(m.Budget.id == industry(incident.industry_id).budget_id)
             .values(allocated_cents=m.Budget.reserved_cents + DEMO_BUDGET_CENTS)
         )
-        budget_note = "Demo budget replenished."
+        budget_note = "Demo budget and supplier capacity replenished."
     audit(
         session,
         incident.id,
         "scenario-baseline",
         "system",
-        f"Restored synthetic stock readings and supplier capacity. {budget_note}",
+        f"Restored synthetic stock readings. {budget_note}",
     )
+
+
+def shortfalls(session: Session, incident: m.Incident) -> list[tuple[int, int]]:
+    """Current (country, units short) for each affected market over the disruption window."""
+    result = []
+    for forecast in session.scalars(
+        select(m.Forecast)
+        .where(m.Forecast.product_id == incident.product_id)
+        .order_by(m.Forecast.id)
+    ):
+        stock = session.scalar(
+            select(func.coalesce(func.sum(m.Inventory.quantity), 0))
+            .join(m.Warehouse, m.Warehouse.id == m.Inventory.warehouse_id)
+            .where(
+                m.Inventory.product_id == incident.product_id,
+                m.Warehouse.country_id == forecast.country_id,
+            )
+        )
+        need = incident.disruption_days * forecast.daily_quantity - int(stock or 0)
+        result.append((forecast.country_id, max(need, 0)))
+    return result
 
 
 def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
@@ -359,6 +405,13 @@ def evaluate(session: Session, proposal: m.Proposal) -> PolicyResult:
                 result="DENIED",
                 policy_ids=["AUTO_5000"],
                 reasons=["L4 stops above USD 5,000; it does not escalate to human approval."],
+            )
+        affected = get(session, m.Incident, proposal.incident_id)
+        if proposal.quantity > sum(units for _, units in shortfalls(session, affected)):
+            return PolicyResult(
+                result="DENIED",
+                policy_ids=["CURRENT_SHORTAGE"],
+                reasons=["Current readings no longer need the quoted quantity."],
             )
     supplier = get(session, m.Supplier, proposal.supplier_id)
     budget = get(session, m.Budget, proposal.budget_id)
@@ -525,6 +578,8 @@ def decide(
     else:
         require(principal, "Manager Approver", "Executive Approver")
     proposal = get(session, m.Proposal, approval.proposal_id)
+    if get(session, m.Incident, proposal.incident_id).status != "AWAITING_APPROVAL":
+        raise HTTPException(409, "This run is no longer awaiting a decision.")
     revalidate_policy_binding(session, proposal)
     if (
         digest != approval.digest
@@ -674,18 +729,13 @@ def receive(session: Session, incident_id: str, principal: Principal) -> m.Purch
     )
     if claimed is None:
         raise HTTPException(409, "Goods receipt is already being processed.")
-    forecasts = session.scalars(
-        select(m.Forecast)
-        .where(m.Forecast.product_id == proposal.product_id)
-        .order_by(m.Forecast.id)
-    ).all()
-    targets = []
-    for forecast in forecasts:
+    targets: list[tuple[m.Inventory, int]] = []
+    for country_id, short in shortfalls(session, incident):
         target = session.scalar(
             select(m.Inventory)
             .join(m.Warehouse)
             .where(
-                m.Warehouse.country_id == forecast.country_id,
+                m.Warehouse.country_id == country_id,
                 m.Inventory.product_id == proposal.product_id,
             )
             .order_by(m.Inventory.id)
@@ -693,11 +743,19 @@ def receive(session: Session, incident_id: str, principal: Principal) -> m.Purch
         )
         if target is None:
             raise HTTPException(409, "Affected warehouse inventory record is missing.")
-        targets.append(target)
+        targets.append((target, short))
     if not targets:
         raise HTTPException(409, "No affected markets exist for receipt allocation.")
-    for index, target in enumerate(targets):
-        quantity = proposal.quantity // len(targets) + (index < proposal.quantity % len(targets))
+    # Fill each site's current shortfall first; any surplus is shared equally.
+    remaining = proposal.quantity
+    quantities = []
+    for _, short in targets:
+        quantities.append(min(short, remaining))
+        remaining -= quantities[-1]
+    for index, (target, _) in enumerate(targets):
+        quantity = (
+            quantities[index] + remaining // len(targets) + (index < remaining % len(targets))
+        )
         session.execute(
             update(m.Inventory)
             .where(m.Inventory.id == target.id)

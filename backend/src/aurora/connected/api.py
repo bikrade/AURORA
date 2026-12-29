@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import HTTPException, Query, Response
-from sqlalchemy import func, select, text
+from sqlalchemy import BigInteger, cast, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from aurora import models as m
@@ -149,7 +149,10 @@ def industry_summary(db: DB, _: User, response: Response) -> dict[str, Any]:
     )
     protected = dict(
         db.execute(
-            select(m.Incident.industry_id, func.sum(m.Impact.estimated_protected_cents))
+            select(
+                m.Incident.industry_id,
+                func.sum(cast(m.Impact.estimated_protected_cents, BigInteger)),
+            )
             .join(m.Impact, m.Impact.incident_id == m.Incident.id)
             .group_by(m.Incident.industry_id)
         ).all()
@@ -228,10 +231,12 @@ def azure_evidence(incident_id: str, db: DB, _: User, response: Response) -> dic
                 "hosted_version": (record.result.get("hosted_release") or {}).get("version"),
             }
         )
+    # The scheduler accepted the run only once its creation event was consumed.
+    scheduled = any(row.event_type == "IncidentCreated" and row.completed_at for row in events)
     return {
         "industry_id": incident.industry_id,
         "scenario_id": incident.scenario_id,
-        "workflow_instance": instance_id(incident_id),
+        "workflow_instance": instance_id(incident_id) if scheduled else None,
         "events": [
             {
                 "id": row.id,

@@ -15,20 +15,20 @@ export interface RunChoice {
 }
 
 export function ScenarioPicker({ industries, summaries, industryId, choice, blocked, pending, available, onIndustry, onChoice, onStart }: {
-  industries: CatalogIndustry[]; summaries: IndustrySummary[]; industryId: string; choice: RunChoice
+  industries: CatalogIndustry[]; summaries: IndustrySummary[] | null; industryId: string; choice: RunChoice
   blocked: boolean; pending: boolean; available: boolean
   onIndustry(id: string): void; onChoice(choice: RunChoice): void; onStart(): void
 }) {
   const industry = industries.find((item) => item.id === industryId) ?? industries[0]
   const selected = industry.scenarios.find((item) => item.id === choice.scenarioId) ?? industry.scenarios[0]
-  const summary = summaries.find((item) => item.industry_id === industry.id)
+  const summary = summaries?.find((item) => item.industry_id === industry.id)
   return <>
     <fieldset className="industry-picker"><legend className="eyebrow">Industry</legend>
       {industries.map((item) => {
-        const stats = summaries.find((row) => row.industry_id === item.id)
+        const stats = summaries?.find((row) => row.industry_id === item.id)
         return <label className="industry-option" key={item.id}>
           <input className="sr-only" type="radio" name="industry" value={item.id} checked={item.id === industry.id} disabled={blocked} onChange={() => onIndustry(item.id)} />
-          <strong>{item.name}</strong><small>{stats && stats.pending_approvals > 0 ? `${stats.pending_approvals} awaiting approval` : stats && stats.open_runs > 0 ? `${stats.open_runs} open` : 'No open runs'}</small>
+          <strong>{item.name}</strong><small>{!stats ? 'Status unavailable' : stats.pending_approvals > 0 ? `${stats.pending_approvals} awaiting approval` : stats.open_runs > 0 ? `${stats.open_runs} open` : 'No open runs'}</small>
         </label>
       })}
     </fieldset>
