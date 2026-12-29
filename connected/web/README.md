@@ -159,8 +159,8 @@ keeps the immutable artifact version visible with an explicit retry.
 
 ## Transaction boundary
 
-Only authenticated Retail Supplier Disruption is exposed. The backend advertises
-availability; `acceptance-required`, absent inference and failed dependencies are
+All six industries and their 18 scenarios are exposed to authenticated users.
+The backend advertises availability; `acceptance-required`, absent inference and failed dependencies are
 displayed honestly. L1/L2/L3/L4 are explicit event parameters. Money and supplier
 comparison totals come from server records; the browser only formats cents.
 The worker owns model execution, proposal and purchase. No direct execute,

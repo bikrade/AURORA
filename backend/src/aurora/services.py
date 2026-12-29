@@ -1,7 +1,7 @@
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -10,10 +10,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from aurora import models as m
-from aurora.catalog import local_rehearsal_scenario
 from aurora.config import settings
+from aurora.industries import industry, scenario
 from aurora.schemas import MarketData, PolicyResult, SupplierOption
 from aurora.security import Principal, require
+from aurora.seed import DEMO_BUDGET_CENTS, SUPPLIER_CAPACITY
 
 LOCAL_REHEARSAL_PRODUCT_ID = 1
 
@@ -69,42 +70,79 @@ def state(session: Session, incident: m.Incident, value: str) -> None:
     workflow.version += 1
 
 
+CLOSED = ("RESOLVED", "REJECTED", "FAILED", "CANCELLED")
+
+
+def open_runs(
+    session: Session, industry_id: str, scenario_id: str | None = None, *, exclude: str = ""
+) -> list[str]:
+    query = (
+        select(m.Incident.id)
+        .join(m.Workflow, m.Workflow.incident_id == m.Incident.id)
+        .where(
+            m.Incident.industry_id == industry_id,
+            m.Incident.id != exclude,
+            m.Incident.status.not_in(CLOSED),
+            # L1/L2 end in MONITORING with nothing left to decide or deliver.
+            ~((m.Workflow.autonomy_level < 3) & (m.Incident.status == "MONITORING")),
+        )
+    )
+    if scenario_id is not None:
+        query = query.where(m.Incident.scenario_id == scenario_id)
+    return list(session.scalars(query))
+
+
 def activate(
-    session: Session, event_id: str, principal: Principal, *, autonomy_level: int = 3
+    session: Session,
+    event_id: str,
+    principal: Principal,
+    *,
+    autonomy_level: int = 3,
+    industry_id: str = "retail",
+    scenario_id: str = "supplier-disruption",
+    inject_failure: bool = False,
+    reset_baseline: bool = False,
 ) -> m.Incident:
     require(principal, "Operator")
     if autonomy_level not in {1, 2, 3, 4}:
         raise HTTPException(422, "Autonomy must be between L1 and L4.")
-    if settings().environment == "azure":
+    connected = settings().environment == "azure"
+    if connected:
         try:
             event_id = str(UUID(event_id))
         except ValueError:
             raise HTTPException(422, "Connected events require a UUID idempotency key.") from None
+    selected = scenario(industry_id, scenario_id)
     existing = session.scalar(select(m.Incident).where(m.Incident.event_id == event_id))
     if existing:
         workflow = session.scalar(select(m.Workflow).where(m.Workflow.incident_id == existing.id))
-        if settings().environment == "azure" and (
-            workflow is None or workflow.autonomy_level != autonomy_level
+        if connected and (
+            workflow is None
+            or workflow.autonomy_level != autonomy_level
+            or (existing.industry_id, existing.scenario_id) != (industry_id, scenario_id)
         ):
-            raise HTTPException(409, "An event ID cannot be replayed with different autonomy.")
+            raise HTTPException(409, "An event ID cannot be replayed with different parameters.")
         return existing
-    get(session, m.Product, LOCAL_REHEARSAL_PRODUCT_ID)
+    # Restoring readings under another open run of this scenario would change its facts.
+    if connected and reset_baseline and open_runs(session, industry_id, scenario_id):
+        raise HTTPException(409, "Finish the open run of this scenario before starting another.")
+    get(session, m.Product, selected.product.id)
     event = m.BusinessEvent(
         id=event_id,
-        event_type=local_rehearsal_scenario.event_type,
+        event_type=selected.event_type,
         correlation_id=event_id,
-        source="aurora.connected"
-        if settings().environment == "azure"
-        else "aurora.local.simulator",
-        payload={"scenario": "SUPPLIER_DISRUPTION_001", "supplier_id": 1, "days": 14},
+        source="aurora.connected" if connected else "aurora.local.simulator",
+        payload={"industry_id": industry_id, "scenario_id": scenario_id, "source": selected.source},
     )
     session.add(event)
     session.flush()
     incident = m.Incident(
         event_id=event_id,
-        title="Vietnam supplier disruption",
-        product_id=LOCAL_REHEARSAL_PRODUCT_ID,
-        disruption_days=14,
+        title=selected.title,
+        product_id=selected.product.id,
+        disruption_days=selected.periods,
+        industry_id=industry_id,
+        scenario_id=scenario_id,
         status="DETECTED",
     )
     session.add(incident)
@@ -113,21 +151,65 @@ def activate(
         m.Workflow(
             incident_id=incident.id,
             state="DETECTED",
-            execution_mode="connected" if settings().environment == "azure" else "manual",
+            execution_mode="connected" if connected else "manual",
             autonomy_level=autonomy_level,
+            inject_failure=inject_failure,
+            reset_baseline=reset_baseline,
         )
     )
-    audit(
-        session, incident.id, principal.id, "human", "Synthetic supplier disruption event recorded."
-    )
+    audit(session, incident.id, principal.id, "human", f"Synthetic signal: {selected.source}.")
     emit(session, incident, "IncidentCreated", {"incident_id": incident.id})
     session.commit()
     return incident
 
 
+def apply_scenario_baseline(session: Session, incident: m.Incident) -> None:
+    """Restore this scenario's synthetic readings so each demo run starts from the same facts."""
+    selected = scenario(incident.industry_id, incident.scenario_id)
+    for market in selected.markets:
+        session.execute(
+            update(m.Inventory)
+            .where(
+                m.Inventory.product_id == selected.product.id,
+                m.Inventory.warehouse_id.in_(
+                    select(m.Warehouse.id).where(m.Warehouse.country_id == market.country_id)
+                ),
+            )
+            .values(quantity=market.stock)
+        )
+    session.execute(
+        update(m.Supplier)
+        .where(m.Supplier.id.in_({quote.supplier_id for quote in selected.quotes}))
+        .values(capacity=SUPPLIER_CAPACITY)
+    )
+    budget_note = "Budget unchanged: other runs in this industry are open."
+    if not open_runs(session, incident.industry_id, exclude=incident.id):
+        # Reservations back recorded orders, so replenish the allocation instead of erasing them.
+        session.execute(
+            update(m.Budget)
+            .where(m.Budget.id == industry(incident.industry_id).budget_id)
+            .values(allocated_cents=m.Budget.reserved_cents + DEMO_BUDGET_CENTS)
+        )
+        budget_note = "Demo budget replenished."
+    audit(
+        session,
+        incident.id,
+        "scenario-baseline",
+        "system",
+        f"Restored synthetic stock readings and supplier capacity. {budget_note}",
+    )
+
+
 def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
     product = get(session, m.Product, incident.product_id)
-    forecasts = session.scalars(select(m.Forecast).where(m.Forecast.product_id == product.id)).all()
+    profile = industry(incident.industry_id)
+    selected = scenario(incident.industry_id, incident.scenario_id)
+    sites = {market.country_id: market.site for market in selected.markets}
+    workflow = session.scalar(select(m.Workflow).where(m.Workflow.incident_id == incident.id))
+    observe_only = workflow is not None and workflow.autonomy_level == 1
+    forecasts = session.scalars(
+        select(m.Forecast).where(m.Forecast.product_id == product.id).order_by(m.Forecast.id)
+    ).all()
     markets: list[MarketData] = []
     for forecast in forecasts:
         country = get(session, m.Country, forecast.country_id)
@@ -140,27 +222,30 @@ def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
         markets.append(
             {
                 "country_id": country.id,
-                "country": country.name,
+                "country": sites.get(country.id, country.name),
                 "code": country.code,
                 "stock": int(stock or 0),
                 "daily_demand": forecast.daily_quantity,
+                "recent_daily_quantity": forecast.recent_daily_quantity,
                 "coverage_days": str(coverage.quantize(Decimal("0.01"))),
             }
         )
+    exposure = product.exposure_per_unit_cents or product.price_cents
 
-    def lost_revenue(days: int) -> int:
-        units = sum(
-            (
-                max(Decimal(days) - Decimal(market["coverage_days"]), Decimal(0))
-                * market["daily_demand"]
-                for market in markets
-            ),
-            Decimal(0),
+    def lost_revenue(periods: int) -> int:
+        return exposure * sum(
+            max(periods * market["daily_demand"] - market["stock"], 0) for market in markets
         )
-        return int((units * product.price_cents).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
     options: list[SupplierOption] = []
-    for quote in session.scalars(select(m.Quote).where(m.Quote.product_id == product.id)):
+    quotes = (
+        []
+        if observe_only
+        else session.scalars(
+            select(m.Quote).where(m.Quote.product_id == product.id).order_by(m.Quote.id)
+        ).all()
+    )
+    for quote in quotes:
         supplier = get(session, m.Supplier, quote.supplier_id)
         contract = session.scalar(
             select(m.SupplierContract).where(m.SupplierContract.supplier_id == supplier.id)
@@ -173,13 +258,14 @@ def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
             and contract.valid_until > m.utcnow()
             and quote.valid_until > m.utcnow()
         )
-        lost = lost_revenue(quote.lead_days)
+        lost = lost_revenue(min(quote.lead_days, incident.disruption_days))
         options.append(
             {
                 "quote_id": quote.id,
                 "supplier_id": supplier.id,
                 "supplier": supplier.name,
                 "country": get(session, m.Country, supplier.country_id).name,
+                "response": quote.response,
                 "total_cents": quote.total_cents,
                 "lead_days": quote.lead_days,
                 "quantity": quote.quantity,
@@ -191,6 +277,8 @@ def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
         )
     eligible_options = [option for option in options if option["eligible"]]
     best = min(eligible_options, key=lambda option: option["business_cost_cents"], default=None)
+    response_kind = "Response" if profile.terms.action == "mitigation" else "Procurement"
+    impact_kind = "lost revenue" if profile.terms.impact == "sales" else "delay cost"
     return {
         "product": record_dict(product),
         "markets": markets,
@@ -198,7 +286,10 @@ def analysis(session: Session, incident: m.Incident) -> dict[str, Any]:
         "recommended_quote_id": best["quote_id"] if best else None,
         "at_risk_cents": lost_revenue(incident.disruption_days),
         "methodology": (
-            "Procurement cost + forecast lost revenue before delivery; synthetic estimate."
+            "Observation only: stock and demand readings; no supplier options are evaluated."
+            if observe_only
+            else f"{response_kind} cost + forecast {impact_kind} before fulfillment; "
+            "synthetic estimate."
         ),
     }
 
@@ -350,7 +441,7 @@ def propose(
         and workflow.autonomy_level < 3
     ):
         raise HTTPException(409, "L1 and L2 do not create executable proposals.")
-    if incident.status not in {"DETECTED", "FAILED", "PLANNING"}:
+    if incident.status not in {"DETECTED", "ASSESSING", "FAILED", "PLANNING"}:
         raise HTTPException(409, "The incident is not ready for a new proposal.")
     quote = get(session, m.Quote, quote_id)
     if quote.product_id != incident.product_id:
@@ -617,10 +708,20 @@ def receive(session: Session, incident_id: str, principal: Principal) -> m.Purch
         raise HTTPException(409, "Execution impact record is missing.")
     impact.simulated_recovered_units = proposal.quantity
     state(session, incident, "RESOLVED")
+    profile = industry(incident.industry_id)
+    unit = scenario(incident.industry_id, incident.scenario_id).unit_label
+    if profile.terms.action == "mitigation":
+        outcome = f"Simulated recovery check verified {proposal.quantity} {unit} restored."
+        source = "No live production system was changed."
+    elif profile.terms.buffer == "capacity":
+        outcome = f"Simulated activation of {proposal.quantity} {unit} recorded."
+        source = "Capacity recovered."
+    else:
+        outcome = f"Simulated delivery of {proposal.quantity} {unit} received."
+        source = "Inventory recovered."
     incident.summary = (
-        f"Simulated delivery of {proposal.quantity} units received. "
-        f"Order {order.id} recorded once; "
-        "inventory recovered. Financial protection remains an estimate from synthetic demand."
+        f"{outcome} Order {order.id} recorded once. {source} "
+        "Protected value remains an estimate from synthetic demand."
     )
     audit(session, incident.id, principal.id, "human", incident.summary)
     emit(session, incident, "GoodsReceived", {"order_id": order.id, "quantity": proposal.quantity})

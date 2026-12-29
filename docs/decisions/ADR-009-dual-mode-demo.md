@@ -13,7 +13,8 @@ Decision:
   scenario slots per profile. Profiles may rename specialist roles without
   changing their IDs or permissions. Labels distinguish stock, service capacity,
   purchases, simulated mitigations, sales exposure and estimated delay cost.
-  Connected Data remains Retail only.
+  Connected Data remains Retail only. (Superseded for the separate Connected
+  Experience by [ADR-011](ADR-011-connected-scenario-parity.md).)
 - Simulation uses the static frontend only: deterministic synthetic data,
   scripted four-role collaboration, approval, purchase, receipt and recovery.
   Persist browser demo records, support controlled tool failure and confirm reset.

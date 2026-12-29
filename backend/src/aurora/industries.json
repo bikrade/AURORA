@@ -1,0 +1,2396 @@
+{
+ "schema_version": 1,
+ "sha256": {
+  "frontend/src/services/simulation.ts": "024fa663f7ec0c3705b5fd0e7b9300c1574beb30f4ad3ffe196b8ccdb41b5d2f",
+  "frontend/src/services/simulation-industries.ts": "0141dd36f92a67e86939b86184e101278c3faa2653660390efbc179e04c88e8c",
+  "frontend/src/services/simulation-scenarios.ts": "8ba61c8dd8f73b93f718c13e9e52aa7a3b2f0a528fde4a905ba64485831b9038",
+  "frontend/src/services/simulation-story.ts": "d0b7949b6c36cca792cfb703a24b4c8c5eb1de517c33efbdec75f45a082baa3c",
+  "frontend/src/services/simulation-autonomy.ts": "52c6abc4ed1b8f4bdd126fba3823dbf538d5517e82fec4c8fb6bd91dc93a8b1f",
+  "frontend/src/services/scenario-catalog.ts": "10c13f52a95624fba39d0b94dc934f56a0b4567d3e4d987a017f2f92f5b9479d",
+  "frontend/contracts/aurora_contracts/scenarios.v1.json": "36a3eaec5ab5944ee319bbb0955b2c59fd9df994612c63ff7bbf3d2df666cb8f"
+ },
+ "industries": {
+  "retail": {
+   "name": "Retail",
+   "description": "Commerce and supply chain",
+   "scope": "Asia retail & distribution",
+   "boundary": "Synthetic records only. No payment or live supplier system is contacted.",
+   "terms": {
+    "buffer": "stock",
+    "locations": "markets",
+    "activity": "sales",
+    "impact": "sales",
+    "action": "purchase"
+   },
+   "specialists": {
+    "supply-chain": {
+     "name": "Supply Chain",
+     "shortName": "Supply chain",
+     "responsibility": "Tracks stock cover, demand and affected locations",
+     "tools": [
+      "Inventory",
+      "Demand forecast",
+      "Stock cover"
+     ]
+    },
+    "procurement": {
+     "name": "Procurement",
+     "shortName": "Procurement",
+     "responsibility": "Compares approved suppliers and quotes",
+     "tools": [
+      "Approved suppliers",
+      "Contracts",
+      "Quotes"
+     ]
+    },
+    "finance": {
+     "name": "Finance",
+     "shortName": "Finance",
+     "responsibility": "Estimates exposure and checks the budget",
+     "tools": [
+      "Delay exposure",
+      "Purchase cost",
+      "Available budget"
+     ]
+    }
+   },
+   "budget_id": 1,
+   "scenarios": {
+    "supplier-disruption": {
+     "name": "Supplier Disruption",
+     "event_type": "SupplierDisruptionDetected",
+     "time_unit": "day",
+     "title": "Vietnam supplier disruption",
+     "description": "A 14-day supplier interruption puts air purifier sales in Singapore and Malaysia at risk. See how each level handles a high-value replenishment.",
+     "source": "Simulated supplier outage alert",
+     "window_label": "Disruption window",
+     "periods": 14,
+     "plan": "Assess stock during the supplier outage and compare eligible replacements.",
+     "unit_label": "units",
+     "product": {
+      "id": 1,
+      "sku": "AUR-0001",
+      "name": "Aurora Smart Air Purifier",
+      "category": "Home & Living",
+      "price_cents": 12000,
+      "cost_cents": 7000
+     },
+     "exposure_per_unit_cents": 12000,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore",
+       "stock": 150,
+       "daily_demand": 50,
+       "recent_daily_quantity": 48
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia",
+       "stock": 150,
+       "daily_demand": 50,
+       "recent_daily_quantity": 46
+      }
+     ],
+     "quotes": [
+      {
+       "id": 1,
+       "supplier_id": 2,
+       "supplier": "Straits Supply Partners",
+       "country_id": 2,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 4200000,
+       "response": null
+      },
+      {
+       "id": 2,
+       "supplier_id": 3,
+       "supplier": "Siam Distribution Group",
+       "country_id": 4,
+       "reliability_bps": 9600,
+       "restricted": false,
+       "lead_periods": 5,
+       "total_cents": 3800000,
+       "response": null
+      },
+      {
+       "id": 3,
+       "supplier_id": 4,
+       "supplier": "Nusantara Wholesale",
+       "country_id": 3,
+       "reliability_bps": 9200,
+       "restricted": false,
+       "lead_periods": 8,
+       "total_cents": 3500000,
+       "response": null
+      },
+      {
+       "id": 4,
+       "supplier_id": 50,
+       "supplier": "Restricted Test Supplier",
+       "country_id": 6,
+       "reliability_bps": 8000,
+       "restricted": true,
+       "lead_periods": 2,
+       "total_cents": 3000000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 13200000,
+      "quantity": 1100,
+      "recommended_supplier_id": 2,
+      "options": [
+       {
+        "supplier_id": 2,
+        "total_cents": 4200000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 4200000
+       },
+       {
+        "supplier_id": 3,
+        "total_cents": 3800000,
+        "eligible": true,
+        "lost_revenue_cents": 2400000,
+        "business_cost_cents": 6200000
+       },
+       {
+        "supplier_id": 4,
+        "total_cents": 3500000,
+        "eligible": true,
+        "lost_revenue_cents": 6000000,
+        "business_cost_cents": 9500000
+       },
+       {
+        "supplier_id": 50,
+        "total_cents": 3000000,
+        "eligible": false,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 3000000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 4200000,
+        "required_role": "Executive Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "demand-surge": {
+     "name": "Promotion Demand Surge",
+     "event_type": "PromotionDemandSurgeDetected",
+     "time_unit": "day",
+     "title": "Thailand and Indonesia promotion demand surge",
+     "description": "A seven-day promotion accelerates portable fan sales in Thailand and Indonesia. Find a supplier that can deliver before stock runs out without paying for unnecessary rush shipping.",
+     "source": "Simulated promotion forecast alert",
+     "window_label": "Promotion window",
+     "periods": 7,
+     "plan": "Use the promotion forecast to size replenishment and protect both markets.",
+     "unit_label": "units",
+     "product": {
+      "id": 2,
+      "sku": "AUR-0002",
+      "name": "Aurora Portable Fan",
+      "category": "Home & Living",
+      "price_cents": 4500,
+      "cost_cents": 2200
+     },
+     "exposure_per_unit_cents": 4500,
+     "markets": [
+      {
+       "country_id": 4,
+       "code": "TH",
+       "site": "Thailand",
+       "stock": 160,
+       "daily_demand": 80,
+       "recent_daily_quantity": 35
+      },
+      {
+       "country_id": 3,
+       "code": "ID",
+       "site": "Indonesia",
+       "stock": 120,
+       "daily_demand": 60,
+       "recent_daily_quantity": 30
+      }
+     ],
+     "quotes": [
+      {
+       "id": 101,
+       "supplier_id": 3,
+       "supplier": "Siam Distribution Group",
+       "country_id": 4,
+       "reliability_bps": 9600,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 1470000,
+       "response": null
+      },
+      {
+       "id": 102,
+       "supplier_id": 4,
+       "supplier": "Nusantara Wholesale",
+       "country_id": 3,
+       "reliability_bps": 9200,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 1260000,
+       "response": null
+      },
+      {
+       "id": 103,
+       "supplier_id": 2,
+       "supplier": "Straits Supply Partners",
+       "country_id": 2,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 1610000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 3150000,
+      "quantity": 700,
+      "recommended_supplier_id": 3,
+      "options": [
+       {
+        "supplier_id": 3,
+        "total_cents": 1470000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1470000
+       },
+       {
+        "supplier_id": 4,
+        "total_cents": 1260000,
+        "eligible": true,
+        "lost_revenue_cents": 1260000,
+        "business_cost_cents": 2520000
+       },
+       {
+        "supplier_id": 2,
+        "total_cents": 1610000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1610000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 1470000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "stock-discrepancy": {
+     "name": "Warehouse Stock Discrepancy",
+     "event_type": "WarehouseStockDiscrepancyDetected",
+     "time_unit": "day",
+     "title": "Philippines warehouse stock discrepancy",
+     "description": "A warehouse count in the Philippines finds 24 work lights on hand when records show 120. Compare how each level handles a low-value replenishment.",
+     "source": "Simulated warehouse cycle count alert",
+     "window_label": "Replenishment window",
+     "periods": 5,
+     "plan": "Use the verified cycle count instead of the book balance to size a policy-eligible replenishment.",
+     "unit_label": "units",
+     "product": {
+      "id": 3,
+      "sku": "AUR-0003",
+      "name": "Aurora Rechargeable Work Light",
+      "category": "Electronics",
+      "price_cents": 3500,
+      "cost_cents": 1800
+     },
+     "exposure_per_unit_cents": 3500,
+     "markets": [
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines",
+       "stock": 24,
+       "daily_demand": 24,
+       "recent_daily_quantity": 22
+      }
+     ],
+     "quotes": [
+      {
+       "id": 104,
+       "supplier_id": 6,
+       "supplier": "Manila Supply Partners",
+       "country_id": 6,
+       "reliability_bps": 9700,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 240000,
+       "response": null
+      },
+      {
+       "id": 105,
+       "supplier_id": 2,
+       "supplier": "Straits Supply Partners",
+       "country_id": 2,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 192000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 336000,
+      "quantity": 96,
+      "recommended_supplier_id": 6,
+      "options": [
+       {
+        "supplier_id": 6,
+        "total_cents": 240000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 240000
+       },
+       {
+        "supplier_id": 2,
+        "total_cents": 192000,
+        "eligible": true,
+        "lost_revenue_cents": 168000,
+        "business_cost_cents": 360000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 240000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "MONITORING",
+        "total_cents": 240000,
+        "required_role": null
+       }
+      }
+     }
+    }
+   }
+  },
+  "banking": {
+   "name": "Banking",
+   "description": "Payment continuity, onboarding and regulatory readiness",
+   "scope": "Banking operations & controls",
+   "boundary": "Synthetic operations only. No payment is released, account opened, customer record accessed or regulatory filing submitted.",
+   "terms": {
+    "buffer": "capacity",
+    "locations": "sites",
+    "activity": "usage",
+    "impact": "delay cost",
+    "action": "purchase"
+   },
+   "specialists": {
+    "supply-chain": {
+     "name": "Banking Operations",
+     "shortName": "Bank ops",
+     "responsibility": "Monitors workloads, cutoffs and backlogs",
+     "tools": [
+      "Queue forecasts",
+      "Processing capacity",
+      "Cutoff schedule"
+     ]
+    },
+    "procurement": {
+     "name": "Operational Risk & Controls",
+     "shortName": "Risk & controls",
+     "responsibility": "Checks approved options and operating constraints",
+     "tools": [
+      "Approved providers",
+      "Service agreements",
+      "Control checklist"
+     ]
+    },
+    "finance": {
+     "name": "Financial Impact",
+     "shortName": "Financial impact",
+     "responsibility": "Estimates missed-cutoff and backlog costs",
+     "tools": [
+      "Delay exposure",
+      "Contingency costs",
+      "Available budget"
+     ]
+    }
+   },
+   "budget_id": 2,
+   "scenarios": {
+    "supplier-disruption": {
+     "name": "Payment Cutoff at Risk",
+     "event_type": "PaymentProcessingOutage",
+     "time_unit": "hour",
+     "title": "Processing outage threatens the payment cutoff",
+     "description": "The primary processing service goes down during the business day. Decide whether to reserve approved standby capacity before the cutoff, without releasing any payment.",
+     "source": "Simulated payment processing outage",
+     "window_label": "Cutoff window",
+     "periods": 8,
+     "plan": "Verify the queue and cutoff, then compare approved continuity providers. The decision reserves capacity only; it does not route or release payments.",
+     "unit_label": "payment instructions",
+     "product": {
+      "id": 486,
+      "name": "Standby payment-processing slots",
+      "sku": "BNK-001",
+      "category": "Payment continuity",
+      "price_cents": 1700,
+      "cost_cents": 1700
+     },
+     "exposure_per_unit_cents": 8500,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Payments Hub",
+       "stock": 440,
+       "daily_demand": 220,
+       "recent_daily_quantity": 210
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Operations Centre",
+       "stock": 320,
+       "daily_demand": 160,
+       "recent_daily_quantity": 148
+      }
+     ],
+     "quotes": [
+      {
+       "id": 106,
+       "supplier_id": 35,
+       "supplier": "Meridian Banking Services",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 3800000,
+       "response": null
+      },
+      {
+       "id": 107,
+       "supplier_id": 36,
+       "supplier": "Harbour Managed Operations",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 2800000,
+       "response": null
+      },
+      {
+       "id": 108,
+       "supplier_id": 37,
+       "supplier": "Crescent Continuity Services",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 4200000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 19380000,
+      "quantity": 2280,
+      "recommended_supplier_id": 35,
+      "options": [
+       {
+        "supplier_id": 35,
+        "total_cents": 3800000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 3800000
+       },
+       {
+        "supplier_id": 36,
+        "total_cents": 2800000,
+        "eligible": true,
+        "lost_revenue_cents": 6460000,
+        "business_cost_cents": 9260000
+       },
+       {
+        "supplier_id": 37,
+        "total_cents": 4200000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 4200000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 3800000,
+        "required_role": "Executive Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "demand-surge": {
+     "name": "Digital Onboarding Backlog",
+     "event_type": "OnboardingEvidenceBacklog",
+     "time_unit": "day",
+     "title": "Evidence review backlog threatens onboarding commitments",
+     "description": "A successful acquisition campaign creates a surge in evidence reviews. Compare vetted review capacity to reduce delays without relaxing checks or approving accounts.",
+     "source": "Simulated onboarding backlog forecast",
+     "window_label": "Onboarding service window",
+     "periods": 6,
+     "plan": "Size the evidence review queue and compare contracted support. Account decisions and required checks remain with the bank.",
+     "unit_label": "evidence reviews",
+     "product": {
+      "id": 487,
+      "name": "Onboarding evidence review slots",
+      "sku": "BNK-002",
+      "category": "Customer onboarding operations",
+      "price_cents": 4500,
+      "cost_cents": 4500
+     },
+     "exposure_per_unit_cents": 9500,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Payments Hub",
+       "stock": 100,
+       "daily_demand": 50,
+       "recent_daily_quantity": 26
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Operations Centre",
+       "stock": 50,
+       "daily_demand": 25,
+       "recent_daily_quantity": 16
+      }
+     ],
+     "quotes": [
+      {
+       "id": 109,
+       "supplier_id": 35,
+       "supplier": "Meridian Banking Services",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 1350000,
+       "response": null
+      },
+      {
+       "id": 110,
+       "supplier_id": 36,
+       "supplier": "Harbour Managed Operations",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 1020000,
+       "response": null
+      },
+      {
+       "id": 111,
+       "supplier_id": 37,
+       "supplier": "Crescent Continuity Services",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 1500000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 2850000,
+      "quantity": 300,
+      "recommended_supplier_id": 35,
+      "options": [
+       {
+        "supplier_id": 35,
+        "total_cents": 1350000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1350000
+       },
+       {
+        "supplier_id": 36,
+        "total_cents": 1020000,
+        "eligible": true,
+        "lost_revenue_cents": 1425000,
+        "business_cost_cents": 2445000
+       },
+       {
+        "supplier_id": 37,
+        "total_cents": 1500000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1500000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 1350000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "stock-discrepancy": {
+     "name": "Regulatory Evidence Deadline",
+     "event_type": "ReportingEvidenceGap",
+     "time_unit": "day",
+     "title": "Evidence checks fall behind ahead of a filing deadline",
+     "description": "A reporting readiness check finds more evidence packs than the team can validate before close. Order a bounded review top-up without signing or submitting the filing.",
+     "source": "Simulated filing readiness check",
+     "window_label": "Filing preparation window",
+     "periods": 5,
+     "plan": "Confirm the remaining validation queue and source approved support. Filing sign-off stays with the named human owner.",
+     "unit_label": "evidence validation checks",
+     "product": {
+      "id": 488,
+      "name": "Evidence validation checks",
+      "sku": "BNK-003",
+      "category": "Regulatory reporting operations",
+      "price_cents": 5000,
+      "cost_cents": 5000
+     },
+     "exposure_per_unit_cents": 7000,
+     "markets": [
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines Compliance Services",
+       "stock": 12,
+       "daily_demand": 12,
+       "recent_daily_quantity": 10
+      }
+     ],
+     "quotes": [
+      {
+       "id": 112,
+       "supplier_id": 35,
+       "supplier": "Meridian Banking Services",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 240000,
+       "response": null
+      },
+      {
+       "id": 113,
+       "supplier_id": 37,
+       "supplier": "Crescent Continuity Services",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 185000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 336000,
+      "quantity": 48,
+      "recommended_supplier_id": 35,
+      "options": [
+       {
+        "supplier_id": 35,
+        "total_cents": 240000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 240000
+       },
+       {
+        "supplier_id": 37,
+        "total_cents": 185000,
+        "eligible": true,
+        "lost_revenue_cents": 168000,
+        "business_cost_cents": 353000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 240000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "MONITORING",
+        "total_cents": 240000,
+        "required_role": null
+       }
+      }
+     }
+    }
+   }
+  },
+  "manufacturing": {
+   "name": "Manufacturing",
+   "description": "Factory operations and logistics",
+   "scope": "Production & maintenance supply",
+   "boundary": "Synthetic records only. No payment or live supplier system is contacted.",
+   "terms": {
+    "buffer": "stock",
+    "locations": "sites",
+    "activity": "usage",
+    "impact": "delay cost",
+    "action": "purchase"
+   },
+   "specialists": {
+    "supply-chain": {
+     "name": "Supply Chain",
+     "shortName": "Supply chain",
+     "responsibility": "Tracks stock cover, demand and affected locations",
+     "tools": [
+      "Inventory",
+      "Demand forecast",
+      "Stock cover"
+     ]
+    },
+    "procurement": {
+     "name": "Procurement",
+     "shortName": "Procurement",
+     "responsibility": "Compares approved suppliers and quotes",
+     "tools": [
+      "Approved suppliers",
+      "Contracts",
+      "Quotes"
+     ]
+    },
+    "finance": {
+     "name": "Finance",
+     "shortName": "Finance",
+     "responsibility": "Estimates exposure and checks the budget",
+     "tools": [
+      "Delay exposure",
+      "Purchase cost",
+      "Available budget"
+     ]
+    }
+   },
+   "budget_id": 3,
+   "scenarios": {
+    "supplier-disruption": {
+     "name": "Assembly Bearing Delay",
+     "event_type": "BearingShipmentDelayed",
+     "time_unit": "day",
+     "title": "Bearing shipment delay threatens assembly",
+     "description": "A shipment delay threatens two assembly lines. Balance expedited parts against the estimated cost of slowing production.",
+     "source": "Simulated component shipment delay",
+     "window_label": "Production window",
+     "periods": 12,
+     "plan": "Estimate line cover from the bearing stock and compare qualified replacements.",
+     "unit_label": "units",
+     "product": {
+      "id": 489,
+      "name": "Assembly bearing sets",
+      "sku": "MFG-001",
+      "category": "Line components",
+      "price_cents": 4800,
+      "cost_cents": 4800
+     },
+     "exposure_per_unit_cents": 14500,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Assembly Plant",
+       "stock": 180,
+       "daily_demand": 60,
+       "recent_daily_quantity": 58
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Production Plant",
+       "stock": 90,
+       "daily_demand": 30,
+       "recent_daily_quantity": 29
+      }
+     ],
+     "quotes": [
+      {
+       "id": 114,
+       "supplier_id": 38,
+       "supplier": "Vector Industrial Supply",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 3900000,
+       "response": null
+      },
+      {
+       "id": 115,
+       "supplier_id": 39,
+       "supplier": "Summit Components",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 5,
+       "total_cents": 3200000,
+       "response": null
+      },
+      {
+       "id": 116,
+       "supplier_id": 40,
+       "supplier": "Pacific Plant Services",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 4400000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 11745000,
+      "quantity": 810,
+      "recommended_supplier_id": 38,
+      "options": [
+       {
+        "supplier_id": 38,
+        "total_cents": 3900000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 3900000
+       },
+       {
+        "supplier_id": 39,
+        "total_cents": 3200000,
+        "eligible": true,
+        "lost_revenue_cents": 2610000,
+        "business_cost_cents": 5810000
+       },
+       {
+        "supplier_id": 40,
+        "total_cents": 4400000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 4400000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 3900000,
+        "required_role": "Executive Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "demand-surge": {
+     "name": "Packaging Order Surge",
+     "event_type": "PackagingDemandSurge",
+     "time_unit": "day",
+     "title": "Order growth outpaces packaging stock",
+     "description": "A larger production batch will consume packaging sooner than forecast. Compare quotes before the packing lines exhaust their buffer.",
+     "source": "Simulated production order update",
+     "window_label": "Production batch window",
+     "periods": 7,
+     "plan": "Use the changed build plan to size packaging demand and compare delivery options.",
+     "unit_label": "units",
+     "product": {
+      "id": 490,
+      "name": "Protective packaging sets",
+      "sku": "MFG-002",
+      "category": "Packaging",
+      "price_cents": 1700,
+      "cost_cents": 1700
+     },
+     "exposure_per_unit_cents": 3600,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Assembly Plant",
+       "stock": 160,
+       "daily_demand": 80,
+       "recent_daily_quantity": 55
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Production Plant",
+       "stock": 120,
+       "daily_demand": 60,
+       "recent_daily_quantity": 42
+      }
+     ],
+     "quotes": [
+      {
+       "id": 117,
+       "supplier_id": 38,
+       "supplier": "Vector Industrial Supply",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 1180000,
+       "response": null
+      },
+      {
+       "id": 118,
+       "supplier_id": 39,
+       "supplier": "Summit Components",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 990000,
+       "response": null
+      },
+      {
+       "id": 119,
+       "supplier_id": 40,
+       "supplier": "Pacific Plant Services",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 1350000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 2520000,
+      "quantity": 700,
+      "recommended_supplier_id": 38,
+      "options": [
+       {
+        "supplier_id": 38,
+        "total_cents": 1180000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1180000
+       },
+       {
+        "supplier_id": 39,
+        "total_cents": 990000,
+        "eligible": true,
+        "lost_revenue_cents": 1008000,
+        "business_cost_cents": 1998000
+       },
+       {
+        "supplier_id": 40,
+        "total_cents": 1350000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1350000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 1180000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "stock-discrepancy": {
+     "name": "Maintenance Spare Audit",
+     "event_type": "MaintenanceSpareShortfall",
+     "time_unit": "day",
+     "title": "Maintenance count finds missing belt spares",
+     "description": "A depot count reveals fewer drive belts than the work schedule requires. Replenish the verified shortfall before scheduled maintenance.",
+     "source": "Simulated maintenance stock audit",
+     "window_label": "Maintenance window",
+     "periods": 5,
+     "plan": "Use the counted belt spares and check the small reorder against policy.",
+     "unit_label": "units",
+     "product": {
+      "id": 491,
+      "name": "Drive belt spares",
+      "sku": "MFG-003",
+      "category": "Maintenance spares",
+      "price_cents": 12000,
+      "cost_cents": 12000
+     },
+     "exposure_per_unit_cents": 17500,
+     "markets": [
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines Maintenance Depot",
+       "stock": 6,
+       "daily_demand": 6,
+       "recent_daily_quantity": 4
+      }
+     ],
+     "quotes": [
+      {
+       "id": 120,
+       "supplier_id": 38,
+       "supplier": "Vector Industrial Supply",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 288000,
+       "response": null
+      },
+      {
+       "id": 121,
+       "supplier_id": 40,
+       "supplier": "Pacific Plant Services",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 216000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 420000,
+      "quantity": 24,
+      "recommended_supplier_id": 38,
+      "options": [
+       {
+        "supplier_id": 38,
+        "total_cents": 288000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 288000
+       },
+       {
+        "supplier_id": 40,
+        "total_cents": 216000,
+        "eligible": true,
+        "lost_revenue_cents": 210000,
+        "business_cost_cents": 426000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 288000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "MONITORING",
+        "total_cents": 288000,
+        "required_role": null
+       }
+      }
+     }
+    }
+   }
+  },
+  "healthcare": {
+   "name": "Healthcare",
+   "description": "Hospital throughput and revenue-cycle operations",
+   "scope": "Care delivery support & revenue cycle",
+   "boundary": "Non-clinical operations only. No patient records, clinical decisions, discharge authorizations or claim submissions.",
+   "terms": {
+    "buffer": "capacity",
+    "locations": "sites",
+    "activity": "usage",
+    "impact": "delay cost",
+    "action": "purchase"
+   },
+   "specialists": {
+    "supply-chain": {
+     "name": "Care Flow Operations",
+     "shortName": "Care flow",
+     "responsibility": "Tracks readiness, turnover and operational queues",
+     "tools": [
+      "Service readiness",
+      "Turnover forecast",
+      "Operations queue"
+     ]
+    },
+    "procurement": {
+     "name": "Service Continuity",
+     "shortName": "Continuity",
+     "responsibility": "Compares approved non-clinical service cover",
+     "tools": [
+      "Approved providers",
+      "Coverage options",
+      "Service constraints"
+     ]
+    },
+    "finance": {
+     "name": "Revenue Cycle & Cost",
+     "shortName": "Revenue cycle",
+     "responsibility": "Estimates capacity disruption and billing delays",
+     "tools": [
+      "Delay exposure",
+      "Billing operations",
+      "Available budget"
+     ]
+    }
+   },
+   "budget_id": 4,
+   "scenarios": {
+    "supplier-disruption": {
+     "name": "Operating Room Readiness",
+     "event_type": "OperatingRoomLogisticsDisruption",
+     "time_unit": "hour",
+     "title": "Tray logistics disruption threatens the operating room schedule",
+     "description": "A scheduled transfer service is unavailable. Decide whether to reserve an approved alternative for already-released trays before operating room sessions are disrupted.",
+     "source": "Simulated tray logistics interruption",
+     "window_label": "Operating room readiness window",
+     "periods": 12,
+     "plan": "Match released tray transfer needs to approved transport capacity. Do not evaluate sterility or change a clinical schedule.",
+     "unit_label": "tray transfer slots",
+     "product": {
+      "id": 492,
+      "name": "Released tray transfer slots",
+      "sku": "HCO-001",
+      "category": "Operating room logistics",
+      "price_cents": 11000,
+      "cost_cents": 11000
+     },
+     "exposure_per_unit_cents": 22000,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Hospital Operations",
+       "stock": 36,
+       "daily_demand": 18,
+       "recent_daily_quantity": 16
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Care Network",
+       "stock": 24,
+       "daily_demand": 12,
+       "recent_daily_quantity": 10
+      }
+     ],
+     "quotes": [
+      {
+       "id": 122,
+       "supplier_id": 41,
+       "supplier": "Harbour Hospital Services",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 3250000,
+       "response": null
+      },
+      {
+       "id": 123,
+       "supplier_id": 42,
+       "supplier": "Sterling Care Operations Support",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 2700000,
+       "response": null
+      },
+      {
+       "id": 124,
+       "supplier_id": 43,
+       "supplier": "Pacific Health Logistics",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 3570000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 6600000,
+      "quantity": 300,
+      "recommended_supplier_id": 41,
+      "options": [
+       {
+        "supplier_id": 41,
+        "total_cents": 3250000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 3250000
+       },
+       {
+        "supplier_id": 42,
+        "total_cents": 2700000,
+        "eligible": true,
+        "lost_revenue_cents": 1320000,
+        "business_cost_cents": 4020000
+       },
+       {
+        "supplier_id": 43,
+        "total_cents": 3570000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 3570000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 3250000,
+        "required_role": "Executive Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "demand-surge": {
+     "name": "Bed Turnaround Bottleneck",
+     "event_type": "BedTurnaroundCapacityGap",
+     "time_unit": "day",
+     "title": "Room turnover demand threatens bed availability",
+     "description": "The forecast shows more rooms will need cleaning and preparation than environmental services can cover. Compare approved surge staffing before admission capacity is constrained.",
+     "source": "Simulated bed-readiness workload forecast",
+     "window_label": "Bed readiness window",
+     "periods": 7,
+     "plan": "Align environmental services capacity with aggregate room turnover demand, without deciding who is admitted or discharged.",
+     "unit_label": "room turnovers",
+     "product": {
+      "id": 493,
+      "name": "Environmental services turnover slots",
+      "sku": "HCO-002",
+      "category": "Bed readiness",
+      "price_cents": 4200,
+      "cost_cents": 4200
+     },
+     "exposure_per_unit_cents": 7000,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Hospital Operations",
+       "stock": 72,
+       "daily_demand": 36,
+       "recent_daily_quantity": 20
+      },
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines Revenue Cycle Hub",
+       "stock": 48,
+       "daily_demand": 24,
+       "recent_daily_quantity": 14
+      }
+     ],
+     "quotes": [
+      {
+       "id": 125,
+       "supplier_id": 41,
+       "supplier": "Harbour Hospital Services",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 1260000,
+       "response": null
+      },
+      {
+       "id": 126,
+       "supplier_id": 42,
+       "supplier": "Sterling Care Operations Support",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 1050000,
+       "response": null
+      },
+      {
+       "id": 127,
+       "supplier_id": 43,
+       "supplier": "Pacific Health Logistics",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 1430000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 2100000,
+      "quantity": 300,
+      "recommended_supplier_id": 41,
+      "options": [
+       {
+        "supplier_id": 41,
+        "total_cents": 1260000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1260000
+       },
+       {
+        "supplier_id": 42,
+        "total_cents": 1050000,
+        "eligible": true,
+        "lost_revenue_cents": 840000,
+        "business_cost_cents": 1890000
+       },
+       {
+        "supplier_id": 43,
+        "total_cents": 1430000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1430000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 1260000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "stock-discrepancy": {
+     "name": "Claims Backlog & Cash Flow",
+     "event_type": "ClaimsReworkBacklog",
+     "time_unit": "day",
+     "title": "Administrative claims rework risks delaying collections",
+     "description": "More claims need administrative rework before the billing close than the team can review. Reserve a small block of approved review capacity without editing or submitting a claim.",
+     "source": "Simulated revenue-cycle queue alert",
+     "window_label": "Billing close window",
+     "periods": 5,
+     "plan": "Size the administrative review backlog and apply the low-value spending cap. Claim decisions and submissions stay with staff.",
+     "unit_label": "claims reviews",
+     "product": {
+      "id": 494,
+      "name": "Administrative claims review slots",
+      "sku": "HCO-003",
+      "category": "Revenue cycle",
+      "price_cents": 4000,
+      "cost_cents": 4000
+     },
+     "exposure_per_unit_cents": 4500,
+     "markets": [
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines Revenue Cycle Hub",
+       "stock": 20,
+       "daily_demand": 20,
+       "recent_daily_quantity": 18
+      }
+     ],
+     "quotes": [
+      {
+       "id": 128,
+       "supplier_id": 41,
+       "supplier": "Harbour Hospital Services",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 320000,
+       "response": null
+      },
+      {
+       "id": 129,
+       "supplier_id": 43,
+       "supplier": "Pacific Health Logistics",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 240000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 360000,
+      "quantity": 80,
+      "recommended_supplier_id": 41,
+      "options": [
+       {
+        "supplier_id": 41,
+        "total_cents": 320000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 320000
+       },
+       {
+        "supplier_id": 43,
+        "total_cents": 240000,
+        "eligible": true,
+        "lost_revenue_cents": 180000,
+        "business_cost_cents": 420000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 320000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "MONITORING",
+        "total_cents": 320000,
+        "required_role": null
+       }
+      }
+     }
+    }
+   }
+  },
+  "telco": {
+   "name": "Telco",
+   "description": "Service assurance",
+   "scope": "Field service & network logistics",
+   "boundary": "The demo models field-service supply only. It does not configure or operate any network.",
+   "terms": {
+    "buffer": "stock",
+    "locations": "sites",
+    "activity": "usage",
+    "impact": "delay cost",
+    "action": "purchase"
+   },
+   "specialists": {
+    "supply-chain": {
+     "name": "Supply Chain",
+     "shortName": "Supply chain",
+     "responsibility": "Tracks stock cover, demand and affected locations",
+     "tools": [
+      "Inventory",
+      "Demand forecast",
+      "Stock cover"
+     ]
+    },
+    "procurement": {
+     "name": "Procurement",
+     "shortName": "Procurement",
+     "responsibility": "Compares approved suppliers and quotes",
+     "tools": [
+      "Approved suppliers",
+      "Contracts",
+      "Quotes"
+     ]
+    },
+    "finance": {
+     "name": "Finance",
+     "shortName": "Finance",
+     "responsibility": "Estimates exposure and checks the budget",
+     "tools": [
+      "Delay exposure",
+      "Purchase cost",
+      "Available budget"
+     ]
+    }
+   },
+   "budget_id": 5,
+   "scenarios": {
+    "supplier-disruption": {
+     "name": "Optical Spares Shipment Delay",
+     "event_type": "OpticalSpareShipmentDelayed",
+     "time_unit": "day",
+     "title": "Fiber repair stock threatened by a shipment delay",
+     "description": "A spare shipment is delayed. Compare lead times for approved transceivers before existing repair stock is exhausted.",
+     "source": "Simulated optical spare delivery alert",
+     "window_label": "Field repair window",
+     "periods": 12,
+     "plan": "Check transceiver stock against the field repair schedule and source compatible spares.",
+     "unit_label": "units",
+     "product": {
+      "id": 495,
+      "name": "Optical transceiver spares",
+      "sku": "TEL-001",
+      "category": "Access network spares",
+      "price_cents": 9000,
+      "cost_cents": 9000
+     },
+     "exposure_per_unit_cents": 22000,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Service Hub",
+       "stock": 90,
+       "daily_demand": 30,
+       "recent_daily_quantity": 27
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Access Operations",
+       "stock": 60,
+       "daily_demand": 20,
+       "recent_daily_quantity": 18
+      }
+     ],
+     "quotes": [
+      {
+       "id": 130,
+       "supplier_id": 44,
+       "supplier": "Beacon Network Supply",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 4050000,
+       "response": null
+      },
+      {
+       "id": 131,
+       "supplier_id": 45,
+       "supplier": "Harbour Access Parts",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 5,
+       "total_cents": 3150000,
+       "response": null
+      },
+      {
+       "id": 132,
+       "supplier_id": 46,
+       "supplier": "Crescent Field Logistics",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 4500000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 9900000,
+      "quantity": 450,
+      "recommended_supplier_id": 44,
+      "options": [
+       {
+        "supplier_id": 44,
+        "total_cents": 4050000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 4050000
+       },
+       {
+        "supplier_id": 45,
+        "total_cents": 3150000,
+        "eligible": true,
+        "lost_revenue_cents": 2200000,
+        "business_cost_cents": 5350000
+       },
+       {
+        "supplier_id": 46,
+        "total_cents": 4500000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 4500000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 4050000,
+        "required_role": "Executive Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "demand-surge": {
+     "name": "Installation Kit Surge",
+     "event_type": "InstallationKitDemandSurge",
+     "time_unit": "day",
+     "title": "Fiber installation bookings exceed kit availability",
+     "description": "More installation appointments are booked than the depot planned for. Avoid repeat visits by securing enough installation kits in time.",
+     "source": "Simulated install appointment forecast",
+     "window_label": "Appointment window",
+     "periods": 7,
+     "plan": "Turn the appointment forecast into installation kit demand and compare suppliers.",
+     "unit_label": "units",
+     "product": {
+      "id": 496,
+      "name": "Fiber installation kits",
+      "sku": "TEL-002",
+      "category": "Service fulfillment",
+      "price_cents": 5000,
+      "cost_cents": 5000
+     },
+     "exposure_per_unit_cents": 8500,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Service Hub",
+       "stock": 80,
+       "daily_demand": 40,
+       "recent_daily_quantity": 24
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Access Operations",
+       "stock": 60,
+       "daily_demand": 30,
+       "recent_daily_quantity": 18
+      }
+     ],
+     "quotes": [
+      {
+       "id": 133,
+       "supplier_id": 44,
+       "supplier": "Beacon Network Supply",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 1750000,
+       "response": null
+      },
+      {
+       "id": 134,
+       "supplier_id": 45,
+       "supplier": "Harbour Access Parts",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 1400000,
+       "response": null
+      },
+      {
+       "id": 135,
+       "supplier_id": 46,
+       "supplier": "Crescent Field Logistics",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 1925000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 2975000,
+      "quantity": 350,
+      "recommended_supplier_id": 44,
+      "options": [
+       {
+        "supplier_id": 44,
+        "total_cents": 1750000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1750000
+       },
+       {
+        "supplier_id": 45,
+        "total_cents": 1400000,
+        "eligible": true,
+        "lost_revenue_cents": 1190000,
+        "business_cost_cents": 2590000
+       },
+       {
+        "supplier_id": 46,
+        "total_cents": 1925000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1925000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 1750000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "stock-discrepancy": {
+     "name": "Field Repair Kit Shortfall",
+     "event_type": "FieldRepairKitShortfall",
+     "time_unit": "day",
+     "title": "Depot audit finds too few repair kits",
+     "description": "A cycle count finds fewer technician kits than the upcoming roster needs. Demonstrate a small replenishment under a spending cap.",
+     "source": "Simulated field depot audit",
+     "window_label": "Service roster window",
+     "periods": 5,
+     "plan": "Use the verified kit count to protect planned field visits.",
+     "unit_label": "units",
+     "product": {
+      "id": 497,
+      "name": "Technician repair kits",
+      "sku": "TEL-003",
+      "category": "Field maintenance",
+      "price_cents": 6600,
+      "cost_cents": 6600
+     },
+     "exposure_per_unit_cents": 12000,
+     "markets": [
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines Field Depot",
+       "stock": 10,
+       "daily_demand": 10,
+       "recent_daily_quantity": 9
+      }
+     ],
+     "quotes": [
+      {
+       "id": 136,
+       "supplier_id": 44,
+       "supplier": "Beacon Network Supply",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 264000,
+       "response": null
+      },
+      {
+       "id": 137,
+       "supplier_id": 46,
+       "supplier": "Crescent Field Logistics",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 224000,
+       "response": null
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 480000,
+      "quantity": 40,
+      "recommended_supplier_id": 44,
+      "options": [
+       {
+        "supplier_id": 44,
+        "total_cents": 264000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 264000
+       },
+       {
+        "supplier_id": 46,
+        "total_cents": 224000,
+        "eligible": true,
+        "lost_revenue_cents": 240000,
+        "business_cost_cents": 464000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 264000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "MONITORING",
+        "total_cents": 264000,
+        "required_role": null
+       }
+      }
+     }
+    }
+   }
+  },
+  "engineering": {
+   "name": "Engineering",
+   "description": "Production reliability, release assurance and cloud spend",
+   "scope": "Digital service reliability & delivery",
+   "boundary": "Response plans are simulated. No production service, release, code, pipeline or cloud resource is changed.",
+   "terms": {
+    "buffer": "capacity",
+    "locations": "sites",
+    "activity": "usage",
+    "impact": "delay cost",
+    "action": "mitigation"
+   },
+   "specialists": {
+    "supply-chain": {
+     "name": "Service Reliability",
+     "shortName": "Reliability",
+     "responsibility": "Checks service health, coverage and workload",
+     "tools": [
+      "Service health stub",
+      "Capacity forecast",
+      "Recovery objective"
+     ]
+    },
+    "procurement": {
+     "name": "Release Assurance",
+     "shortName": "Assurance",
+     "responsibility": "Compares runbooks and change guardrails",
+     "tools": [
+      "Approved runbooks",
+      "Release criteria",
+      "Response options"
+     ]
+    },
+    "finance": {
+     "name": "Cloud Economics",
+     "shortName": "Cloud economics",
+     "responsibility": "Estimates cloud cost and cost of delay",
+     "tools": [
+      "Response budget",
+      "Cloud cost estimate",
+      "Delay exposure"
+     ]
+    }
+   },
+   "budget_id": 6,
+   "scenarios": {
+    "supplier-disruption": {
+     "name": "Production Checkout Recovery",
+     "event_type": "CheckoutAvailabilityIncident",
+     "time_unit": "hour",
+     "title": "Peak checkout incident puts service availability at risk",
+     "description": "A checkout incident cuts available service capacity during peak traffic. Compare standby, rollback and rebuild plans against recovery time and customer impact.",
+     "source": "Simulated checkout availability incident",
+     "window_label": "Checkout recovery window",
+     "periods": 6,
+     "plan": "Measure remaining checkout capacity, compare approved recovery runbooks and hold execution for the required approval.",
+     "unit_label": "checkout capacity blocks",
+     "product": {
+      "id": 498,
+      "name": "Checkout recovery capacity",
+      "sku": "ENG-001",
+      "category": "Production reliability",
+      "price_cents": 14800,
+      "cost_cents": 14800
+     },
+     "exposure_per_unit_cents": 26000,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Service Region",
+       "stock": 30,
+       "daily_demand": 30,
+       "recent_daily_quantity": 29
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Verification Region",
+       "stock": 20,
+       "daily_demand": 20,
+       "recent_daily_quantity": 18
+      }
+     ],
+     "quotes": [
+      {
+       "id": 138,
+       "supplier_id": 47,
+       "supplier": "Reliability Response",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 3696000,
+       "response": "Activate standby checkout capacity"
+      },
+      {
+       "id": 139,
+       "supplier_id": 48,
+       "supplier": "Release Operations",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 2904000,
+       "response": "Restore the previous release"
+      },
+      {
+       "id": 140,
+       "supplier_id": 49,
+       "supplier": "Cloud Platform",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 4224000,
+       "response": "Rebuild capacity in the secondary region"
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 6500000,
+      "quantity": 250,
+      "recommended_supplier_id": 47,
+      "options": [
+       {
+        "supplier_id": 47,
+        "total_cents": 3696000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 3696000
+       },
+       {
+        "supplier_id": 48,
+        "total_cents": 2904000,
+        "eligible": true,
+        "lost_revenue_cents": 2600000,
+        "business_cost_cents": 5504000
+       },
+       {
+        "supplier_id": 49,
+        "total_cents": 4224000,
+        "eligible": true,
+        "lost_revenue_cents": 3900000,
+        "business_cost_cents": 8124000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 3696000,
+        "required_role": "Executive Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "demand-surge": {
+     "name": "Release Go/No-Go",
+     "event_type": "RevenueReleaseGateFailed",
+     "time_unit": "day",
+     "title": "Revenue-critical launch fails a readiness check",
+     "description": "A checkout regression fails the launch gate. Compare holding the rollout for targeted verification, deferring the launch, or running parallel checks. No plan grants release sign-off.",
+     "source": "Simulated failed release readiness gate",
+     "window_label": "Launch verification window",
+     "periods": 4,
+     "plan": "Separate validation capacity from deployment authority and compare approved ways to verify the fix.",
+     "unit_label": "release validation slots",
+     "product": {
+      "id": 499,
+      "name": "Release validation capacity",
+      "sku": "ENG-002",
+      "category": "Release assurance",
+      "price_cents": 10000,
+      "cost_cents": 10000
+     },
+     "exposure_per_unit_cents": 9500,
+     "markets": [
+      {
+       "country_id": 1,
+       "code": "SG",
+       "site": "Singapore Service Region",
+       "stock": 90,
+       "daily_demand": 45,
+       "recent_daily_quantity": 28
+      },
+      {
+       "country_id": 2,
+       "code": "MY",
+       "site": "Malaysia Verification Region",
+       "stock": 70,
+       "daily_demand": 35,
+       "recent_daily_quantity": 21
+      }
+     ],
+     "quotes": [
+      {
+       "id": 141,
+       "supplier_id": 48,
+       "supplier": "Release Operations",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 2,
+       "total_cents": 1600000,
+       "response": "Hold rollout and verify the fix"
+      },
+      {
+       "id": 142,
+       "supplier_id": 47,
+       "supplier": "Reliability Response",
+       "country_id": 1,
+       "reliability_bps": 9800,
+       "restricted": false,
+       "lead_periods": 4,
+       "total_cents": 1360000,
+       "response": "Defer to the next verification window"
+      },
+      {
+       "id": 143,
+       "supplier_id": 49,
+       "supplier": "Cloud Platform",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 1840000,
+       "response": "Run parallel validation in isolation"
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 1520000,
+      "quantity": 160,
+      "recommended_supplier_id": 48,
+      "options": [
+       {
+        "supplier_id": 48,
+        "total_cents": 1600000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1600000
+       },
+       {
+        "supplier_id": 47,
+        "total_cents": 1360000,
+        "eligible": true,
+        "lost_revenue_cents": 1520000,
+        "business_cost_cents": 2880000
+       },
+       {
+        "supplier_id": 49,
+        "total_cents": 1840000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 1840000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 1600000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "LIMIT_BLOCKED",
+        "total_cents": null,
+        "required_role": null
+       }
+      }
+     }
+    },
+    "stock-discrepancy": {
+     "name": "Cloud Spend Guardrail",
+     "event_type": "CloudSpendGuardrailAtRisk",
+     "time_unit": "day",
+     "title": "Idle previews threaten non-production budget and capacity",
+     "description": "Idle previews consume the budget for environments teams still need. Compare a bounded reclaim of tagged idle previews against waiting for scheduled cleanup; production is excluded.",
+     "source": "Simulated non-production cost forecast",
+     "window_label": "Preview demand window",
+     "periods": 5,
+     "plan": "Confirm idle, tagged non-production capacity before considering the approved reclaim plan. Nothing runs against a live environment.",
+     "unit_label": "budget-compliant preview slots",
+     "product": {
+      "id": 500,
+      "name": "Budget-compliant preview slots",
+      "sku": "ENG-003",
+      "category": "Cloud cost governance",
+      "price_cents": 3600,
+      "cost_cents": 3600
+     },
+     "exposure_per_unit_cents": 4800,
+     "markets": [
+      {
+       "country_id": 6,
+       "code": "PH",
+       "site": "Philippines Developer Platform",
+       "stock": 20,
+       "daily_demand": 20,
+       "recent_daily_quantity": 17
+      }
+     ],
+     "quotes": [
+      {
+       "id": 144,
+       "supplier_id": 49,
+       "supplier": "Cloud Platform",
+       "country_id": 6,
+       "reliability_bps": 9900,
+       "restricted": false,
+       "lead_periods": 1,
+       "total_cents": 288000,
+       "response": "Reclaim tagged idle preview capacity"
+      },
+      {
+       "id": 145,
+       "supplier_id": 48,
+       "supplier": "Release Operations",
+       "country_id": 2,
+       "reliability_bps": 9500,
+       "restricted": false,
+       "lead_periods": 3,
+       "total_cents": 216000,
+       "response": "Wait for scheduled cleanup"
+      }
+     ],
+     "expected": {
+      "at_risk_cents": 384000,
+      "quantity": 80,
+      "recommended_supplier_id": 49,
+      "options": [
+       {
+        "supplier_id": 49,
+        "total_cents": 288000,
+        "eligible": true,
+        "lost_revenue_cents": 0,
+        "business_cost_cents": 288000
+       },
+       {
+        "supplier_id": 48,
+        "total_cents": 216000,
+        "eligible": true,
+        "lost_revenue_cents": 192000,
+        "business_cost_cents": 408000
+       }
+      ],
+      "outcomes": {
+       "L1": {
+        "status": "OBSERVED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L2": {
+        "status": "RECOMMENDED",
+        "total_cents": null,
+        "required_role": null
+       },
+       "L3": {
+        "status": "AWAITING_APPROVAL",
+        "total_cents": 288000,
+        "required_role": "Manager Approver"
+       },
+       "L4": {
+        "status": "MONITORING",
+        "total_cents": 288000,
+        "required_role": null
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

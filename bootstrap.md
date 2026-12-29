@@ -15,8 +15,8 @@ to a model. See [implementation status](docs/progress.md) and the phased
 
 ## Demo independence and source choice
 
-Offer six industry profiles for Simulation and a separate Retail Connected Data
-option at every launch. Retail, Banking, Manufacturing, Healthcare (non-clinical),
+Offer six industry profiles for Simulation and the same six industries and 18
+scenarios in the Connected Experience (see ADR-011). Retail, Banking, Manufacturing, Healthcare (non-clinical),
 Telco and Engineering have three industry-relevant scenarios each. Reuse the
 autonomy workflow and UI; vary typed fixture data and terminology instead of
 forking the engine. Simulation runs using only

@@ -20,8 +20,8 @@ export function Landing() {
     <div className="landing-grid">
       <Card className="scenario-preview">
         <div className="preview-heading"><span className="feature-icon"><ShoppingBag size={24} aria-hidden="true" /></span><Badge tone="warning">Cloud acceptance required</Badge></div>
-        <p className="eyebrow">One focused Connected scenario</p><h2>Retail Supplier Disruption</h2>
-        <p className="secondary">Follow operational evidence from a supplier disruption through policy, human review and recovery. No business records or model responses are invented in this application.</p>
+        <p className="eyebrow">Six industries · Eighteen governed scenarios</p><h2>Enterprise disruptions, handled on Azure</h2>
+        <p className="secondary">Retail, Banking, Manufacturing, Healthcare, Telco and Engineering. Follow operational evidence through Azure services, policy, human review and recovery. All business data is labeled synthetic; model responses are never invented in this application.</p>
         <ol className="stage-list">{stages.map(({ icon: Icon, name, text }, index) => <li key={name}>
           <span className="stage-icon"><Icon size={18} aria-hidden="true" /></span><div><h3><span className="stage-number">0{index + 1}</span>{name}</h3><p>{text}</p></div>
         </li>)}</ol>
@@ -48,7 +48,7 @@ export function Landing() {
         </Card>
       </div>
     </div>
-    <div className="boundary-strip"><ShieldCheck size={18} aria-hidden="true" /><p>Connected scope: <strong>Retail Supplier Disruption only.</strong> Other industries remain in the independent Simulation. No reset or cloud-seed controls are exposed here.</p></div>
+    <div className="boundary-strip"><ShieldCheck size={18} aria-hidden="true" /><p>Connected scope: <strong>six industries, synthetic data.</strong> No payment, clinical, filing, production or live supplier system is contacted. No reset or cloud-seed controls are exposed here.</p></div>
     <Footer />
   </main>
 }

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from aurora import models as m
 from aurora.agents.contracts import EvidenceSnapshot, RoleId, ToolName
+from aurora.industries import industry, scenario
 from aurora.services import analysis, get, record_dict
 
 SessionProvider = Callable[[], Session]
@@ -21,6 +22,27 @@ ROLE_TOOLS: dict[RoleId, tuple[ToolName, ...]] = {
 }
 
 
+def scenario_context(incident: m.Incident, role: RoleId) -> dict[str, Any]:
+    profile = industry(incident.industry_id)
+    selected = scenario(incident.industry_id, incident.scenario_id)
+    specialist = profile.specialists.get(role)
+    return {
+        "industry": profile.name,
+        "boundary": profile.boundary,
+        "your_title": specialist.name if specialist else "Chief Operating",
+        "your_responsibility": specialist.responsibility
+        if specialist
+        else "Plan, delegate and consolidate the specialist reports",
+        "event": selected.event_type,
+        "title": selected.title,
+        "description": selected.description,
+        "plan": selected.plan,
+        "time_unit": selected.time_unit,
+        "unit_label": selected.unit_label,
+        "action": "response plan" if profile.terms.action == "mitigation" else "purchase",
+    }
+
+
 def evidence_snapshot(
     db: Session, role: RoleId, incident_id: str, name: ToolName
 ) -> EvidenceSnapshot:
@@ -28,9 +50,11 @@ def evidence_snapshot(
         raise ValueError("The requested evidence is outside the role's tool allowlist.")
     incident = get(db, m.Incident, incident_id)
     assessment = analysis(db, incident)
+    context = scenario_context(incident, role)
     data: Any
     if name == "get_incident_context":
         data = {
+            "scenario": context,
             "incident": record_dict(incident),
             "recommended_quote_id": assessment["recommended_quote_id"],
         }
@@ -53,15 +77,18 @@ def evidence_snapshot(
         ]
     elif name == "get_inventory_assessment":
         data = {
+            "scenario": context,
             "product": assessment["product"],
             "markets": assessment["markets"],
             "at_risk_cents": assessment["at_risk_cents"],
         }
     elif name == "get_supplier_options":
-        data = {"options": assessment["options"]}
+        data = {"scenario": context, "options": assessment["options"]}
     else:
+        budget_id = industry(incident.industry_id).budget_id
         data = {
-            "budget": record_dict(get(db, m.Budget, 1)),
+            "scenario": context,
+            "budget": record_dict(get(db, m.Budget, budget_id)),
             "options": assessment["options"],
             "recommended_quote_id": assessment["recommended_quote_id"],
             "methodology": assessment["methodology"],
@@ -102,7 +129,9 @@ def _role_tools(
         tool(
             functions[name],
             name=name,
-            description=f"Read authoritative synthetic Retail evidence using {name}. No writes.",
+            description=(
+                f"Read authoritative synthetic operations evidence using {name}. No writes."
+            ),
             max_invocations=1,
             max_invocation_exceptions=1,
         )

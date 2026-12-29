@@ -232,6 +232,17 @@ def verify_and_record(
 
 def check_quiescence(db: Session, *, paused_incident: str | None = None) -> dict[str, int]:
     """Prevent worker replacement while purchases or durable side effects are unresolved."""
+    # A failed run has ended its orchestration; only an undelivered order keeps it open.
+    pending_order = (
+        select(m.PurchaseOrder.id)
+        .join(m.Proposal, m.PurchaseOrder.proposal_id == m.Proposal.id)
+        .where(
+            m.Proposal.incident_id == m.Workflow.incident_id,
+            m.PurchaseOrder.status != "RECEIVED",
+        )
+        .correlate(m.Workflow)
+        .exists()
+    )
     unfinished = (
         select(func.count())
         .select_from(m.Workflow)
@@ -239,6 +250,7 @@ def check_quiescence(db: Session, *, paused_incident: str | None = None) -> dict
             m.Workflow.execution_mode == "connected",
             m.Workflow.state.not_in(("REJECTED", "CANCELLED", "RESOLVED")),
             ~((m.Workflow.autonomy_level.in_((1, 2))) & (m.Workflow.state == "MONITORING")),
+            ~((m.Workflow.state == "FAILED") & ~pending_order),
         )
     )
     if paused_incident is not None:

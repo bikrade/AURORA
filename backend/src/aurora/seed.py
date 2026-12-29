@@ -10,9 +10,12 @@ from sqlalchemy.orm import Session
 
 from aurora import models as m
 from aurora.config import settings
+from aurora.industries import catalog
 
 REFERENCE_DATE = datetime(2026, 12, 1)
 CONTRACT_END = datetime(2035, 1, 1)
+SUPPLIER_CAPACITY = 10000
+DEMO_BUDGET_CENTS = 20000000
 COUNTRIES = [
     ("SG", "Singapore"),
     ("MY", "Malaysia"),
@@ -57,6 +60,14 @@ def seed(session: Session) -> bool:
                 cost_cents=7000 if i == 1 else price * rng.randint(48, 76) // 100,
             )
         )
+    scenarios = [s for item in catalog.industries.values() for s in item.scenarios.values()]
+    for scenario in scenarios:
+        item = scenario.product
+        record = products[item.id - 1]
+        record.sku, record.name, record.category = item.sku, item.name, item.category
+        record.price_cents, record.cost_cents = item.price_cents, item.cost_cents
+        record.exposure_per_unit_cents = scenario.exposure_per_unit_cents
+    partners = {q.supplier_id: q for scenario in scenarios for q in scenario.quotes}
     session.add_all(products)
     supplier_names = {
         1: "Mekong Manufacturing",
@@ -65,19 +76,20 @@ def seed(session: Session) -> bool:
         4: "Nusantara Wholesale",
     }
     for i in range(1, 51):
-        session.add(
-            m.Supplier(
-                id=i,
-                country_id={1: 5, 2: 2, 3: 4, 4: 3}.get(i, (i - 1) % 6 + 1),
-                name=supplier_names.get(i, fake.company()),
-                approved=True,
-                restricted=i == 50,
-                reliability_bps={1: 9500, 2: 9800, 3: 9600, 4: 9200}.get(
-                    i, rng.randint(8500, 9900)
-                ),
-                capacity=10000,
-            )
+        supplier = m.Supplier(
+            id=i,
+            country_id={1: 5, 2: 2, 3: 4, 4: 3}.get(i, (i - 1) % 6 + 1),
+            name=supplier_names.get(i, fake.company()),
+            approved=True,
+            restricted=i == 50,
+            reliability_bps={1: 9500, 2: 9800, 3: 9600, 4: 9200}.get(i, rng.randint(8500, 9900)),
+            capacity=SUPPLIER_CAPACITY,
         )
+        if partner := partners.get(i):
+            supplier.name, supplier.country_id = partner.supplier, partner.country_id
+            supplier.reliability_bps = partner.reliability_bps
+            supplier.restricted = partner.restricted
+        session.add(supplier)
     session.add_all(
         m.Customer(id=i, country_id=(i - 1) % 6 + 1, label=f"Synthetic customer {i:05d}")
         for i in range(1, 5001)
@@ -94,40 +106,75 @@ def seed(session: Session) -> bool:
         )
         session.add(m.SupplierPerformance(id=i, supplier_id=i, on_time_bps=rng.randint(8700, 9950)))
         session.add(m.SupplierProduct(supplier_id=i, product_id=1))
+    session.add_all(
+        m.SupplierProduct(supplier_id=supplier_id, product_id=product_id)
+        for supplier_id, product_id in sorted(
+            {
+                (quote.supplier_id, scenario.product.id)
+                for scenario in scenarios
+                for quote in scenario.quotes
+                if scenario.product.id != 1
+            }
+        )
+    )
+    readings = {
+        (scenario.product.id, market.country_id): market
+        for scenario in scenarios
+        for market in scenario.markets
+    }
+    operations_products = {
+        s.product.id
+        for key, v in catalog.industries.items()
+        if key != "retail"
+        for s in v.scenarios.values()
+    }
     for warehouse in range(1, 7):
         for product in products:
+            quantity = rng.randint(60, 700)
+            if reading := readings.get((product.id, warehouse)):
+                quantity = reading.stock
+            elif product.id in operations_products:
+                quantity = 0
             session.add(
-                m.Inventory(
-                    warehouse_id=warehouse,
-                    product_id=product.id,
-                    quantity=150
-                    if product.id == 1 and warehouse in {1, 2}
-                    else rng.randint(60, 700),
-                )
+                m.Inventory(warehouse_id=warehouse, product_id=product.id, quantity=quantity)
             )
-    session.add_all(
-        [
-            m.Forecast(country_id=1, product_id=1, daily_quantity=50),
-            m.Forecast(country_id=2, product_id=1, daily_quantity=50),
-            m.Budget(
-                id=1, name="Asia emergency procurement", allocated_cents=20000000, reserved_cents=0
-            ),
-        ]
-    )
-    for i, (supplier, cost, days) in enumerate(
-        [(2, 4200000, 2), (3, 3800000, 5), (4, 3500000, 8), (50, 3000000, 2)], 1
-    ):
-        session.add(
-            m.Quote(
-                id=i,
-                supplier_id=supplier,
-                product_id=1,
-                quantity=1100,
-                total_cents=cost,
-                lead_days=days,
-                valid_until=CONTRACT_END,
-            )
+    forecasts = [
+        m.Forecast(
+            country_id=country_id,
+            product_id=product_id,
+            daily_quantity=market.daily_demand,
+            recent_daily_quantity=market.recent_daily_quantity,
         )
+        for (product_id, country_id), market in readings.items()
+    ]
+    for i, forecast in enumerate(forecasts, 1):
+        forecast.id = i
+    session.add_all(forecasts)
+    session.add_all(
+        m.Budget(
+            id=item.budget_id,
+            name="Asia emergency procurement"
+            if key == "retail"
+            else f"{item.name} emergency procurement",
+            allocated_cents=DEMO_BUDGET_CENTS,
+            reserved_cents=0,
+        )
+        for key, item in catalog.industries.items()
+    )
+    session.add_all(
+        m.Quote(
+            id=quote.id,
+            supplier_id=quote.supplier_id,
+            product_id=scenario.product.id,
+            quantity=scenario.expected["quantity"],
+            total_cents=quote.total_cents,
+            lead_days=quote.lead_periods,
+            response=quote.response,
+            valid_until=CONTRACT_END,
+        )
+        for scenario in scenarios
+        for quote in scenario.quotes
+    )
     policies = [
         ("AUTO_5000", "Up to USD 5,000 within budget may execute autonomously."),
         ("MANAGER_5000", "Above USD 5,000 requires manager approval."),

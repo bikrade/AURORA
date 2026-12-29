@@ -13,6 +13,17 @@ The [public Static Demo](https://ca-aurora-static.blackriver-9f70cae0.swedencent
 is verified. Connected Core, cloud autonomous operation and hosted agents
 remain separate, incomplete milestones.
 
+## Connected scenario parity (2026-12-29)
+
+The separate Connected Experience now serves all six industries and 18
+scenarios at L1–L4 (see
+[ADR-011](decisions/ADR-011-connected-scenario-parity.md)). Each incident view
+shows persisted Azure SQL, Service Bus, Durable Task, Foundry, policy and order
+evidence. Local results: 256 Python tests passed (1 SQL Server test skipped
+without a local server), including 72 parity cases against the Simulation; Ruff,
+strict mypy, the SQLite migration round trip, web lint/typecheck, 81 unit and 31
+browser tests passed. **Not yet deployed or accepted on Azure.**
+
 ## Connected release recheck (2026-12-29)
 
 Live ARM returned no Connected apps, the same two known failed migration
@@ -228,7 +239,7 @@ Python tests, Ruff, strict mypy and workflow actionlint passed.
 
 - The supplied AURORA 2.0 diagram is the target, not a deployment claim.
   Retail Supplier Disruption is the first Connected acceptance boundary;
-  the other 17 cases remain Simulation-only until separately reviewed.
+  the other 17 cases are implemented (ADR-011) but await Azure acceptance.
 - Rechecked the public Simulation against live ARM and HTTPS. It still serves
   `ca-aurora-static--zm5tzxx`, commit
   `0584b2bc2ffe2b9e5234c6c80d8307b63cd45708`, image digest
@@ -401,7 +412,7 @@ Python tests, Ruff, strict mypy and workflow actionlint passed.
 | Diagram layer | Evidence and remaining gate |
 |---|---|
 | GitHub Copilot, Actions, Bicep, OIDC, azd, Advanced Security, continuous evaluation | Static release and Connected foundation succeeded through separate human-protected OIDC workflows. `azd` is not used locally. GitHub secret scanning/push protection were disabled on inspection; CodeQL/dependency review and continuous Foundry evaluations are not verified. |
-| Command Centre: six industries, 18 scenarios, four autonomy levels, EBC | All 18 are available only in the independently verified Simulation. Retail Supplier Disruption is the one local Connected Core candidate; Retail Promotion Demand Surge and Warehouse Stock Discrepancy plus all three each in Banking, Manufacturing, Healthcare, Telco and Engineering have **no Connected acceptance**. EBC is verified in Simulation, not the new Connected origin. |
+| Command Centre: six industries, 18 scenarios, four autonomy levels, EBC | All 18 are available in the independently verified Simulation and implemented in the Connected candidate (ADR-011) with local parity tests. None has Connected cloud acceptance yet. EBC is verified in Simulation, not the new Connected origin. |
 | Simulation: deterministic roles, synthetic fixtures, policy/approval, all cases and offline Gallery | Public 34-test browser baseline plus ARM and content fingerprints; no shared deployment configuration or data with Connected. |
 | Connected Foundry: Chief Operating, Operations, Procurement/Risk, Finance | Four fixed-role adapters, typed outputs and evidence allowlists tested offline. Hosted support and Standard model quota checked; no published versions or actual model response IDs yet. Existing GlobalStandard model is preserved. |
 | Agent Framework Harness, skills, memory and planning | Native harness configured with a bounded incident session, trusted packaged skills and typed read-only functions. No arbitrary shell/filesystem/web tools or standing write authority. SQL and Durable Task own business state. Live use and hosted telemetry still require proof. |

@@ -82,13 +82,29 @@ test('L3 event, exact binding approval and separate receipt use only the permitt
   await expect(page.locator('.order-record')).toContainText('Received')
   await expect(page.locator('#main-content')).toBeFocused()
   expect(state.posts.map((entry) => entry.path)).toEqual([
-    '/api/scenarios/supplier-disruption',
+    '/api/connected/scenarios/retail/supplier-disruption',
     `/api/approvals/${state.approval.id}/decision`,
     `/api/incidents/${state.current.id}/goods-received`,
   ])
   expect(state.posts[2].body).toEqual({})
   await noHorizontalOverflow(page)
   await page.screenshot({ path: 'test-results/screenshots/incident-light-1440x900.png', fullPage: true })
+})
+
+test('another industry starts through its own route and shows recorded Azure evidence', async ({ page }) => {
+  const state = await mockConnected(page, true)
+  await signIn(page)
+  await page.getByRole('radio', { name: /^Banking/ }).check({ force: true })
+  await expect(page.getByRole('heading', { name: 'Banking command centre' })).toBeVisible()
+  await page.getByRole('checkbox', { name: /Inject a tool failure/ }).check()
+  await page.getByRole('button', { name: 'Submit payment cutoff at risk' }).click()
+  await expect(page).toHaveURL(/\/incidents\//)
+  expect(state.posts[0].path).toBe('/api/connected/scenarios/banking/supplier-disruption')
+  expect(state.posts[0].body).toMatchObject({ inject_failure: true, reset_baseline: true })
+  const azure = page.getByRole('region', { name: 'Azure service evidence' })
+  await expect(azure).toContainText('1 published · 1 consumed')
+  await expect(azure).toContainText('Response ID resp-test-1')
+  await noHorizontalOverflow(page)
 })
 
 test('rejection is confirmed against the original digest and does not place an order', async ({ page }) => {

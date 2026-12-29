@@ -1,19 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApi, RequestError } from '../../src/api'
+import type { AutonomyLevel } from '../../src/contracts/api'
 import { approval, eventId, incident } from '../fixtures/records'
 
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
+const command = (level: AutonomyLevel) => ({ industryId: 'retail', scenarioId: 'supplier-disruption', eventId, level, injectFailure: false, resetBaseline: true })
 
 describe('authenticated same-origin requests', () => {
   it('sends an explicit event and autonomy once with a bearer token, never cookies or a browser role', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(json(incident))
     const api = createApi(async () => 'unit-test-token', transport)
-    await api.start(eventId, 'L4')
+    await api.start({ industryId: 'banking', scenarioId: 'demand-surge', eventId, level: 'L4', injectFailure: false, resetBaseline: true })
     expect(transport).toHaveBeenCalledTimes(1)
     const [url, options] = transport.mock.calls[0]
-    expect(url).toBe('/api/scenarios/supplier-disruption')
+    expect(url).toBe('/api/connected/scenarios/banking/demand-surge')
     expect(options).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'error', headers: { Authorization: 'Bearer unit-test-token' } })
-    expect(JSON.parse(String(options?.body))).toEqual({ event_id: eventId, autonomy_level: 'L4' })
+    expect(JSON.parse(String(options?.body))).toEqual({ event_id: eventId, autonomy_level: 'L4', inject_failure: false, reset_baseline: true })
     expect(JSON.stringify(options?.headers)).not.toMatch(/role|secret/i)
   })
 
@@ -25,7 +27,7 @@ describe('authenticated same-origin requests', () => {
   ])('retains uncertainty without replay after %s', async (_name, response) => {
     const transport = vi.fn<typeof fetch>().mockImplementation(response)
     const api = createApi(async () => 'unit-test-token', transport)
-    const error = await api.start(eventId, 'L3').catch((value: unknown) => value)
+    const error = await api.start(command('L3')).catch((value: unknown) => value)
     expect(error).toBeInstanceOf(RequestError)
     expect(error).toMatchObject({ uncertain: true })
     expect(transport).toHaveBeenCalledTimes(1)
@@ -34,13 +36,13 @@ describe('authenticated same-origin requests', () => {
   it('does not send a command if token acquisition fails', async () => {
     const transport = vi.fn<typeof fetch>()
     const api = createApi(async () => { throw new Error('Interaction required') }, transport)
-    await expect(api.start(eventId, 'L1')).rejects.toMatchObject({ uncertain: false })
+    await expect(api.start(command('L1'))).rejects.toMatchObject({ uncertain: false })
     expect(transport).not.toHaveBeenCalled()
   })
 
   it('reports server authorization refusal, not client-granted privileges', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(json({ detail: '<raw exception>' }, 403))
-    await expect(createApi(async () => 'test', transport).start(eventId, 'L3')).rejects.toMatchObject({ uncertain: false, status: 403 })
+    await expect(createApi(async () => 'test', transport).start(command('L3'))).rejects.toMatchObject({ uncertain: false, status: 403 })
     expect(transport).toHaveBeenCalledTimes(1)
   })
 

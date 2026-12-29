@@ -66,8 +66,9 @@ async function awaitIncident(page: Page, id: string, state: string): Promise<Inc
 
 async function startByHuman(page: Page, outcome: string) {
   await page.getByRole('link', { name: 'Command centre', exact: true }).click()
-  const result = await observe(page, '/api/scenarios/supplier-disruption', 'POST', parseIncident, () => prompt(
-    page, `For the ${outcome} case, select L3 and submit one Supplier Disruption event as Operator.`,
+  const path = '/api/connected/scenarios/retail/supplier-disruption'
+  const result = await observe(page, path, 'POST', parseIncident, () => prompt(
+    page, `For the ${outcome} case, keep Retail and Supplier Disruption, select L3 and submit one event as Operator.`,
   ), humanTimeout)
   const body = object(result.request.postDataJSON())
   expect(body.autonomy_level).toBe('L3')
@@ -139,7 +140,7 @@ test('real Entra users exercise independent L3 approval, denial and receipt', as
     const scope = await getByRefresh(operator, '/api/connected/runtime', parseRuntimeEvidence)
     expect(scope.data_source).toBe('synthetic')
     expect(scope.database).toBe('mssql')
-    expect(scope.available_scenarios).toEqual([{ industry_id: 'retail', scenario_id: 'supplier-disruption' }])
+    expect(scope.available_scenarios).toContainEqual({ industry_id: 'retail', scenario_id: 'supplier-disruption' })
 
     const approved = await startByHuman(operator, 'approval and receipt')
     const approvalId = await humanDecision(approver, approved, 'APPROVED')

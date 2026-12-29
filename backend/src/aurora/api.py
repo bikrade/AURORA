@@ -15,6 +15,7 @@ from aurora.catalog import LOCAL_REHEARSAL_SCENARIO_ID
 from aurora.config import settings
 from aurora.connected.admission import require_admission
 from aurora.db import session_dependency
+from aurora.industries import industry, scenario
 from aurora.readiness import DeploymentReadiness, check_readiness
 from aurora.schemas import DecisionInput, Page, ProposalInput, ScenarioInput
 from aurora.security import Principal, authenticated_principal
@@ -278,8 +279,20 @@ def incident_detail(incident_id: str, db: DB, _: User) -> dict[str, Any]:
         .where(m.AuditLog.incident_id == incident_id)
         .order_by(m.AuditLog.created_at, m.AuditLog.id)
     ).all()
+    profile = industry(incident.industry_id)
+    selected = scenario(incident.industry_id, incident.scenario_id)
     return {
         **record_dict(incident),
+        "scenario": {
+            "industry": profile.name,
+            "name": selected.name,
+            "boundary": profile.boundary,
+            "time_unit": selected.time_unit,
+            "unit_label": selected.unit_label,
+            "buffer": profile.terms.buffer,
+            "action": profile.terms.action,
+            "impact": profile.terms.impact,
+        },
         "analysis": analysis(db, incident),
         "proposal": record_dict(proposal) if proposal else None,
         "order": record_dict(order) if order else None,
@@ -324,6 +337,7 @@ def approvals(db: DB, _: User) -> list[dict[str, Any]]:
             "proposal": record_dict(proposal),
             "supplier": supplier.name,
             "incident_title": incident.title,
+            "industry_id": incident.industry_id,
         }
         for approval, proposal, supplier, incident in rows
     ]

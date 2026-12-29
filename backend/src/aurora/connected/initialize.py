@@ -80,7 +80,7 @@ def seed_empty(db: Session) -> bool:
     # seed() commits the data and marker together, so a timeout cannot leave a partial seed.
     if not seed(db):
         raise RuntimeError("The empty-only seed did not initialize the approved database.")
-    logger.info("Initialized deterministic, labeled synthetic Retail data.")
+    logger.info("Initialized deterministic, labeled synthetic industry data.")
     return True
 
 
@@ -165,6 +165,7 @@ def grant_user(
             "tool_executions",
             "connected_outbox_delivery",
             "connected_consumer_receipts",
+            "inventory",
         }
     for table in sorted(writes):
         connection.execute(text(f"GRANT INSERT, UPDATE ON OBJECT::[{table}] TO [{name}]"))

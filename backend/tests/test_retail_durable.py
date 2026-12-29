@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 from aurora.agents.contracts import ROLES
-from aurora.connected.workflow import retail_workflow
+from aurora.connected.workflow import scenario_workflow
 from durabletask import task
 
 
@@ -32,8 +32,9 @@ class RecordedContext:
 
 def paused_context(incident_id: str):
     context = RecordedContext()
-    workflow = retail_workflow(context, incident_id)
+    workflow = scenario_workflow(context, incident_id)
     next(workflow)
+    workflow.send({"state": "READY"})
     for role in ROLES:
         workflow.send({"role": role, "execution_id": str(uuid4())})
     proposal = str(uuid4())
@@ -46,7 +47,11 @@ def test_replaying_approval_checkpoint_cannot_schedule_purchase_before_decision(
     original, paused, _ = paused_context(incident_id)
     paused.close()
     restarted, replayed, _ = paused_context(incident_id)
-    assert restarted.activities == original.activities == ["assess_role"] * 4 + ["plan_action"]
+    assert (
+        restarted.activities
+        == original.activities
+        == ["start_case"] + ["assess_role"] * 4 + ["plan_action"]
+    )
     assert "approval" in restarted.events
     replayed.send(restarted.events["approval"])
     assert restarted.activities[-1] == "commit_action"

@@ -1,6 +1,6 @@
 import {
-  parseApproval, parseApprovalDecision, parseExecution, parseIdentity, parseIncident, parseIncidentDetail, parseOrder, parseRuntimeEvidence,
-  type AutonomyLevel,
+  parseApproval, parseApprovalDecision, parseCatalog, parseEvidence, parseExecution, parseIdentity, parseIncident, parseIncidentDetail, parseOrder, parseRuntimeEvidence, parseSummary,
+  type StartCommand,
 } from './contracts/api'
 import { list } from './contracts/validate'
 
@@ -57,7 +57,13 @@ export function createApi(getToken: () => Promise<string>, transport: typeof fet
     incident: (id: string, signal: AbortSignal) => request(`/incidents/${encodeURIComponent(id)}`, parseIncidentDetail, signal),
     approvals: (signal: AbortSignal) => request('/approvals', (value) => list(value, parseApproval), signal),
     executions: (signal: AbortSignal) => request('/agents/executions', (value) => list(value, parseExecution), signal),
-    start: (eventId: string, level: AutonomyLevel) => request('/scenarios/supplier-disruption', parseIncident, undefined, { event_id: eventId, autonomy_level: level }),
+    catalog: (signal: AbortSignal) => request('/connected/catalog', parseCatalog, signal),
+    summary: (signal: AbortSignal) => request('/connected/summary', parseSummary, signal),
+    evidence: (id: string, signal: AbortSignal) => request(`/connected/incidents/${encodeURIComponent(id)}/evidence`, parseEvidence, signal),
+    start: (command: StartCommand) => request(
+      `/connected/scenarios/${encodeURIComponent(command.industryId)}/${encodeURIComponent(command.scenarioId)}`, parseIncident, undefined,
+      { event_id: command.eventId, autonomy_level: command.level, inject_failure: command.injectFailure, reset_baseline: command.resetBaseline },
+    ),
     decide: (id: string, decision: 'APPROVED' | 'REJECTED', digest: string) => request(`/approvals/${encodeURIComponent(id)}/decision`, (value) => {
       const result = parseApprovalDecision(value)
       if (result.id !== id || result.digest !== digest || result.status !== decision) throw new Error('Mismatched decision confirmation.')
