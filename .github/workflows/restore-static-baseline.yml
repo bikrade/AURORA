@@ -1,0 +1,130 @@
+name: Restore frozen Static Demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-dev-static
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m connected.azure source-check --commit "$GITHUB_SHA"
+          python3 -m connected.preserve_simulation
+
+  restore:
+    needs: source
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      APPROVED_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      APPROVED_LOCATION: ${{ vars.AZURE_LOCATION }}
+      APPROVED_PROFILE: ${{ vars.AURORA_DEPLOYMENT_PROFILE }}
+      PUBLIC_INGRESS: ${{ vars.AURORA_PUBLIC_STATIC_INGRESS }}
+      STATIC_OWNER: ${{ vars.AURORA_OWNER }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: Azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Recreate only the missing app from its original image and revision
+        run: |
+          set -euo pipefail
+          baseline=connected/simulation-baseline.json
+          sub=$(jq -er .azure.subscription "$baseline")
+          group=$(jq -er .azure.resource_group "$baseline")
+          app=$(jq -er .azure.app "$baseline")
+          env_id=$(jq -er .azure.environment "$baseline")
+          identity=$(jq -er .azure.pull_identity "$baseline")
+          host=$(jq -er .azure.hostname "$baseline")
+          revision=$(jq -er .azure.revision "$baseline")
+          image=$(jq -er .azure.image "$baseline")
+          registry=${image%%/*}
+          digest=${image##*@}
+          commit=$(jq -er .source_commit "$baseline")
+          if [[ "$APPROVED_GROUP" != "$group" || "$APPROVED_LOCATION" != swedencentral ||
+                "$APPROVED_PROFILE" != static-demo || "$PUBLIC_INGRESS" != approved ||
+                "$STATIC_OWNER" != bikrade || "$(az account show --query id -o tsv)" != "$sub" ]]; then
+            echo "::error::Azure context does not match the previously approved Static Demo scope."
+            exit 1
+          fi
+          scope=(--subscription "$sub" --resource-group "$group" --only-show-errors)
+          resource="/subscriptions/$sub/resourceGroups/$group/providers/Microsoft.App/containerApps/$app"
+          apps_url="https://management.azure.com/subscriptions/$sub/resourceGroups/$group/providers/Microsoft.App/containerApps?api-version=2025-01-01"
+          env_url="https://management.azure.com$env_id?api-version=2025-01-01"
+          az rest --method get --url "$env_url" |
+            jq -e --arg host "$host" --arg app "$app" \
+              '.properties.provisioningState == "Succeeded" and ($app+"."+.properties.defaultDomain) == $host'
+          az acr repository show --subscription "$sub" --name "${registry%.azurecr.io}" \
+            --image "aurora-demo@$digest" --query digest -o tsv | grep -Fx "$digest"
+          az rest --method get --url "$apps_url" |
+            jq -e --arg id "$resource" '(.nextLink == null) and all(.value[]; (.id | ascii_downcase) != ($id | ascii_downcase))'
+          template="$RUNNER_TEMP/restore-static.json"
+          az bicep build --file infra/modules/static-frontend.bicep --stdout |
+            jq -e --arg app "$app" --arg suffix "${revision#*--}" \
+              'select(.resources | length == 1) | select(.resources[0].name == $app) | .resources[0].properties.template.revisionSuffix = $suffix' \
+              > "$template"
+          deployment=( "${scope[@]}" --name "aurora-static-restore-$GITHUB_RUN_ID" --template-file "$template" --parameters
+            "location=$APPROVED_LOCATION" "owner=$STATIC_OWNER" "environmentId=$env_id" "pullIdentityId=$identity"
+            "registryLoginServer=$registry" "digest=$digest" "commit=$commit" )
+          az deployment group validate "${deployment[@]}" --output none
+          az deployment group what-if "${deployment[@]}" --no-pretty-print --output json |
+            jq -e --arg id "$resource" \
+              '[.changes[] | select(.changeType != "Ignore" and .changeType != "NoChange")] |
+               length == 1 and .[0].changeType == "Create" and
+               (.[0].resourceId | ascii_downcase) == ($id | ascii_downcase)'
+          az deployment group create "${deployment[@]}" --mode Incremental --output none
+          for attempt in {1..18}; do
+            ready=$(az containerapp show "${scope[@]}" --name "$app" --query properties.latestReadyRevisionName -o tsv)
+            [[ "$ready" != "$revision" ]] || break
+            sleep 10
+          done
+          python3 -m connected.preserve_simulation --live
+
+  verify:
+    needs: restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check frozen fingerprints and run the original browser suite
+        run: |
+          set -euo pipefail
+          python3 -m connected.preserve_simulation --public
+          export AURORA_STATIC_TEST_URL
+          AURORA_STATIC_TEST_URL=$(jq -er .browser_baseline.origin connected/simulation-baseline.json)
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config playwright.offline.config.ts

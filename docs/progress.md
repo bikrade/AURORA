@@ -13,6 +13,23 @@ The [public Static Demo](https://ca-aurora-static.blackriver-9f70cae0.swedencent
 is verified. Connected Core, cloud autonomous operation and hosted agents
 remain separate, incomplete milestones.
 
+## Connected release recheck (2026-12-29)
+
+Live ARM returned no Connected apps, the same two known failed migration
+executions and no verification executions. GitHub CI passed the merged SQL
+fix in #14, but GitHub has no exact-head owner review for it and no subsequent
+Connected rollout. All approved Sweden Central Core list rates were rechecked
+and the 1,000-demo estimate remains USD 464.51.
+
+The public Simulation app was deleted on 2026-12-17, as recorded by Azure
+Activity Log. Its original managed environment, domain and immutable image
+remain. The Connected preservation gate consequently cannot pass. The separate
+`dev` recovery workflow restores only the missing original app; existing
+Simulation source, baseline fingerprints and Connected approval gates are
+unchanged. Live ARM validation and What-If found exactly that single app
+create; the original pull identity still has registry-scoped AcrPull and the
+registry still allows ARM tokens. No Azure writes were made during this recheck.
+
 ## Connected first-candidate recovery (2026-12-06)
 
 The [protected rollout](https://github.com/bikrade/AURORA/actions/runs/46917935701)

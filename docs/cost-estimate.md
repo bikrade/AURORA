@@ -40,7 +40,9 @@ No Static Demo budget has been created.
 
 ## Sweden Central: Connected Core
 
-Rates checked 2026-12-02 using the Azure Retail Prices API. No new Foundry
+All listed rates rechecked and unchanged on 2026-12-29 using the Azure Retail
+Prices API. The standard regional model meters are `gpt 4.1 mini Inp regnl`
+and `gpt 4.1 mini Outp regnl` (not the fine-tuning or global meters). No new Foundry
 account is assumed: add the `aurora-connected` project and a dedicated
 **Standard regional** `gpt-4.1-mini`, version `2025-04-14`, deployment to the
 existing account. Do not include the existing Kimi GlobalStandard deployment
