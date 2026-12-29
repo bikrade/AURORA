@@ -203,6 +203,17 @@ If a new failure occurs, collect logs for the exact execution with
 before the replica is cleaned up. Reconcile it rather than dispatching again.
 Only real HTTPS smoke can establish a serving candidate.
 
+#### Recover a missing frozen Simulation app before the Connected retry
+
+Connected's original Simulation interlock must remain enabled. If Azure
+reports the original app missing while its registry, environment and original
+image still exist, dispatch [Restore frozen Static Demo](../.github/workflows/restore-static-baseline.yml)
+from exact-owner-reviewed, CI-passing `main`. Approve the separate `dev` job.
+It refuses an existing app and requires ARM What-If to show only the original
+app create. It reuses the original revision suffix, image digest, source
+commit, identity and origin, then checks the unchanged public fingerprints
+and original browser suite. Do not retry Connected until restoration passes.
+
 After the candidate is verified, use `python -m connected.demo_access` with
 the candidate receipt and two distinct approved Entra Member object IDs.
 It previews the exact SPA redirect and direct app assignments. Its explicit

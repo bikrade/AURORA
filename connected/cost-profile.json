@@ -1,6 +1,6 @@
 {
   "currency": "USD",
-  "checked_date": "2026-12-02",
+  "checked_date": "2026-12-29",
   "region": "swedencentral",
   "monthly_ceiling": "500",
   "source": "https://prices.azure.com/api/retail/prices",
