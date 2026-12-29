@@ -6,7 +6,7 @@ import unittest
 
 from aurora.connected.initialize import initialize_schema
 from sqlalchemy import URL, create_engine, inspect, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 
 @unittest.skipUnless(os.environ.get("AURORA_CI_SQL_PASSWORD"), "requires disposable CI SQL Server")
@@ -29,13 +29,17 @@ class ConnectedSqlServerTest(unittest.TestCase):
         self.addCleanup(master.dispose)
         for attempt in range(30):
             try:
-                with master.connect() as connection:
-                    connection.exec_driver_sql("CREATE DATABASE [aurora_migration_ci]")
-            except OperationalError:
+                connection = master.connect()
+            except (InterfaceError, OperationalError) as error:
+                # The disposable server can listen before its initial SA login is ready.
+                if isinstance(error, InterfaceError) and "(18456)" not in str(error.orig):
+                    raise
                 if attempt == 29:
                     raise
                 time.sleep(2)
             else:
+                with connection:
+                    connection.exec_driver_sql("CREATE DATABASE [aurora_migration_ci]")
                 break
 
         engine = create_engine(
