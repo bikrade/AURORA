@@ -18,7 +18,16 @@ from aurora.connected.workflow import (
 )
 from aurora.industries import catalog, industry
 from aurora.security import Principal
-from aurora.services import activate, analysis, execute, open_runs, propose
+from aurora.services import (
+    activate,
+    analysis,
+    decide,
+    execute,
+    open_runs,
+    propose,
+    receive,
+    shortfalls,
+)
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -96,6 +105,13 @@ def test_connected_outcome_matches_simulation(
         assert proposal.status == "AWAITING_APPROVAL"
         assert proposal.total_cents == outcome["total_cents"]
         assert approval and approval.required_role == outcome["required_role"]
+        approver = Principal("demo-approver", "Executive Approver")
+        decide(db, approval.id, "APPROVED", approval.digest, approver)
+        execute(db, proposal.id, WORKER)
+        receive(db, incident.id, OPERATOR)
+        db.expire_all()
+        assert incident.status == "RESOLVED"
+        assert not any(units for _, units in shortfalls(db, incident))
     elif outcome["status"] == "MONITORING":
         assert proposal.status == "APPROVED" and approval is None
         assert execute(db, proposal.id, WORKER).total_cents == outcome["total_cents"]
@@ -138,6 +154,68 @@ def test_open_run_blocks_duplicates_and_baseline_restores_readings(db: Session) 
     # Reservations that back recorded orders survive; the allocation is replenished.
     assert reading.quantity == original and budget.reserved_cents == 100
     assert budget.allocated_cents - budget.reserved_cents == 20000000
+
+
+def test_receipt_covers_each_site_and_stale_quotes_cannot_buy_again(db: Session) -> None:
+    first = start(db, "banking", "supplier-disruption", 3, reset_baseline=True)
+    budget_id = industry("banking").budget_id
+    quote_id = analysis(db, first)["recommended_quote_id"]
+    proposal = propose(db, first.id, quote_id, budget_id, WORKER)
+    approver = Principal("demo-approver", "Executive Approver")
+    approval = db.scalar(select(m.Approval).where(m.Approval.proposal_id == proposal.id))
+    assert approval
+    decide(db, approval.id, "APPROVED", approval.digest, approver)
+    execute(db, proposal.id, WORKER)
+    receive(db, first.id, OPERATOR)
+    db.expire_all()
+    assert not any(units for _, units in shortfalls(db, first))
+
+    second = start(db, "banking", "supplier-disruption", 3)
+    stale = propose(db, second.id, quote_id, budget_id, WORKER)
+    assert stale.status == "DENIED"
+
+
+def test_failed_run_cancels_its_pending_approval(db: Session) -> None:
+    incident = start(db, "telco", "demand-surge", 3, reset_baseline=True)
+    proposal = propose(
+        db,
+        incident.id,
+        analysis(db, incident)["recommended_quote_id"],
+        industry("telco").budget_id,
+        WORKER,
+    )
+    approval = db.scalar(select(m.Approval).where(m.Approval.proposal_id == proposal.id))
+    assert approval
+    mark_failure(incident.id, "HumanApprovalTimeout", sessions=lambda: Session(db.get_bind()))
+    db.expire_all()
+    assert approval.status == "CANCELLED"
+    with pytest.raises(HTTPException) as refused:
+        decide(
+            db,
+            approval.id,
+            "APPROVED",
+            approval.digest,
+            Principal("demo-approver", "Executive Approver"),
+        )
+    assert refused.value.status_code == 409
+
+
+def test_pending_restore_and_changed_replay_are_refused(db: Session) -> None:
+    event_id = str(uuid4())
+    activate(
+        db,
+        event_id,
+        OPERATOR,
+        industry_id="retail",
+        scenario_id="demand-surge",
+        reset_baseline=True,
+    )
+    with pytest.raises(HTTPException) as overlapping:
+        activate(db, str(uuid4()), OPERATOR, industry_id="retail", scenario_id="demand-surge")
+    assert overlapping.value.status_code == 409
+    with pytest.raises(HTTPException) as replay:
+        activate(db, event_id, OPERATOR, industry_id="retail", scenario_id="demand-surge")
+    assert replay.value.status_code == 409
 
 
 def test_failed_run_without_pending_order_does_not_block_release_maintenance(

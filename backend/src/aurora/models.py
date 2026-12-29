@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -159,8 +160,8 @@ class Budget(Base):
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
-    allocated_cents: Mapped[int]
-    reserved_cents: Mapped[int] = mapped_column(default=0)
+    allocated_cents: Mapped[int] = mapped_column(BigInteger)
+    reserved_cents: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
 class Policy(Base):

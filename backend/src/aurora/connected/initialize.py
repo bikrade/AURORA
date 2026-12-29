@@ -61,7 +61,7 @@ def seed_empty(db: Session) -> bool:
             "WHERE class = 0 AND name = N'AURORA_SYNTHETIC_SEED'"
         )
     ).scalar()
-    if marker == "retail-20261201-v1":
+    if marker == "industries-20261229-v1":
         logger.info("The approved seed marker exists; operational data is preserved.")
         return False
     if marker is not None:
@@ -74,7 +74,7 @@ def seed_empty(db: Session) -> bool:
     db.execute(
         text(
             "EXEC sys.sp_addextendedproperty @name=N'AURORA_SYNTHETIC_SEED', "
-            "@value=N'retail-20261201-v1'"
+            "@value=N'industries-20261229-v1'"
         )
     )
     # seed() commits the data and marker together, so a timeout cannot leave a partial seed.
@@ -180,7 +180,7 @@ def require_safe_target(existing: set[str], marker: str | None, *, first_seed: b
             )
     elif not existing:
         raise RuntimeError("The initial empty target requires --seed-empty.")
-    elif marker != "retail-20261201-v1":
+    elif marker != "industries-20261229-v1":
         raise RuntimeError("Unmarked nonempty target; no schema or data changes were attempted.")
 
 

@@ -14,7 +14,15 @@ from aurora.connected.events import Sessions
 from aurora.db import SessionFactory
 from aurora.industries import industry
 from aurora.security import Principal
-from aurora.services import apply_scenario_baseline, audit, execute, get, propose, state
+from aurora.services import (
+    apply_scenario_baseline,
+    audit,
+    execute,
+    get,
+    propose,
+    shortfalls,
+    state,
+)
 
 WORKER = Principal("aurora-connected-worker", "Operator", kind="workload")
 
@@ -103,6 +111,12 @@ def prepare_action(incident_id: str, *, sessions: Sessions = SessionFactory) -> 
         existing = db.scalar(select(m.Proposal).where(m.Proposal.incident_id == incident_id))
         if existing is not None:
             return {"state": existing.status, "proposal_id": existing.id}
+        if not any(units for _, units in shortfalls(db, incident)):
+            incident.summary = "Current readings cover demand; no purchase was proposed."
+            state(db, incident, "REJECTED")
+            audit(db, incident_id, WORKER.id, "system", incident.summary)
+            db.commit()
+            return {"state": "DENIED"}
         chief = next(report for report in reports if report.agent_id == "chief-operating")
         quote_id = chief.result.get("quote_id")
         if type(quote_id) is not int or quote_id <= 0:
@@ -151,6 +165,17 @@ def mark_failure(
         incident = get(db, m.Incident, incident_id)
         if incident.status not in {"RESOLVED", "REJECTED", "CANCELLED"}:
             state(db, incident, "FAILED")
+            # A decision must not revive a run whose orchestration has ended.
+            for proposal in db.scalars(
+                select(m.Proposal).where(m.Proposal.incident_id == incident_id)
+            ):
+                approval = db.scalar(
+                    select(m.Approval).where(
+                        m.Approval.proposal_id == proposal.id, m.Approval.status == "PENDING"
+                    )
+                )
+                if approval is not None:
+                    approval.status = proposal.status = "CANCELLED"
             audit(db, incident_id, WORKER.id, "error", code)
             db.commit()
     return {"state": "FAILED", "code": code}

@@ -53,7 +53,7 @@ export function createApi(getToken: () => Promise<string>, transport: typeof fet
   return {
     me: (signal: AbortSignal) => request('/me', parseIdentity, signal),
     runtime: (signal: AbortSignal) => request('/connected/runtime', parseRuntimeEvidence, signal),
-    incidents: (signal: AbortSignal) => request('/incidents', (value) => list(value, parseIncident), signal),
+    incidents: (signal: AbortSignal, industryId?: string) => request(`/incidents${industryId ? `?industry_id=${encodeURIComponent(industryId)}` : ''}`, (value) => list(value, parseIncident), signal),
     incident: (id: string, signal: AbortSignal) => request(`/incidents/${encodeURIComponent(id)}`, parseIncidentDetail, signal),
     approvals: (signal: AbortSignal) => request('/approvals', (value) => list(value, parseApproval), signal),
     executions: (signal: AbortSignal) => request('/agents/executions', (value) => list(value, parseExecution), signal),

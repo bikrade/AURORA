@@ -58,7 +58,7 @@ def test_only_the_worker_sql_identity_can_write_role_and_tool_records() -> None:
 
 @pytest.mark.parametrize(
     "tables,marker",
-    [({"alembic_version"}, None), ({"countries"}, "retail-20261201-v1"), (set(), "stale")],
+    [({"alembic_version"}, None), ({"countries"}, "industries-20261229-v1"), (set(), "stale")],
 )
 def test_first_seed_refuses_remaining_schema_or_marker(
     tables: set[str], marker: str | None

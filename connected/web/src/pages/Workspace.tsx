@@ -48,7 +48,9 @@ export function Workspace() {
   const identity = useQuery({ queryKey: ['connected', 'me'], queryFn: ({ signal }) => api.me(signal) })
   const enabled = identity.isSuccess
   const runtime = useQuery({ queryKey: ['connected', 'runtime'], queryFn: ({ signal }) => api.runtime(signal), enabled })
-  const incidents = useQuery({ queryKey: ['connected', 'incidents'], queryFn: ({ signal }) => api.incidents(signal), enabled, refetchInterval: boundedReadInterval })
+  const incidents = useQuery({ queryKey: ['connected', 'incidents', industryId], queryFn: ({ signal }) => api.incidents(signal, industryId), enabled, refetchInterval: boundedReadInterval })
+  // Reconciling a lost start must search every industry, because the choice resets on reload.
+  const allIncidents = useQuery({ queryKey: ['connected', 'incidents'], queryFn: ({ signal }) => api.incidents(signal), enabled: enabled && journal?.kind === 'start' })
   const approvals = useQuery({ queryKey: ['connected', 'approvals'], queryFn: ({ signal }) => api.approvals(signal), enabled, refetchInterval: boundedReadInterval })
   const executions = useQuery({ queryKey: ['connected', 'executions'], queryFn: ({ signal }) => api.executions(signal), enabled, refetchInterval: boundedReadInterval })
   const incident = useQuery({
@@ -57,9 +59,10 @@ export function Workspace() {
   })
   const catalog = useQuery({ queryKey: ['connected', 'catalog'], queryFn: ({ signal }) => api.catalog(signal), enabled })
   const summary = useQuery({ queryKey: ['connected', 'summary'], queryFn: ({ signal }) => api.summary(signal), enabled, refetchInterval: boundedReadInterval })
+  // Receipt resolves the incident before its events are delivered, so wait for delivery too.
   const evidence = useQuery({
     queryKey: ['connected', 'evidence', selectedId], queryFn: ({ signal }) => api.evidence(selectedId!, signal), enabled: enabled && Boolean(selectedId),
-    refetchInterval: (query) => incident.data && settled.includes(incident.data.status) ? false : boundedReadInterval(query),
+    refetchInterval: (query) => incident.data && settled.includes(incident.data.status) && query.state.data?.events.every((event) => event.consumed_at) ? false : boundedReadInterval(query),
   })
 
   function setJournal(value: CommandReference | null) {
@@ -113,8 +116,7 @@ export function Workspace() {
   const availableScenario = runtime.data?.available_scenarios.some((item) => item.industry_id === industryId && item.scenario_id === choice.scenarioId) ?? false
   const industryName = catalog.data?.find((item) => item.id === industryId)?.name ?? 'Retail'
   const receipt = selection?.kind === 'receipt' ? receiptLabels(selection.incident.scenario) : null
-  const industryIncidents = incidents.data?.filter((item) => (item.industry_id ?? 'retail') === industryId)
-  const matchedIncident = journal?.kind === 'start' && journal.event_id ? incidents.data?.find((item) => item.event_id === journal.event_id) : undefined
+  const matchedIncident = journal?.kind === 'start' && journal.event_id ? allIncidents.data?.find((item) => item.event_id === journal.event_id) : undefined
   const reconciled = Boolean(matchedIncident ||
     (journal?.kind === 'decision' && approvals.data?.some((item) => item.id === journal.reference && item.status === journal.target_status)) ||
     (journal?.kind === 'receipt' && incident.data?.id === journal.reference && incident.data.order?.status === 'RECEIVED'))
@@ -172,15 +174,15 @@ export function Workspace() {
       </> : <section className="stack">
         {catalog.isPending && <Loading>Reading the industry catalog…</Loading>}
         {catalog.error && <Failure title="Industry catalog unavailable" error={catalog.error} retry={() => { void catalog.refetch() }} />}
-        {catalog.data && catalog.data.length > 0 && <ScenarioPicker industries={catalog.data} summaries={summary.data ?? []} industryId={industryId} choice={choice}
+        {catalog.data && catalog.data.length > 0 && <ScenarioPicker industries={catalog.data} summaries={summary.data ?? null} industryId={industryId} choice={choice}
           blocked={blocked} pending={mutation.isPending} available={availableScenario}
           onIndustry={(id) => { setIndustryId(id); setChoice({ ...choice, scenarioId: catalog.data.find((item) => item.id === id)?.scenarios[0]?.id ?? choice.scenarioId }) }}
           onChoice={setChoice}
           onStart={() => issue({ kind: 'start', start: { industryId, eventId: crypto.randomUUID(), ...choice } })} />}
         <Card title={`${industryName} server incidents`}>
           {incidents.isPending && <Loading />}{incidents.error && <Failure error={incidents.error} retry={() => { void incidents.refetch() }} />}
-          {industryIncidents?.length === 0 && <Empty title="No incidents recorded">Submit a scenario above to create the first one.</Empty>}
-          <ul className="incident-list">{industryIncidents?.map((record) => <li key={record.id}><Link to={`/incidents/${record.id}`}><div><strong>{record.title}</strong><p>{record.summary || 'No server summary recorded yet.'}</p><small className="mono">{record.id}</small></div><Badge>{label(record.status)}</Badge><ArrowRight size={17} aria-hidden="true" /></Link></li>)}</ul>
+          {incidents.data?.length === 0 && <Empty title="No incidents recorded">Submit a scenario above to create the first one.</Empty>}
+          <ul className="incident-list">{incidents.data?.map((record) => <li key={record.id}><Link to={`/incidents/${record.id}`}><div><strong>{record.title}</strong><p>{record.summary || 'No server summary recorded yet.'}</p><small className="mono">{record.id}</small></div><Badge>{label(record.status)}</Badge><ArrowRight size={17} aria-hidden="true" /></Link></li>)}</ul>
         </Card>
       </section>}
     </>}

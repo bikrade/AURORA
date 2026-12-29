@@ -257,11 +257,13 @@ def start(body: ScenarioInput, db: DB, user: User) -> dict[str, Any]:
 
 
 @app.get("/api/incidents")
-def incidents(db: DB, _: User) -> list[dict[str, Any]]:
-    return [
-        record_dict(row)
-        for row in db.scalars(select(m.Incident).order_by(m.Incident.created_at.desc()).limit(100))
-    ]
+def incidents(
+    db: DB, _: User, industry_id: Annotated[str | None, Query(max_length=20)] = None
+) -> list[dict[str, Any]]:
+    query = select(m.Incident).order_by(m.Incident.created_at.desc()).limit(100)
+    if industry_id is not None:
+        query = query.where(m.Incident.industry_id == industry_id)
+    return [record_dict(row) for row in db.scalars(query)]
 
 
 @app.get("/api/incidents/{incident_id}")

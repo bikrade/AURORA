@@ -44,7 +44,7 @@ export interface IncidentScenario {
   buffer: 'stock' | 'capacity'; action: 'purchase' | 'mitigation'; impact: 'sales' | 'delay cost'
 }
 export interface AzureEvidence {
-  industry_id: string; scenario_id: string; workflow_instance: string
+  industry_id: string; scenario_id: string; workflow_instance: string | null
   events: { id: string; type: string; topic: string | null; committed_at: string; published_at: string | null; consumed_at: string | null }[]
   agents: {
     role: string; name: string; status: string; model: string; attempts: number; tool_reads: number
@@ -139,7 +139,7 @@ export function parseEvidence(value: unknown): AzureEvidence {
   const data = object(value)
   return {
     industry_id: identifier(data.industry_id), scenario_id: identifier(data.scenario_id),
-    workflow_instance: identifier(data.workflow_instance),
+    workflow_instance: data.workflow_instance === null ? null : identifier(data.workflow_instance),
     events: list(data.events, (value) => {
       const event = object(value)
       return {
